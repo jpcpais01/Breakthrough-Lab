@@ -1,0 +1,13 @@
+w6 g6_every_role.py s3 tok 0.10M acc 0.012 loss 0.641
+w6 g6_every_role.py s2 tok 0.10M acc 0.068 loss 0.782
+w6 g6_every_role.py s1 tok 0.10M acc 0.012 loss 0.825
+w6 g6_every_role.py s0 tok 0.10M acc 0.052 loss 0.632
+w6 g6_every_role.py s3 tok 0.20M acc 0.788 loss 0.059
+w6 g6_every_role.py s2 tok 0.20M acc 0.796 loss 0.029
+w6 g6_every_role.py s1 tok 0.20M acc 0.792 loss 0.040
+w6 g6_every_role.py s0 tok 0.20M acc 0.784 loss 0.030
+w6 g6_every_role.py s3 tok 0.30M acc 1.000 loss 0.007
+w6 g6_every_role.py s2 tok 0.30M acc 1.000 loss 0.007
+w6 g6_every_role.py s1 tok 0.30M acc 1.000 loss 0.006
+w6 g6_every_role.py s0 tok 0.30M acc 1.000 loss 0.007
+BATCH DONE

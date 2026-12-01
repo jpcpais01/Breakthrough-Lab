@@ -1,0 +1,10 @@
+taxo2 principled2.py s2 tok 0.10M acc 0.148 loss 0.677
+taxo2 principled2.py s1 tok 0.10M acc 0.176 loss 0.768
+taxo2 principled2.py s0 tok 0.10M acc 0.204 loss 0.619
+taxo2 principled2.py s2 tok 0.20M acc 0.812 loss 0.025
+taxo2 principled2.py s0 tok 0.20M acc 0.792 loss 0.020
+taxo2 principled2.py s1 tok 0.20M acc 0.832 loss 0.021
+taxo2 principled2.py s2 tok 0.30M acc 1.000 loss 0.007
+taxo2 principled2.py s0 tok 0.30M acc 0.997 loss 0.006
+taxo2 principled2.py s1 tok 0.30M acc 1.000 loss 0.007
+BATCH DONE

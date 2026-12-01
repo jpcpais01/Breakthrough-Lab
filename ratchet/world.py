@@ -32,18 +32,19 @@ def make_names(rng, n, taken):
 class WorldTask:
     name, max_len = "world", 48
 
-    def __init__(self, seed=2026):
+    def __init__(self, seed=2026, scale=1):
         rng = random.Random(seed)
+        n_r = 16 * scale
         taken = set(CROPS) | set(LANGS) | {w.capitalize() for w in WORDS}
-        self.people = make_names(rng, 400, taken)
-        self.towns = make_names(rng, 80, taken)
-        self.regions = make_names(rng, 16, taken)
-        self.rulers = make_names(rng, 16, taken)
+        self.people = make_names(rng, 400 * scale, taken)
+        self.towns = make_names(rng, 80 * scale, taken)
+        self.regions = make_names(rng, n_r, taken)
+        self.rulers = make_names(rng, n_r, taken)
         self.town_of = {p: rng.choice(self.towns) for p in self.people}
         order = self.towns[:]
         rng.shuffle(order)
-        self.region_of = {t: self.regions[i % 16] for i, t in enumerate(order)}
-        crops, langs, rulers = CROPS * 2, LANGS * 2, self.rulers[:]
+        self.region_of = {t: self.regions[i % n_r] for i, t in enumerate(order)}
+        crops, langs, rulers = CROPS * 2 * scale, LANGS * 2 * scale, self.rulers[:]
         rng.shuffle(crops), rng.shuffle(langs), rng.shuffle(rulers)
         self.attr = {r: {"crop": crops[i], "language": langs[i], "ruler": rulers[i]} for i, r in enumerate(self.regions)}
         self.vocab = SPECIALS + self.people + self.towns + self.regions + self.rulers + CROPS + LANGS + WORDS

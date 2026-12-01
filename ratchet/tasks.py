@@ -96,6 +96,8 @@ def get(name):
     if name not in _cache:
         if name == "add":
             _cache[name] = ArithTask("add", "+", 3, 3, 80)
+        elif name == "add5":
+            _cache[name] = ArithTask("add5", "+", 5, 5, 80)
         elif name == "mul":
             _cache[name] = ArithTask("mul", "*", 3, 2, 160)
         elif name == "addmul":
@@ -106,6 +108,13 @@ def get(name):
         elif name == "world":
             import world
             _cache[name] = world.WorldTask()
+        elif name in ("world4", "world16"):  # the same world with 4 or 16 times as many people, towns and regions
+            import world
+            _cache[name] = world.WorldTask(scale=int(name[5:]))
+            _cache[name].name = name
+        elif name == "worldnl":
+            import worldnl
+            _cache[name] = worldnl.WorldNL()
         else:
             raise KeyError(name)
     return _cache[name]

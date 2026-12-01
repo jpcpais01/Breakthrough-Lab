@@ -5,6 +5,7 @@ on a held-out exam. A textbook is a Python file with
 
     DECODE = {"marker": ";" or None, "reverse": bool}   # whitelisted answer reader
     def lesson(task, rng, tokens): return prompt, target  # tokens = tokens used so far
+                                    # or (prompt, target, True) for a lesson cut off before its end
 
 Rules enforced here, not by trust:
   * the exam always asks the task's canonical prompt;
@@ -62,17 +63,18 @@ def read_answer(out, decode):
 def make_batch(task, book, rng, n, tokens, stats):
     xs, ms = [], []
     while len(xs) < n:
-        prompt, target = book.lesson(task, rng, tokens)
+        prompt, target, *cut = book.lesson(task, rng, tokens)
         if task.leaks(prompt, target):
             stats["rejected"] += 1
             continue
         p, t = task.encode(prompt), task.encode(target)
-        ids = [BOS] + p + t + [EOS]
+        end = [] if cut and cut[0] else [EOS]  # a lesson may be cut off mid-derivation: then no ending is taught
+        ids = [BOS] + p + t + end
         if len(ids) > task.max_len:
             stats["too_long"] += 1
             continue
         xs.append(ids)
-        ms.append([0] * (1 + len(p)) + [1] * (len(t) + 1))
+        ms.append([0] * (1 + len(p)) + [1] * (len(t) + len(end)))
     width = max(len(x) for x in xs)
     x = torch.tensor([r + [PAD] * (width - len(r)) for r in xs])
     m = torch.tensor([r + [0] * (width - len(r)) for r in ms], dtype=torch.bool)

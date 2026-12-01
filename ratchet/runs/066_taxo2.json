@@ -1,0 +1,1 @@
+[{"tag": "taxo2", "task": "taxo", "book": "books/taxo/principled2.py", "seed": 0, "cap": 6000000, "lr": "ema", "final": true}, {"tag": "taxo2", "task": "taxo", "book": "books/taxo/principled2.py", "seed": 1, "cap": 6000000, "lr": "ema", "final": true}, {"tag": "taxo2", "task": "taxo", "book": "books/taxo/principled2.py", "seed": 2, "cap": 6000000, "lr": "ema", "final": true}]
