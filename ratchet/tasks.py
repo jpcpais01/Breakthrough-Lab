@@ -100,6 +100,9 @@ def get(name):
             _cache[name] = ArithTask("mul", "*", 3, 2, 160)
         elif name == "addmul":
             _cache[name] = MixTask(get("add"), get("mul"))
+        elif name == "taxo":
+            import world2
+            _cache[name] = world2.TaxoTask()
         elif name == "world":
             import world
             _cache[name] = world.WorldTask()
