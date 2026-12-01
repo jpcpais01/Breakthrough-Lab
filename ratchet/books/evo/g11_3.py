@@ -1,0 +1,6 @@
+"""Written by evolve.py. See evo_lib.py for what the lesson types mean."""
+from evo_lib import make
+
+DECODE = {"marker": ":"}
+GENOME = {'lives': 0.0, 'lies': 0.076, 'attr': 0.09, 'derive': 0.5, 'cut_p1': 0.1, 'cut_t1': 0, 'cut_p2': 0.0, 'ph_town': 0.1, 'ph_full': 0.05, 'qa': 0, 'factq': 0, 'style': 'stones', 'uniform': True}
+lesson = make(GENOME)

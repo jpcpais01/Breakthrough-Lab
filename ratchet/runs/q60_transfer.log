@@ -1,0 +1,2 @@
+worldbig g3_uniform30.py s11 tok 0.10M acc 0.060 loss 0.879
+worldbig g3_uniform30.py s10 tok 0.10M acc 0.088 loss 0.792
