@@ -1,4 +1,4 @@
-"""Ratchet seed experiment: how much does the *explanation* change the cost of learning?
+"""Syllabus seed experiment: how much does the *explanation* change the cost of learning?
 
 Same student, same exam, same skill (adding two numbers of 1-3 digits).
 Only the textbook changes. We measure compute-to-competence: how many training

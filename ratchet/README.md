@@ -1,4 +1,6 @@
-# The Ratchet
+# Syllabus
+
+(Called "The Ratchet" until 1 December 2026. Older run logs and commit messages still use that name.)
 
 Mortal models, immortal library. Models are trained from scratch, used and deleted.
 What improves is the library: a set of textbook programs, selected by **teaching cost**,
@@ -9,7 +11,7 @@ Full write-up with the vision and the results: https://claude.ai/artifact/2tPkKQ
 ## Run it
 
     pip install torch
-    cd ratchet
+    cd syllabus
     python3 core.py runs/08_w6final.json out.jsonl 4    # the headline runs again, about a minute on 4 CPU cores
     python3 summ.py out.jsonl                           # the table
 
@@ -26,6 +28,7 @@ A job file is a list of `{task, book, seed, cap, lr, final, ...}`. One result li
 | `PREREG.md` | Tests whose pass and fail conditions were committed before they ran. |
 | `runs/` | Every job file, result file and log of the night, including the failures. |
 | `summ.py` | Summarises result files. |
+| `real/` | Real-text test: `build.py` (task from 2WikiMultihopQA), `train.py` (GPU trainer and textbooks), `summ.py`. Runs in `runs/real/`. |
 | `seed_gap.py` | The first-night harness. Its exam split was flawed, see below. Kept for the record. |
 
 ## Rules every experiment inherits
@@ -86,7 +89,51 @@ The pre-set win bar was 3x on the 3-digit task, so arithmetic did not win.
 - The first-night exam split depended only on the last digits of the operands, which hid ten of the hundred
   last-digit pairs from training. Those first-night numbers are withdrawn.
 
-### Limits
+### Limits of the night's results
 
 Tiny students, invented worlds, templated language, and for most of the night the textbooks were proposed by hand.
-The next step that matters is real text on a GPU.
+
+## Real text, evening of 1 December 2026 (laptop RTX 4060)
+
+Corpus: 2WikiMultihopQA dev split. 6,259 two-step questions over real Wikipedia paragraphs, 132 relation pairs,
+608 validation and 622 final-exam questions held out by subject. Student: fresh, 6 layers, width 384, 36.4M parameters,
+GPT-2 sub-word tokens. Every textbook: 30M training tokens, learning rate 3e-4. Tests F and G in `PREREG.md`.
+
+    pip install torch tiktoken
+    python real/build.py path/to/2wiki/dev.json data.json          # the task, with its filters
+    python real/train.py --data data.json --arm role_v2 --seed 0 --cap 30e6 --out out.jsonl   # about 14 minutes
+    python real/summ.py out.jsonl
+
+| Textbook | Runs | Reached 99% | Validation at 30M | Final exam |
+|---|---|---|---|---|
+| `prose_quote`: original sentences, recited before the answer | 1 | 0 | 0.8% | 1.3% |
+| `prose_par`: original paragraphs | 1 | 0 | 1.2% | 2.6% |
+| `prose_sent`: original sentence per fact | 1 | 0 | 3.6% | 3.7% |
+| `role`: the winning format of the invented worlds, unchanged | 3 | 0 | 37 to 39% | 37 to 43% |
+| `role_v2`: second fact shown inside a real other question | 3 | 0 | 89 to 92% | 92 to 95% |
+
+**Verdict: both pre-registered tests are kills.** Neither role textbook reached 99% inside 30M tokens.
+The gap to prose is still very large: 92 to 95% against 1 to 4% at equal tokens.
+
+Why `role` stalled: in the invented worlds every town was shared by about five people. Here 3,514 of 4,082 second facts
+are used by exactly one worked question, so the student memorises each worked answer under its subject and the lesson
+about "someone" does not carry over to real names (right 1 time in 4, against 3 in 4 when the fact also appeared in a
+worked question about another real subject). `role_v2` shows the second fact inside the question of a random other
+teachable subject with the same two relations, scoring only the marker and the fact, and cuts the first-fact lesson
+after the marker. That lifts the only-taught second facts from about 24% to about 91% on the final exam.
+
+Fairness check on the learning rate (one run each, 30M tokens, final exam): `prose_sent` 3.4% at 1e-3 and 3.1% at
+1e-4; `role` 42.9% at 1e-3 and 40.5% at 1e-4. No setting changes the picture.
+
+Deviations and accidents, for the record:
+- Prose baselines ran 1 seed each, not the 2 that were planned, because the verdict no longer depended on them.
+- The first launch ran three students at once and filled the 8 GB of the GPU; one prose run stalled the same way.
+  Both were restarted with the same seeds (`runs/real/aborted_*.log`). The trainer now clears the allocator cache.
+- Test G was designed after reading F's validation answers, so it is a second attempt and not a clean test.
+
+Limits: the role lessons come from the dataset's own fact triples (a perfect rewrite), the questions are
+template-generated, the student starts blank and has never read English outside this corpus, and the role textbooks
+see each exam question cut off after its first fact (never the answer with the subject).
+
+Next: (1) reach 99% with `role_v2` on the untouched 167k-question train split, bar fixed first; (2) the same comparison
+with a small pretrained student, where prose has a real chance; (3) a language model doing the rewrite from raw text.

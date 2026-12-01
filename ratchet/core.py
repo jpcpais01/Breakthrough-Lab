@@ -1,4 +1,4 @@
-"""Ratchet core: train a fresh student on a textbook, measure teaching cost.
+"""Syllabus core: train a fresh student on a textbook, measure teaching cost.
 
 Teaching cost = training tokens processed before the student scores >= target
 on a held-out exam. A textbook is a Python file with

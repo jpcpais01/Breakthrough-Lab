@@ -150,3 +150,9 @@ The leak rule is unchanged and checked at lesson time: no lesson may contain a h
 **What this can and cannot show.** This is a second attempt, designed after looking at F's validation answers and at
 the aggregate final-exam numbers of F. A win here is weaker evidence than a win in F would have been, and needs a
 fresh corpus (the 167k-question train split of the same dataset has never been touched) before it counts as a result.
+
+**Results of F and G** (added after the runs, 2026-12-01 about 22:00 UTC). F: `role` reached 99% in 0 of 3 runs, final
+exam 41%, 43%, 37%: kill. G: `role_v2` reached 99% in 0 of 3 runs, final exam 95%, 93%, 92%: kill by the rule, with
+the gain reported as partial. Prose textbooks, 1 seed each instead of the planned 2: final exam 3.7% (`prose_sent`),
+2.6% (`prose_par`), 1.3% (`prose_quote`). Learning-rate check: `prose_sent` 3.4% and 3.1%, `role` 42.9% and 40.5% at
+1e-3 and 1e-4. Tables and deviations are in `README.md`.
