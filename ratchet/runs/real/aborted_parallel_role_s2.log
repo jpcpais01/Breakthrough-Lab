@@ -1,0 +1,4 @@
+C:\Users\jpcpa\Documents\ClaudeGPUprojects\.venv\Lib\site-packages\torch\_subclasses\functional_tensor.py:307: UserWarning: Failed to initialize NumPy: No module named 'numpy' (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\torch\csrc\utils\tensor_numpy.cpp:84.)
+  cpu = _conversion_method_template(device=torch.device("cpu"))
+role s2 lr0.0003 tok 0.25M acc 0.000 loss 7.108 {'second_fact_worked': 0.0, 'second_fact_only_taught': 0.0, 'first_step_right': 0.0} 19s
+role s2 lr0.0003 tok 0.31M acc 0.000 loss 6.725 {'second_fact_worked': 0.0, 'second_fact_only_taught': 0.0, 'first_step_right': 0.0} 26s

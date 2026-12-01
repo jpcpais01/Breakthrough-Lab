@@ -67,7 +67,8 @@ Written about 07:54 UTC, committed before the runs. Every run so far used learni
 
 ## F. Real text: does "teach each fact where it is used" beat the original prose?
 
-Written 2026-12-01 about 18:40 UTC, committed before any real run. Only a 60k-token crash test of each textbook and a
+Written 2026-12-01 and committed at 17:57 UTC (commit 15f9fd8), before any real run. (This line first said
+"about 18:40 UTC", which was a wrong guess at the clock; the commit time is the record.) Only a 60k-token crash test of each textbook and a
 speed benchmark were run before this was written; every crash-test exam scored 0%.
 
 **Corpus.** 2WikiMultihopQA, dev split (real Wikipedia paragraphs, two-step questions, the two base facts given as
@@ -118,3 +119,34 @@ at 1e-4 and 1e-3, one seed, same caps. If prose reaches 99% at any setting, the 
   facts out of memorised prose is a known effect (Allen-Zhu and Li, 2023, "Physics of language models 3.1"). If prose
   loses, that is the expected direction; the open question is the size of the gap on real text, and whether reciting
   the prose closes it.
+
+## G. Real text, second attempt: a real "someone else"
+
+Written 2026-12-01 about 18:45 UTC, after test F failed and before any run of this one.
+
+**What F showed.** `role` missed the bar in 3 of 3 runs: 39 to 41% on the validation exam, 37 to 43% on the final
+exam, flat from about 6M tokens to the 30M cap, with the training loss near zero. That is a kill by the rule in F.
+Split of the held-out answers: right in about 3 of 4 cases when the second fact also appears in a worked question
+about another real subject, right in about 1 of 4 when it was only taught in the lesson about "someone". The first
+step was right in about 2 of 3 cases. In the corpus, 3,514 of 4,082 second facts are used by exactly one worked
+question. In the invented worlds every town was shared by about five people, so the student had to learn the second
+step as something that does not depend on the subject. Here it can memorise each worked answer under its subject,
+and the "someone" lesson does not carry over to a real name.
+
+**Change, made once, no search** (`role_v2` in `real/train.py`):
+1. The second fact is shown in the middle of a derivation about a real other subject: the question of a random
+   teachable question with the same two relations, then the middle entity, then marker and answer. Only the marker
+   and the answer are scored. The borrowed question is not true of that subject and is never scored.
+2. The first-fact lesson is cut off after the answer marker instead of before it, so the student is taught where the
+   first step ends for every question.
+The leak rule is unchanged and checked at lesson time: no lesson may contain a held-out subject together with its answer.
+
+**Runs.** Same student, exam, learning rate and batch as F. 3 seeds, cap 30M tokens.
+- **Win:** 99% on the validation exam in 3 of 3 runs inside 30M, 98% or more on the final exam, and a median cost at
+  most a third of every prose textbook of F (a prose run that never reached 99% counts as its 30M cap).
+- **Kill:** 99% missed in 2 of 3 runs.
+- In between: reported as partial, with tokens to 90% and 95% and the split by kind of second fact.
+
+**What this can and cannot show.** This is a second attempt, designed after looking at F's validation answers and at
+the aggregate final-exam numbers of F. A win here is weaker evidence than a win in F would have been, and needs a
+fresh corpus (the 167k-question train split of the same dataset has never been touched) before it counts as a result.

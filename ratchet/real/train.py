@@ -55,6 +55,14 @@ class Task:
         rng.shuffle(self.val), rng.shuffle(self.final)
         self.sent_units = sorted({u for x in self.qs for u in (x["u1"], x["u2"])})
         self.par_units = sorted({u for x in self.qs for u in x["p1"] + x["p2"]})
+        self.by_pair = {}
+        for x in self.train:
+            self.by_pair.setdefault((x["r1"], x["r2"]), []).append(x)
+        held = self.val + self.final
+        # held-out subjects whose title happens to sit inside a training question: checked at lesson time (leak rule)
+        self.inside = {x["id"]: [hq for hq in held if hq["t1"] in x["q"]] for x in self.train}
+        self.inside = {k: v for k, v in self.inside.items() if v}
+        self.rejected = 0
         self._cache = {}
 
     def e(self, text):
@@ -83,6 +91,31 @@ def role(task, rng):
     return worked(task, rng.choice(task.train))
 
 
+def role_v2(task, rng):
+    """Follow-up G, written after test F failed. Two changes to `role`:
+    the first-fact lesson is cut off after the answer marker instead of before it, and the second fact is shown in the
+    middle of a derivation about a real other subject (a random teachable question with the same two relations)
+    instead of the placeholder "someone". The prompt of that lesson is not true of the borrowed subject and is not
+    scored; only the marker and the second fact are."""
+    u = rng.random()
+    if u < 0.25:
+        x = rng.choice(task.qs)
+        return task.e(x["q"]), task.e(" " + x["e2"]) + [ANS], True
+    if u < 0.50:
+        while True:
+            x = rng.choice(task.qs)
+            pool = task.by_pair.get((x["r1"], x["r2"]))
+            if not pool:
+                return task.e(x["q_some"]) + task.e(" " + x["e2"]), [ANS] + task.e(" " + x["ans"]), False
+            o = rng.choice(pool)
+            text = o["q"] + " " + x["e2"] + " " + x["ans"]
+            if any(hq["ans"] in text for hq in task.inside.get(o["id"], ())):  # would show a held-out conclusion
+                task.rejected += 1
+                continue
+            return task.e(o["q"]) + task.e(" " + x["e2"]), [ANS] + task.e(" " + x["ans"]), False
+    return worked(task, rng.choice(task.train))
+
+
 def prose_sent(task, rng):
     if rng.random() < 0.5:
         return [], task.e(rng.choice(task.sent_units)), False
@@ -102,8 +135,8 @@ def prose_quote(task, rng):
     return task.e(x["q"]), task.e("\n" + x["u1"]) + task.e("\n" + x["u2"]) + [ANS] + task.e(" " + x["ans"]), False
 
 
-ARMS = dict(role=role, prose_sent=prose_sent, prose_par=prose_par, prose_quote=prose_quote)
-MAX_NEW = dict(role=72, prose_sent=72, prose_par=72, prose_quote=340)
+ARMS = dict(role=role, role_v2=role_v2, prose_sent=prose_sent, prose_par=prose_par, prose_quote=prose_quote)
+MAX_NEW = dict(role=72, role_v2=72, prose_sent=72, prose_par=72, prose_quote=340)
 
 
 def make_batch(task, book, rng, budget, dev):
@@ -195,6 +228,8 @@ def run(job):
         opt.step()
         step += 1
         tokens += n
+        if step % 20 == 0 and dev == "cuda":  # batches vary in shape; without this the allocator's cache creeps up to all 8 GB
+            torch.cuda.empty_cache()
         if tokens >= next_eval or tokens >= job["cap"]:
             next_eval = max(next_eval * 1.25, tokens)
             model.eval()
@@ -204,13 +239,13 @@ def run(job):
             model.train()
             curve.append((tokens, round(acc, 4)))
             print(f"{job['arm']} s{seed} lr{job['lr']:g} tok {tokens/1e6:.2f}M acc {acc:.3f} loss {loss.item():.3f} "
-                  f"{breakdown(detail)} {time.time()-t0:.0f}s", file=sys.stderr, flush=True)
+                  f"{breakdown(detail)} {time.time()-t0:.0f}s mem {torch.cuda.max_memory_reserved()/2**30 if dev == 'cuda' else 0:.1f}G", file=sys.stderr, flush=True)
             if acc >= target:
                 reached = True
                 break
     res = dict(job, reached=reached, tokens=tokens, steps=step, params=params, val_acc=curve[-1][1], best_acc=max(a for _, a in curve),
                seconds=round(time.time() - t0, 1), curve=curve, last_breakdown=breakdown(detail),
-               wrong=[(r[4]["q"], r[3], r[4]["ans"]) for r in detail if not r[0]][:6])
+               wrong=[(r[4]["q"], r[3], r[4]["ans"]) for r in detail if not r[0]][:6], rejected=task.rejected)
     model.eval()
     res["final_exam_acc"], fd = sit_exam(model, task, task.final, max_new, dev)
     res["final_breakdown"] = breakdown(fd)
