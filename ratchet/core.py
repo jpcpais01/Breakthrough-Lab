@@ -79,6 +79,9 @@ def make_batch(task, book, rng, n, tokens, stats):
     return x, m
 
 
+wrong = []  # a few wrong answers from the most recent exam, for diagnosis
+
+
 @torch.no_grad()
 def sit_exam(model, task, items, decode):
     seqs = [[BOS] + task.encode(task.prompt(p)) for p in items]
@@ -98,10 +101,14 @@ def sit_exam(model, task, items, decode):
             else:
                 seqs[i].append(nxt)
     right, out_len = 0, 0
+    wrong.clear()
     for p, s, st in zip(items, seqs, start):
         out = task.decode(s[st:])
         out_len += len(s) - st
-        right += read_answer(out, decode) == task.answer(p)
+        ok = read_answer(out, decode) == task.answer(p)
+        right += ok
+        if not ok and len(wrong) < 6:
+            wrong.append((task.prompt(p), out, task.answer(p)))
     return right / len(items), out_len / len(items)
 
 
@@ -163,7 +170,7 @@ def run(job):
                 break
     res = dict(job, reached=reached, tokens=tokens, steps=step, val_acc=curve[-1][1] if curve else 0.0,
                best_acc=max((a for _, a in curve), default=0.0), out_len=round(out_len, 1),
-               seconds=round(time.time() - t0, 1), curve=curve, **stats)
+               seconds=round(time.time() - t0, 1), curve=curve, wrong=list(wrong), **stats)
     if job.get("final"):
         judge = ema if ema is not None else model
         judge.eval()

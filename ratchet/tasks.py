@@ -61,6 +61,34 @@ class ArithTask:
         return any(self.split(int(a), int(b)) <= 1 for a, b in self._pat.findall(prompt + target))
 
 
+class MixTask:
+    """Two arithmetic skills in one student. The exam is half addition, half multiplication."""
+
+    def __init__(self, add, mul):
+        self.name, self.add, self.mul = "addmul", add, mul
+        self.vocab, self.stoi, self.max_len = mul.vocab, mul.stoi, mul.max_len
+        self.val = [x for pair in zip(add.val[:500], mul.val[:500]) for x in (("+",) + pair[0], ("*",) + pair[1])]
+        self.final = [x for pair in zip(add.final[:500], mul.final[:500]) for x in (("+",) + pair[0], ("*",) + pair[1])]
+
+    def sub(self, p):
+        return self.add if p[0] == "+" else self.mul
+
+    def prompt(self, p):
+        return self.sub(p).prompt(p[1:])
+
+    def answer(self, p):
+        return self.sub(p).answer(p[1:])
+
+    def encode(self, s):
+        return self.mul.encode(s)
+
+    def decode(self, ids):
+        return self.mul.decode(ids)
+
+    def leaks(self, prompt, target):
+        return self.add.leaks(prompt, target) or self.mul.leaks(prompt, target)
+
+
 _cache = {}
 
 
@@ -70,6 +98,8 @@ def get(name):
             _cache[name] = ArithTask("add", "+", 3, 3, 80)
         elif name == "mul":
             _cache[name] = ArithTask("mul", "*", 3, 2, 160)
+        elif name == "addmul":
+            _cache[name] = MixTask(get("add"), get("mul"))
         elif name == "world":
             import world
             _cache[name] = world.WorldTask()
