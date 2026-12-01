@@ -30,7 +30,7 @@ Student: 3 layers, width 96. Target: 99% on the validation exam, then checked on
 
 ## C. Automatic search: can a blind loop find the textbook without me?
 
-Written about 05:45 UTC, committed before the search started. Until now I proposed every candidate by hand.
+Written about 05:26 UTC, committed before the search started. Until now I proposed every candidate by hand.
 
 - Search space: `evo_lib.py`, a grammar of 11 lesson types and 2 switches. It contains the lesson types I found by
   hand tonight, so this tests whether a blind search can assemble them, and whether it finds something better.
@@ -42,3 +42,15 @@ Written about 05:45 UTC, committed before the search started. Until now I propos
   (the human start never reaches 99% in 8M).
 - Strong win: its median cost is at or below the hand-designed `g6_every_role` (0.30M at the same 100k check spacing).
 - Kill: the top survivor fails 99% inside 2M tokens on more than half of the fresh runs.
+
+## D. Two chapters in one student: do the costs add, or interfere?
+
+Written about 05:38 UTC, committed before the runs.
+
+- Task `world+taxo`: one student must pass a mixed exam on both invented worlds (the two share 88 names by accident,
+  which stay in as homonyms).
+- Textbook `books/joint/both.py`: the two every-role textbooks, half and half, unchanged. Baseline `books/joint/sent.py`.
+- 3 seeds each, cap 3M (baseline cap 6M, 2 seeds), checks every 25k tokens. The taxonomy textbook alone is rerun with
+  the same 25k spacing so the comparison is like for like.
+- Win: the joint median is at most the sum of the two separate medians (teaching composes without interference).
+- Kill: the joint median is over 1.5 times that sum, or 99% is missed inside 3M in 2 of 3 runs.

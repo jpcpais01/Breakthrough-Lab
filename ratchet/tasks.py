@@ -89,6 +89,35 @@ class MixTask:
         return self.add.leaks(prompt, target) or self.mul.leaks(prompt, target)
 
 
+class JointTask:
+    """Two word-level worlds in one student, as two chapters of one library. The exam mixes both."""
+
+    def __init__(self, a, b):
+        self.name, self.parts = a.name + "+" + b.name, (a, b)
+        self.vocab = list(dict.fromkeys(a.vocab + b.vocab))
+        self.stoi = {w: i for i, w in enumerate(self.vocab)}
+        self.max_len = max(a.max_len, b.max_len)
+        rng = random.Random(99)
+        self.val = [(0, q) for q in a.val] + [(1, q) for q in b.val]
+        self.final = [(0, q) for q in a.final] + [(1, q) for q in b.final]
+        rng.shuffle(self.val), rng.shuffle(self.final)
+
+    def prompt(self, p):
+        return self.parts[p[0]].prompt(p[1])
+
+    def answer(self, p):
+        return self.parts[p[0]].answer(p[1])
+
+    def encode(self, s):
+        return [self.stoi[w] for w in s.split()]
+
+    def decode(self, ids):
+        return " ".join(self.vocab[i] for i in ids)
+
+    def leaks(self, prompt, target):
+        return self.parts[0].leaks(prompt, target) or self.parts[1].leaks(prompt, target)
+
+
 _cache = {}
 
 
@@ -112,6 +141,8 @@ def get(name):
             import world
             _cache[name] = world.WorldTask(scale=int(name[5:]))
             _cache[name].name = name
+        elif name == "world+taxo":
+            _cache[name] = JointTask(get("world"), get("taxo"))
         elif name == "worldnl":
             import worldnl
             _cache[name] = worldnl.WorldNL()

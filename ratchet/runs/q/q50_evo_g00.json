@@ -1,0 +1,1 @@
+[{"tag": "evo00", "task": "world", "book": "books/evo/g00_0.py", "seed": 1000, "cap": 2000000, "lr": "ema", "eval_every": 50000}, {"tag": "evo00", "task": "world", "book": "books/evo/g00_0.py", "seed": 1001, "cap": 2000000, "lr": "ema", "eval_every": 50000}]
