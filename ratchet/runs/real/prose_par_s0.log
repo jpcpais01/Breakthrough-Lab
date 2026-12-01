@@ -1,0 +1,26 @@
+C:\Users\jpcpa\Documents\ClaudeGPUprojects\.venv\Lib\site-packages\torch\_subclasses\functional_tensor.py:307: UserWarning: Failed to initialize NumPy: No module named 'numpy' (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\torch\csrc\utils\tensor_numpy.cpp:84.)
+  cpu = _conversion_method_template(device=torch.device("cpu"))
+prose_par s0 lr0.0003 tok 0.25M acc 0.000 loss 7.827 {'second_fact_worked': 0.0, 'second_fact_only_taught': 0.0, 'first_step_right': 0.0} 16s mem 4.7G
+prose_par s0 lr0.0003 tok 0.31M acc 0.000 loss 7.533 {'second_fact_worked': 0.0, 'second_fact_only_taught': 0.0, 'first_step_right': 0.0} 22s mem 4.7G
+prose_par s0 lr0.0003 tok 0.39M acc 0.000 loss 7.400 {'second_fact_worked': 0.0, 'second_fact_only_taught': 0.0, 'first_step_right': 0.0} 26s mem 4.7G
+prose_par s0 lr0.0003 tok 0.49M acc 0.000 loss 6.975 {'second_fact_worked': 0.0, 'second_fact_only_taught': 0.0, 'first_step_right': 0.0} 32s mem 4.7G
+prose_par s0 lr0.0003 tok 0.61M acc 0.000 loss 6.721 {'second_fact_worked': 0.0, 'second_fact_only_taught': 0.0, 'first_step_right': 0.0} 43s mem 7.1G
+prose_par s0 lr0.0003 tok 0.76M acc 0.000 loss 6.523 {'second_fact_worked': 0.0, 'second_fact_only_taught': 0.0, 'first_step_right': 0.0} 52s mem 7.1G
+prose_par s0 lr0.0003 tok 0.95M acc 0.008 loss 6.279 {'second_fact_worked': 0.0247, 'second_fact_only_taught': 0.0, 'first_step_right': 0.0} 62s mem 7.1G
+prose_par s0 lr0.0003 tok 1.19M acc 0.008 loss 6.012 {'second_fact_worked': 0.0247, 'second_fact_only_taught': 0.0, 'first_step_right': 0.0} 76s mem 7.1G
+prose_par s0 lr0.0003 tok 1.49M acc 0.008 loss 5.827 {'second_fact_worked': 0.0247, 'second_fact_only_taught': 0.0, 'first_step_right': 0.0} 92s mem 7.1G
+prose_par s0 lr0.0003 tok 1.86M acc 0.008 loss 5.523 {'second_fact_worked': 0.0, 'second_fact_only_taught': 0.0118, 'first_step_right': 0.0} 112s mem 7.1G
+prose_par s0 lr0.0003 tok 2.33M acc 0.004 loss 5.680 {'second_fact_worked': 0.0123, 'second_fact_only_taught': 0.0, 'first_step_right': 0.0} 135s mem 7.1G
+prose_par s0 lr0.0003 tok 2.91M acc 0.004 loss 5.198 {'second_fact_worked': 0.0, 'second_fact_only_taught': 0.0059, 'first_step_right': 0.0} 165s mem 7.1G
+prose_par s0 lr0.0003 tok 3.64M acc 0.016 loss 4.468 {'second_fact_worked': 0.037, 'second_fact_only_taught': 0.0059, 'first_step_right': 0.0} 201s mem 7.1G
+prose_par s0 lr0.0003 tok 4.55M acc 0.008 loss 4.589 {'second_fact_worked': 0.0247, 'second_fact_only_taught': 0.0, 'first_step_right': 0.0} 247s mem 7.1G
+prose_par s0 lr0.0003 tok 5.69M acc 0.028 loss 3.838 {'second_fact_worked': 0.0741, 'second_fact_only_taught': 0.0059, 'first_step_right': 0.0} 302s mem 7.1G
+prose_par s0 lr0.0003 tok 7.11M acc 0.028 loss 3.544 {'second_fact_worked': 0.0741, 'second_fact_only_taught': 0.0059, 'first_step_right': 0.004} 371s mem 7.1G
+prose_par s0 lr0.0003 tok 8.88M acc 0.032 loss 3.309 {'second_fact_worked': 0.0617, 'second_fact_only_taught': 0.0178, 'first_step_right': 0.008} 457s mem 7.1G
+prose_par s0 lr0.0003 tok 11.10M acc 0.032 loss 2.759 {'second_fact_worked': 0.0741, 'second_fact_only_taught': 0.0118, 'first_step_right': 0.02} 556s mem 7.1G
+prose_par s0 lr0.0003 tok 13.88M acc 0.024 loss 2.729 {'second_fact_worked': 0.0741, 'second_fact_only_taught': 0.0, 'first_step_right': 0.016} 666s mem 7.1G
+prose_par s0 lr0.0003 tok 17.35M acc 0.020 loss 1.905 {'second_fact_worked': 0.0494, 'second_fact_only_taught': 0.0059, 'first_step_right': 0.012} 798s mem 7.1G
+prose_par s0 lr0.0003 tok 21.69M acc 0.020 loss 1.589 {'second_fact_worked': 0.0494, 'second_fact_only_taught': 0.0059, 'first_step_right': 0.012} 962s mem 7.1G
+prose_par s0 lr0.0003 tok 27.11M acc 0.012 loss 0.901 {'second_fact_worked': 0.037, 'second_fact_only_taught': 0.0, 'first_step_right': 0.008} 1166s mem 7.1G
+prose_par s0 lr0.0003 tok 30.00M acc 0.012 loss 0.816 {'second_fact_worked': 0.037, 'second_fact_only_taught': 0.0, 'first_step_right': 0.016} 1275s mem 7.1G
+RUN DONE prose_par 0 not reached 30.00M

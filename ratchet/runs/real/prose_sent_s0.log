@@ -10,3 +10,17 @@ prose_sent s0 lr0.0003 tok 0.96M acc 0.000 loss 5.194 {'second_fact_worked': 0.0
 prose_sent s0 lr0.0003 tok 1.19M acc 0.004 loss 4.324 {'second_fact_worked': 0.0123, 'second_fact_only_taught': 0.0, 'first_step_right': 0.004} 54s mem 5.3G
 prose_sent s0 lr0.0003 tok 1.49M acc 0.012 loss 4.608 {'second_fact_worked': 0.0247, 'second_fact_only_taught': 0.0059, 'first_step_right': 0.0} 66s mem 5.3G
 prose_sent s0 lr0.0003 tok 1.86M acc 0.012 loss 3.882 {'second_fact_worked': 0.0247, 'second_fact_only_taught': 0.0059, 'first_step_right': 0.0} 80s mem 5.3G
+prose_sent s0 lr0.0003 tok 2.33M acc 0.020 loss 3.363 {'second_fact_worked': 0.0123, 'second_fact_only_taught': 0.0237, 'first_step_right': 0.004} 98s mem 5.3G
+prose_sent s0 lr0.0003 tok 2.91M acc 0.020 loss 2.613 {'second_fact_worked': 0.0494, 'second_fact_only_taught': 0.0059, 'first_step_right': 0.016} 122s mem 5.3G
+prose_sent s0 lr0.0003 tok 3.64M acc 0.036 loss 2.408 {'second_fact_worked': 0.0741, 'second_fact_only_taught': 0.0178, 'first_step_right': 0.008} 152s mem 5.3G
+prose_sent s0 lr0.0003 tok 4.55M acc 0.020 loss 2.076 {'second_fact_worked': 0.0494, 'second_fact_only_taught': 0.0059, 'first_step_right': 0.016} 185s mem 5.3G
+prose_sent s0 lr0.0003 tok 5.69M acc 0.036 loss 1.204 {'second_fact_worked': 0.0864, 'second_fact_only_taught': 0.0118, 'first_step_right': 0.02} 228s mem 5.3G
+prose_sent s0 lr0.0003 tok 7.11M acc 0.032 loss 0.885 {'second_fact_worked': 0.0741, 'second_fact_only_taught': 0.0118, 'first_step_right': 0.02} 285s mem 5.3G
+prose_sent s0 lr0.0003 tok 8.88M acc 0.032 loss 0.585 {'second_fact_worked': 0.0741, 'second_fact_only_taught': 0.0118, 'first_step_right': 0.024} 360s mem 5.3G
+prose_sent s0 lr0.0003 tok 11.10M acc 0.032 loss 0.381 {'second_fact_worked': 0.0741, 'second_fact_only_taught': 0.0118, 'first_step_right': 0.028} 454s mem 6.0G
+prose_sent s0 lr0.0003 tok 13.88M acc 0.016 loss 0.310 {'second_fact_worked': 0.037, 'second_fact_only_taught': 0.0059, 'first_step_right': 0.016} 568s mem 6.0G
+prose_sent s0 lr0.0003 tok 17.35M acc 0.044 loss 0.250 {'second_fact_worked': 0.0864, 'second_fact_only_taught': 0.0237, 'first_step_right': 0.028} 696s mem 6.0G
+prose_sent s0 lr0.0003 tok 21.69M acc 0.032 loss 0.243 {'second_fact_worked': 0.0617, 'second_fact_only_taught': 0.0178, 'first_step_right': 0.024} 844s mem 6.0G
+prose_sent s0 lr0.0003 tok 27.11M acc 0.028 loss 0.232 {'second_fact_worked': 0.0741, 'second_fact_only_taught': 0.0059, 'first_step_right': 0.02} 1023s mem 6.0G
+prose_sent s0 lr0.0003 tok 30.00M acc 0.036 loss 0.223 {'second_fact_worked': 0.0864, 'second_fact_only_taught': 0.0118, 'first_step_right': 0.024} 1131s mem 6.0G
+RUN DONE prose_sent 0 not reached 30.00M
