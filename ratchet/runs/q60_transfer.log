@@ -1,2 +1,6 @@
 worldbig g3_uniform30.py s11 tok 0.10M acc 0.060 loss 0.879
 worldbig g3_uniform30.py s10 tok 0.10M acc 0.088 loss 0.792
+worldbig chain.py s10 tok 0.10M acc 0.000 loss 1.702
+worldbig chain.py s11 tok 0.10M acc 0.000 loss 1.789
+worldbig g3_uniform30.py s10 tok 0.20M acc 0.924 loss 0.340
+worldbig g3_uniform30.py s11 tok 0.20M acc 0.836 loss 0.404

@@ -4,7 +4,7 @@ rows = collections.defaultdict(list)
 for f in sys.argv[1:]:
     for l in open(f):
         r = json.loads(l)
-        key = (r["task"], os.path.basename(r["book"])[:-3], r.get("lr", "const"), r.get("d", 96), r.get("tag", "").split("-")[0])
+        key = (r["task"], os.path.basename(r["book"])[:-3], r.get("lr", "const"), r.get("d", 96), r.get("tag", "").split("-")[0] + (f"@{r['base_lr']}" if "base_lr" in r else ""))
         rows[key].append(r)
 out = []
 for k, rs in rows.items():

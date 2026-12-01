@@ -54,3 +54,13 @@ Written about 05:38 UTC, committed before the runs.
   the same 25k spacing so the comparison is like for like.
 - Win: the joint median is at most the sum of the two separate medians (teaching composes without interference).
 - Kill: the joint median is over 1.5 times that sum, or 99% is missed inside 3M in 2 of 3 runs.
+
+## E. Fairness check: was the sentence baseline held back by my training settings?
+
+Written about 07:58 UTC, committed before the runs. Every run so far used learning rate 1e-3.
+
+- The sentence textbook (`books/world/chain.py`) and the every-role textbook, each at learning rates 3e-4 and 3e-3,
+  2 seeds each, cap 8M for sentences and 3M for every-role. The sentence textbook also on the wider student at 3e-4.
+- If the sentence textbook reaches 99% at any of these settings, the headline comparison must use its best cost
+  from any setting, and the page must say so.
+- If the every-role textbook fails at either rate, the page must say the result is sensitive to the learning rate.

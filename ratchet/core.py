@@ -145,7 +145,7 @@ def run(job):
     while tokens < job["cap"]:
         x, m = make_batch(task, book, rng, batch, tokens, stats)
         for g in opt.param_groups:
-            g["lr"] = lr_at(step, mode)
+            g["lr"] = lr_at(step, mode, job.get("base_lr", 1e-3))
         logits = model(x[:, :-1])
         loss = F.cross_entropy(logits[m[:, 1:]], x[:, 1:][m[:, 1:]])
         opt.zero_grad(set_to_none=True)
