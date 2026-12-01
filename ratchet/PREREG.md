@@ -64,3 +64,57 @@ Written about 07:54 UTC, committed before the runs. Every run so far used learni
 - If the sentence textbook reaches 99% at any of these settings, the headline comparison must use its best cost
   from any setting, and the page must say so.
 - If the every-role textbook fails at either rate, the page must say the result is sensitive to the learning rate.
+
+## F. Real text: does "teach each fact where it is used" beat the original prose?
+
+Written 2026-12-01 about 18:40 UTC, committed before any real run. Only a 60k-token crash test of each textbook and a
+speed benchmark were run before this was written; every crash-test exam scored 0%.
+
+**Corpus.** 2WikiMultihopQA, dev split (real Wikipedia paragraphs, two-step questions, the two base facts given as
+triples with the sentence that states each). `real/build.py` keeps 6,259 questions over 132 relation pairs after
+filters that never look at a model (`real/data_stats.json`). 5,029 are teachable, 608 are the validation exam and
+622 the final exam. The split is by the first article, so a held-out subject never appears in any worked question,
+and a held-out conclusion (subject together with answer) is not readable from any single training text of any textbook.
+Example: "Who is the mother of the director of film X?", facts X -director-> Y and Y -mother-> Z, answer Z.
+
+**Student.** Fresh, 6 layers, width 384, 8 heads: 36.4M parameters (10.7M in the layers, the rest is the 33k-token
+vocabulary). The CPU student had about 0.4M, so this is over 25 times larger in the layers and 80 times in total.
+GPT-2 sub-word tokens. AdamW, learning rate 3e-4 after 300 warm-up steps, batches of 2,048 tokens for every textbook.
+
+**Textbooks**, each written once, no search (`real/train.py`):
+- `role`: the winning format. No prose. Each first fact as its question cut off right after the fact, each second fact
+  in the middle of a derivation about "someone", and the teachable questions worked as `Q -> Y <ans> Z`.
+- `prose_sent`: the original Wikipedia sentence for each fact under its article title, plus the same worked questions.
+- `prose_par`: the original Wikipedia paragraphs under their titles, plus the same worked questions.
+- `prose_quote`: the original sentences, and worked questions answered by reciting both sentences before the answer.
+  This is the "chain of sentences" baseline of the invented worlds and the strongest use of prose I know.
+Every textbook is half fact lessons and half worked questions, sampled at random.
+
+**Measure.** Training tokens until 99% exact-match on the validation exam (checked on 250 questions, confirmed on all
+608), exam sat every 25% more tokens from 250k. Median over seeds. Then the final exam once.
+`role` runs 3 seeds with a cap of 30M tokens. Each prose textbook runs 2 seeds with a cap of 10 times the median cost
+of `role`, but never under 10M or over 60M (30M if `role` never gets there).
+
+- **Win:** `role` reaches 99% in 3 of 3 runs inside 30M with 98% or more on the final exam, and its median cost is at
+  least 3 times lower than the median of every prose textbook. A prose run that never reaches 99% counts as its cap.
+- **Kill:** `role` misses 99% inside 30M in 2 of 3 runs, or any prose textbook has a median cost within 1.5 times
+  that of `role`.
+- Anything in between is an advantage that did not win, and is reported as that.
+- If `role` stalls between 95% and 99%, that is a kill by the letter. Tokens to 90% and 95% and the best accuracy of
+  every textbook are reported either way, as secondary numbers that do not decide the verdict.
+
+**Fairness check on the learning rate.** `role` and the prose textbook with the highest best accuracy are each rerun
+at 1e-4 and 1e-3, one seed, same caps. If prose reaches 99% at any setting, the headline uses its best cost.
+
+**Known limits, stated up front.**
+- The rewrite into the `role` format uses the dataset's own triples, so it is a perfect rewrite. A language model
+  doing the rewrite on raw text would make mistakes this test does not see.
+- The questions are template-generated (that is how 2WikiMultihopQA was built). The prose is real.
+- As in the invented worlds, `role` shows the wording of each exam question during training, cut off after the first
+  fact. It never shows the answer with the subject. The prose textbooks do not see exam questions at all.
+- Reported for every exam: accuracy split by whether the second fact also appears in a worked training question
+  (385 of the 1,230 held-out questions) or is only taught as a fact.
+- A fresh student that has only ever read this small corpus cannot be expected to understand English. Failing to pull
+  facts out of memorised prose is a known effect (Allen-Zhu and Li, 2023, "Physics of language models 3.1"). If prose
+  loses, that is the expected direction; the open question is the size of the gap on real text, and whether reciting
+  the prose closes it.

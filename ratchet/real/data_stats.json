@@ -1,0 +1,32 @@
+{
+ "source_questions": 12576,
+ "dropped": {
+  "triples do not chain to the answer": 352,
+  "fact not word for word in its sentence": 63,
+  "sentence too long": 10,
+  "not two facts": 2,
+  "title not in question": 1,
+  "contradiction": 65,
+  "held-out conclusion readable in one text": 33
+ },
+ "kept": 6259,
+ "split": {
+  "train": 5029,
+  "val": 608,
+  "final": 622
+ },
+ "types": {
+  "compositional": 4882,
+  "inference": 1377
+ },
+ "relation_pairs": 132,
+ "distinct_first_articles": 5755,
+ "distinct_middle_entities": 4342,
+ "sentence_units": 10221,
+ "paragraph_units": 13205,
+ "tokens_sentence_units": 422926,
+ "tokens_paragraph_units": 1736232,
+ "tokens_role_lessons": 240951,
+ "heldout_with_second_fact_worked": 385,
+ "vocab": 33280
+}
