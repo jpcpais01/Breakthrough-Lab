@@ -57,7 +57,7 @@ Written about 05:38 UTC, committed before the runs.
 
 ## E. Fairness check: was the sentence baseline held back by my training settings?
 
-Written about 07:58 UTC, committed before the runs. Every run so far used learning rate 1e-3.
+Written about 07:54 UTC, committed before the runs. Every run so far used learning rate 1e-3.
 
 - The sentence textbook (`books/world/chain.py`) and the every-role textbook, each at learning rates 3e-4 and 3e-3,
   2 seeds each, cap 8M for sentences and 3M for every-role. The sentence textbook also on the wider student at 3e-4.

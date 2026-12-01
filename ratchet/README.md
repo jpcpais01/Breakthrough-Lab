@@ -46,13 +46,18 @@ Student: 3 layers, width 96. Cost = median training tokens to 99% on the validat
 
 | Test | Best textbook | Sentence baseline |
 |---|---|---|
-| World, 528 facts, 2 to 3 step conclusions | 0.28M (15 of 15 fresh runs, final exam 99.1 to 100%) | never in 6 to 8M (94% at best) |
-| Same, student with 4x parameters, never used in search | 0.20M (3 of 3) | see `runs/q60_transfer.jsonl` |
+| World, 528 facts, 2 to 3 step conclusions | 0.28M (15 of 15 fresh runs, final exam 99.1 to 100%) | never: 0 of 17 runs up to 8M, three learning rates, two student sizes (98.8% at best, most near 90%) |
+| Same, student with 4x parameters, never used in search | 0.20M (3 of 3) | never in 4M (90% at best) |
 | Taxonomy, up to 4 steps, no search on it | 0.30M (3 of 3) with four principles, 3.0M with three | never in 6M (95% at best) |
 | World with 4x the facts | 0.60M (3 of 3) | never in 8M (85% at best) |
 | World with 16x the facts (8,448) | 2.4M (3 of 3, one run needed 6.2M) | not run |
 | Questions in four English phrasings | 0.50M (3 of 3) | never in 6M (58% at best) |
 | Both worlds in one student | 0.38M (3 of 3), against 0.25M + 0.25M apart | never in 6M (93% at best) |
+
+Automatic search (`evolve.py`, no human or language model in the loop): starting from the sentence textbook, 15 generations
+and 242 training runs over a grammar of 11 lesson types ended on `books/evo/g15_5.py`, which reaches 99% in 0.30M tokens
+in 8 of 8 fresh runs (final exam 100%) and 0.20M on the bigger student. That equals the hand-built textbook. The grammar
+contains the lesson types found by hand, so the search recombined them and did not invent them.
 
 The four principles behind the best textbook:
 
@@ -67,9 +72,11 @@ The four principles behind the best textbook:
 |---|---|---|---|
 | Addition, up to 3 digits, 8 fresh seeds | 0.85M | 1.30M (reversed answer) | 1.5x |
 | Same, bigger unseen student | 0.60M | 1.20M | 2.0x |
-| Multiplication, 3 by 2 digits | no reliable lead | worked steps, 5.9M | see `runs/q70_mul_final.jsonl` |
+| Addition, up to 5 digits, never seen by the search, 3 seeds | 1.30M (3 of 3) | 1 of 3 runs inside 6M | at least 4x, no bar set in advance |
+| Multiplication, 3 by 2 digits, 6 fresh seeds | 3.9M (6 of 6) | 5.35M (4 of 6, worked steps) | 1.4x |
+| Addition and multiplication in one student, 3 seeds | 3.3M (3 of 3) | 3.9M (3 of 3) | 1.2x, both below the sum of the skills apart |
 
-The pre-set win bar was 3x, so arithmetic did not win.
+The pre-set win bar was 3x on the 3-digit task, so arithmetic did not win.
 
 ### Things that did not work
 
