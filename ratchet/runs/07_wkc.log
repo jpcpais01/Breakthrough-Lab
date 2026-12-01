@@ -168,3 +168,14 @@ wkc kc100.py s1 tok 2.40M acc 0.348 loss 0.000
 wkc kc400.py s1 tok 2.40M acc 0.840 loss 0.000
 wkc kc100.py s1 tok 2.50M acc 0.348 loss 0.000
 wkc kc400.py s1 tok 2.50M acc 0.840 loss 0.000
+wkc kc100.py s1 tok 2.60M acc 0.348 loss 0.000
+wkc kc400.py s1 tok 2.60M acc 0.840 loss 0.000
+wkc kc100.py s1 tok 2.70M acc 0.344 loss 0.000
+wkc kc400.py s1 tok 2.70M acc 0.840 loss 0.000
+wkc kc100.py s1 tok 2.80M acc 0.344 loss 0.000
+wkc kc400.py s1 tok 2.80M acc 0.840 loss 0.000
+wkc kc100.py s1 tok 2.90M acc 0.344 loss 0.000
+wkc kc400.py s1 tok 2.90M acc 0.840 loss 0.000
+wkc kc100.py s1 tok 3.00M acc 0.344 loss 0.000
+wkc kc400.py s1 tok 3.00M acc 0.840 loss 0.000
+BATCH DONE

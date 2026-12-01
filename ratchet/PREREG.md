@@ -1,6 +1,6 @@
 # Tests fixed before they were run
 
-Written 2026-12-01 about 05:40 UTC, committed before any of these runs started.
+Written 2026-12-01 about 05:22 UTC, committed before any of these runs started.
 The textbook under test in both is "every role" (principle 4): every base fact is shown in every
 role it is used in, as the cut-off start of a derivation, with no fact sentences.
 Student: 3 layers, width 96. Target: 99% on the validation exam, then checked on the final exam.
@@ -27,3 +27,18 @@ Student: 3 layers, width 96. Target: 99% on the validation exam, then checked on
 - Win: `every_role` reaches 99% in 3 of 3 runs inside 2M tokens, and is at least 3 times cheaper than `sent`
   (or `sent` never reaches 99% in 6M).
 - Kill: `every_role` misses 99% inside 2M tokens in 2 of 3 runs.
+
+## C. Automatic search: can a blind loop find the textbook without me?
+
+Written about 05:45 UTC, committed before the search started. Until now I proposed every candidate by hand.
+
+- Search space: `evo_lib.py`, a grammar of 11 lesson types and 2 switches. It contains the lesson types I found by
+  hand tonight, so this tests whether a blind search can assemble them, and whether it finds something better.
+  It cannot invent a lesson type outside the grammar.
+- Search: `evolve.py`. Starts from the human sentence textbook only. 4 survivors, 8 children per generation,
+  15 generations, 2 seeds per child, about 240 training runs. Fitness is training tokens to 99% on the validation exam.
+- Afterwards the top survivor is rerun on 8 fresh seeds with the final exam, and on the wider student.
+- Win: the top survivor reaches 99% in at least 7 of 8 fresh runs inside 1M tokens, with 99% or more on the final exam
+  (the human start never reaches 99% in 8M).
+- Strong win: its median cost is at or below the hand-designed `g6_every_role` (0.30M at the same 100k check spacing).
+- Kill: the top survivor fails 99% inside 2M tokens on more than half of the fresh runs.
