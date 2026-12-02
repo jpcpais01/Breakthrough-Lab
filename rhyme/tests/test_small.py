@@ -41,7 +41,7 @@ def make(V, n, flags=None):
     par = R.default_params()
     for k, v in (flags or {}).items():
         par[R.NAMES.index(k)] = v
-    return R.Rhyme(V, n + 8192, bits=18, sbits=16, params=par)
+    return R.Rhyme(V, n + 8192, bits=18, params=par)
 
 
 def test_kn_sums_to_one():
@@ -67,7 +67,7 @@ def test_rhyme_sums_to_one():
             lp = m.read(s)
             dt = time.time() - t0
             print("   Rhyme (%s) %.3f bits/word, %.0f words/s" % (name, -lp[10000:].mean(), len(s) / dt))
-            keep = ("last_occ", "aligned", "lam", "uni", "W", "Spaid", "Stried", "keys", "cnt", "where", "Nb", "Nbs", "nk", "tot")
+            keep = ("last_occ", "aligned", "lamA", "lamB", "lamN", "uni", "W", "Cs", "Cn", "keys", "cnt", "where", "Nb", "Nbs", "nk", "tot")
             state = [getattr(m, a).copy() for a in keep]
             worst = 0.0
             for ctx in ([3], [3, 7], [1, 2, 3, 4], [9, 9, 9, 9, 9, 9], list(s[100:140]), list(s[5000:5012])):
@@ -114,7 +114,7 @@ def test_seat():
         other = 2.0 ** m.score([ix[w] for w in ctx + ["ana"]])[-1]
         print("seat (%s): P(mary)=%.3f P(john)=%.3f P(ana)=%.3f | stream bits/word last third %.3f"
               % (label, right, wrong, other, -lp[2 * len(lp) // 3:].mean()))
-        print("   route shares:", " ".join("%.2f" % x for x in m.lam.mean(0)))
+        print("   route shares:", " ".join("%.2f" % x for x in ((m.lamA + 0.25) / (m.lamB + 5.0)).mean(0)))
 
 
 if __name__ == "__main__":

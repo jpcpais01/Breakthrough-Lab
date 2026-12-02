@@ -154,6 +154,65 @@ def prob(keys, cnt, tot, n1, n2, n3, nk, sym, i, lo, w, vocab):
 
 
 @njit(cache=True)
+def prob_parts(keys, cnt, tot, n1, n2, n3, nk, sym, i, lo, w, vocab):
+    """P(w | words before position i) split as  P = sharp + doubt * lower.
+
+    `sharp` is what the longest known context has counted for w, `doubt`
+    the share of its probability it hands down, and `lower` what the
+    shorter contexts say. Also returns `known`, the number of context
+    words the longest known context has, and the split  P = rest + G * p1,
+    where p1 is what word frequency alone says and G the share of P that
+    falls all the way down to it.
+    Returns (P, lower, doubt, known, p1, G).
+    """
+    p = 1.0 / vocab
+    low = p
+    gam = 1.0
+    known = 0
+    G = 1.0
+    t0 = nk[0, 0]
+    if t0 > 0:
+        d1, d2, d3 = _discounts(nk, 1)
+        key = (np.uint64(1) * M2)
+        key = (key ^ (np.uint64(w) + M1)) * M2
+        key ^= key >> S33
+        if key == ZERO:
+            key = ONE
+        slot = find(keys, key)
+        c = cnt[slot] if keys[slot] == key else 0
+        disc = 0.0 if c == 0 else (d1 if c == 1 else (d2 if c == 2 else d3))
+        gamma = d1 * nk[0, 1] + d2 * nk[0, 2] + d3 * nk[0, 3]
+        gam = gamma / t0
+        p = (max(c - disc, 0.0) + gamma * low) / t0
+    p1 = p
+    hist = min(ORDER - 1, i - lo)
+    for n in range(2, hist + 2):
+        ckey = gram_key(sym, i - 1, n - 1)
+        cslot = find(keys, ckey)
+        if keys[cslot] != ckey or tot[cslot] == 0:
+            break
+        h = np.uint64(n) * M2
+        for k in range(i - n + 1, i):
+            h = (h ^ (np.uint64(sym[k]) + M1)) * M2
+            h ^= h >> S33
+        h = (h ^ (np.uint64(w) + M1)) * M2
+        h ^= h >> S33
+        if h == ZERO:
+            h = ONE
+        slot = find(keys, h)
+        c = cnt[slot] if keys[slot] == h else 0
+        d1, d2, d3 = _discounts(nk, n)
+        disc = 0.0 if c == 0 else (d1 if c == 1 else (d2 if c == 2 else d3))
+        gamma = d1 * n1[cslot] + d2 * n2[cslot] + d3 * n3[cslot]
+        low = p
+        gam = gamma / tot[cslot]
+        G *= gam
+        p = (max(c - disc, 0.0) + gamma * low) / tot[cslot]
+        known = n - 1
+    return p, low, gam, known, p1, G
+
+
+@njit(cache=True)
 def run(keys, cnt, tot, n1, n2, n3, nk, sym, start, end, lo, vocab, learn, out):
     """Predict then (if learn) count every word in sym[start:end]."""
     for i in range(start, end):

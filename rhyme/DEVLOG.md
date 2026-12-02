@@ -87,3 +87,44 @@ Number probe at 3M words (50% = always prefers the more frequent form):
 |---|---|---|---|
 | 5-gram | 60 | 77 | 92 |
 | Rhyme v2 | 60 | 75 | 91 |
+
+## v3 (2026-12-02): stand-ins on trial at every sighting
+
+Every word keeps 16 stand-ins on trial. At each sighting of the word each
+of them is tested on both sides: did the words before expect the stand-in
+more than its plain frequency does, and is the next word expected more
+with the stand-in in the word's place? The ones that keep explaining at
+least 1 bit per sighting are the word's kin. New stand-ins come from the
+words that followed the same past, and are tested at once on up to 8
+earlier sightings that the tape still holds. A word may only stand in for
+a word at least as common. Two new votes: what follows the kin of the
+last word, and what follows the kin of the word before it. The votes now
+take their share from the pooled memory's doubt (what its longest known
+context hands down), not from everything.
+
+Tried on the way and dropped, all on the number probe at 3M words: paying
+stand-ins by how they compare with each other (cannot tell all good from
+all bad), and capping what one sighting can add at 1 bit (kin for 44% of
+rare nouns instead of 77%, probe 0.77 instead of 0.80).
+
+Full Stage A stream (10M words), BLiMP dev half:
+
+| | bits/word at 10k | 100k | 1M | 10M | BLiMP dev | binding | told once |
+|---|---|---|---|---|---|---|---|
+| Rhyme v3 | 4.38 | 7.72 | 7.18 | 6.83 | 55.3 | 100 | 100 |
+| Rhyme v1 | 4.46 | 7.69 | 7.16 | 6.82 | 54.5 | 100 | 100 |
+| 5-gram | 4.65 | 7.86 | 7.41 | 7.03 | 53.6 | 0 | 100 |
+
+Number probe at 10M words (determiner pairs / verb pairs):
+
+| | rare nouns | mid | common |
+|---|---|---|---|
+| Rhyme v3 | 63 / 77 | 78 / 87 | 99 / 99 |
+| 5-gram | 59 / 62 | 74 / 79 | 99 / 93 |
+
+**Verdict: the first version where kin move grammar, +1.7 BLiMP over the
+5-gram, still far from the +5 line.** The gain sits where it should
+(subject and verb agreement, determiner and noun, irregular forms) and
+comes almost all from the verb side: "what follows the kin of the last
+word" works, "a word is expected where its kin are expected" hardly does.
+10M words take 370 s, against 12 s for the 5-gram.
