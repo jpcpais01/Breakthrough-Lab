@@ -14,6 +14,6 @@ threads = int(sys.argv[5]) if len(sys.argv) > 5 else 0
 fsym, starts, words = D.full_stream()
 train, held = D.split(fsym, starts, n)
 t0 = time.time()
-kind, end, info = K.learn(train, words, C=C, few=few, sweeps=sweeps, threads=threads)
+kind, end, info = K.learn(train, words, C=C, few=few, sweeps=sweeps, threads=threads, late=int(os.environ.get('KINDS_LATE', '0')))
 print("few=%d sweeps=%d threads=%d: %.4f bits of company after the last sweep, %.0f s in all" % (few, len(info["sweeps"]), threads, info["sweeps"][-1]["bits"], time.time() - t0))
 np.save(os.path.join(D.DATA, "kinds_test_%d_%d_few%d_s%d_t%d.npy" % (len(train), C, few, sweeps, threads)), kind)

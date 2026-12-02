@@ -555,10 +555,11 @@ def rare_kinds(full, train, kt, words, end, logL, logR, Ck, rows=50_000):
 
 # ---------------------------------------------------------------- the whole thing
 
-def learn(train, words, C=400, minc=10, singles=None, sweeps=8, seed=0, log=print, few=0, threads=0):
+def learn(train, words, C=400, minc=10, singles=None, sweeps=8, seed=0, log=print, few=0, threads=0, late=0, early=2):
     """Returns kind (one per spelling in `words`), and a dict of what was measured.
 
-    few > 0: each sweep tries only the `few` likeliest kinds for a word (see candidates).
+    few > 0: each sweep tries only the `few` likeliest kinds for a word (see candidates);
+    late > 0: after the first `early` sweeps only the `late` likeliest (by then few words move).
     threads > 0 (with few): the sweep runs on that many threads (see sweep_all)."""
     t0 = time.time()
     V = len(words)
@@ -586,7 +587,7 @@ def learn(train, words, C=400, minc=10, singles=None, sweeps=8, seed=0, log=prin
     log("  first guess: %.4f bits of company per word, %.0f s" % ((objective(Nc) + xlogx(N)) / N / np.log(2), time.time() - t0))
     for s in range(sweeps):
         if few > 0:
-            cand = candidates(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, few)
+            cand = candidates(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, late if (late and s >= early) else few)
             if threads > 0:
                 moved = sweep_all(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, n_known, cand, threads)
             else:

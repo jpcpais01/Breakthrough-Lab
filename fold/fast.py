@@ -307,7 +307,8 @@ def count_kinds(ks, is_end, none, levels=4, salt=0):
 
 # ---------------------------------------------------------------- a counter that scores like fold.Fold
 
-FEW = 64                                          # kinds tried for each word in a sweep (kinds.candidates)
+FEW = 64                                          # kinds tried for each word in the first two sweeps (kinds.candidates)
+LATE = 16                                         # and in the later ones
 SWEEPS = 16
 
 
@@ -324,7 +325,7 @@ def learn_kinds(words_n, C, threads):
     train, held = D.split(fsym, starts, words_n)
     t0 = time.time()
     lines = []
-    kind, _, info = KD.learn(train, words, C=C, few=FEW, sweeps=SWEEPS, threads=numba.get_num_threads(), log=lines.append)
+    kind, _, info = KD.learn(train, words, C=C, few=FEW, late=LATE, sweeps=SWEEPS, threads=numba.get_num_threads(), log=lines.append)
     info["seconds"] = time.time() - t0
     info["log"] = lines
     np.save(kinds_path(len(train), C), kind)
