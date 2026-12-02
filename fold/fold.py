@@ -654,8 +654,11 @@ def main():
            "kinds": model.kinfo, "rules": int((model.T >= 0).sum())}
     res["kind_bits"] = float(-model.kind_logs(held).mean())
     res["held_bits_per_word"] = held_bits(model, held)
-    res["probe"] = PR.run(model, train, words)
-    print(PR.line(res["probe"]), flush=True)
+    try:
+        res["probe"] = PR.run(model, train, words)
+        print(PR.line(res["probe"]), flush=True)
+    except ValueError:                             # too little text for the probe's noun lists
+        res["probe"] = None
     print("held-out text: %.3f bits per word (%.3f to name the kind) | %d folding rules | learned in %.0f s" % (
         res["held_bits_per_word"], res["kind_bits"], res["rules"], res["learn_seconds"]), flush=True)
     for half in {"dev": ("dev",), "test": ("test",), "both": ("dev", "test"), "none": ()}[a.half]:

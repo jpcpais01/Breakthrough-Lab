@@ -209,3 +209,201 @@ stack power 0.5. Control = the same with folding off. Scored once on the test ha
   n-gram, 1992).
 - Win line (Fold at least equal to the transformer's final score): not met (the
   transformer was already at 61.7 on dev after 3 of its 6.5 hours).
+
+## After the verdict: an exploration (not part of the Fold test)
+
+Written at 10:03 UTC, before any number. Tonight showed that the exam is lost where a word
+depends on a far word ("what ... described ." against "that ... described ."), and that
+bringing far words close by folding does not fix it. Question: can a far word simply be
+given a vote, by counting?
+
+Method. For every triple (a kind seen earlier in the sentence, the kind of the last word,
+the kind of the next word), compare how often the next kind came with how often the kinds
+model expected it there. The ratio observed / expected multiplies the model's guess. A few
+rounds, each one a pass of counting against the model as it stands. The expected counts
+are taken on text the kinds model did not count (it counts one half, the ratios are taken
+on the other). This is not new: it is iterative scaling (1972), and far-word features are
+Rosenfeld's "triggers" (1994), here over kinds instead of words. The question is only what
+it scores per second of processor.
+
+Lines, fixed now. Selection on the dev half only. If the best version is not at least 2
+points above kinds only on dev (58.51, so 60.5), it is dropped. If it is, it is frozen and
+scored once on the test half, and judged against the transformer at equal processor time.
+
+**Result of the far words' vote (`far.py`).** Counting takes under 3 minutes on one core.
+It predicts unseen text better than all the folding did: 0.11 bits per kind gained on
+watched text (folding: 0.05), 5.426 against 5.487 on the held-out text with the full
+kinds model. On BLiMP dev: 59.21 against 58.51 (look 9). +0.7, under the 2 points asked:
+**dropped**. Settings compared on watched text only (`tests/far_grid.py`): far kind alone
+5.399, with the last kind and small counts damped 5.370 (used), with a sureness test 5.387
+to 5.411.
+
+Why it does not reach the exam (`tests/far_explain.py`, `tests/parts.py`):
+- The text disagrees with the exam's contrast. After "what ... found" a full stop is
+  *less* common than the kinds model expects (most such sentences are questions and end in
+  "?"), after "that ... found" more common (relative clauses). A pair of words is not
+  enough to see the hole; it takes the main verb, "what" and the missing object together.
+- The exam often turns on one word inside a kind. "ever" shares its kind with "never,
+  always, still"; "herself" with "himself, themselves". A vote on kinds cannot tell them
+  apart, and the exact-word counts that could are local.
+- Per family, the margin between the good and the bad sentence splits into a kind part and
+  a word part (`runs/parts_dev.json`). The two worst families ("what" against "that" with
+  a hole) are lost by 6.3 bits in the kind part, and their mirror families are won by the
+  same 6.2 bits: the model simply prefers "that" and gives the hole 0.1 bits.
+
+## Exploration 2: count the floor, learn only the rest
+
+Written at 10:22 UTC, before any number. Tonight's models stop improving once the counting
+is done, while the transformer keeps climbing with hours. João asked how a model that does
+not train can use more hours. The obvious answer to test: let counting do what it does in a
+minute (words, kinds, the local guess), and let a small trained part learn only the
+correction. Because the counted guess already explains the nearby words, what is left in
+the error should be mostly the far structure, so the gradient goes there.
+
+Method. The kinds model counts one half of the text. On the other half a small network
+(the last 12 kinds of the sentence, one hidden layer) is trained by gradient descent to add
+a correction to the logarithm of the kinds model's guess. It starts at zero correction, so
+it starts exactly at kinds only. Not new in its parts: learning what an n-gram leaves over
+is Li et al. 2022, a window network over classes is Bengio 2003 with Brown 1992. This is a
+measurement of climb per processor-minute, not a new architecture.
+
+Lines, fixed now. Dev half only. If within 20 minutes on 2 cores (everything included) it
+is not at 60.5 on dev (2 points over kinds only), dropped. If it is, frozen, scored once on
+the test half, and compared with the transformer at equal processor time.
+
+**First result of the learned correction (`rest.py`, run r2).** One hidden layer of 512, the
+last 12 kinds, 414,607 weights. Preparation 3 minutes on one core (the kinds model's guesses
+at 4.9M places), training 5 minutes on two cores, 4.3 passes. Held-out text: 5.352 bits per
+kind against 5.487 (word bits 7.32 against 7.45): more than twice the gain of the far
+words' vote. BLiMP dev 59.86 against 58.51 (look 10): +1.35 after 8 minutes. My own probes
+do not move (far agreement 0.24, holes 0.51): the correction learns what pays most in
+bits first, and that is not agreement.
+
+**Next: weigh the choice between siblings.** The night's lesson is that average prediction
+is nearly blind to grammar. The exam's contrasts are mostly choices between sibling kinds
+("is" or "are", "dog" or "dogs"). The kinds come in 64 coarse groups (from company again);
+the usual loss is the sum of "which group" and "which kind inside the group". Run r3
+weighs the second four times as much. Written before its result.
+
+**r3, siblings weighed four times: no.** Held-out 5.381 bits per kind (r2: 5.352), probes
+unchanged (far 0.25, holes 0.51). Not looked at on BLiMP.
+
+**r4, look-up by kind of thing: no.** The network also sees, for each of the 64 coarse
+groups of kinds, the first and the latest kind of that group in the sentence (so "the first
+noun of the sentence" sits at a fixed place whatever the distance). Three times slower per
+step; after 6 minutes 5.400 bits per kind, far agreement 0.22, holes 0.49. Not looked at on
+BLiMP.
+
+**What the correction does not learn in minutes.** Frame by frame, the margin for "the keys
+near the cabinet are / is here" stays where the kinds model put it: 4.6 bits for the wrong
+verb before, 4.2 (r2) and 4.6 (r4) after. The gain in bits comes from many small far
+regularities; agreement across a phrase is a rare event and stays unlearned in minutes.
+
+**r5, the run for the 20-minute line.** Two hidden layers of 512, dropout 0.25, 15 minutes
+of training on two cores, started 10:57 UTC (killed for memory by a check of mine at 11:01,
+started again at 11:02, same settings). With preparation and counting that is about
+35 core-minutes, inside the 40 the line allows. Written before its result.
+
+**A check on the 5-gram contestant (`tests/words_only.py`).** The registered 5-gram has a
+30,000-word vocabulary; Fold knows every spelling. The same exact-word 5-gram with all
+148,124 spellings scores 54.21 on BLiMP dev against 53.59 (92 of 33,500 pairs still tie and
+count as wrong; the kinds model ties on 7). So 0.6 of the gap to the 5-gram is vocabulary,
+and kill line 1 (+5.2 on the test half against the registered 5-gram) would be about +4.6
+against a 5-gram with the full vocabulary: met by the letter of the rules, not with room.
+
+**Two papers opened this morning.** Papusoi and Nisioi 2025 (a plain 5-gram at 63.4 on a
+different 10M-word corpus, with a scorer that counts ties as right: absolute numbers are not
+comparable across set-ups; no class-based n-gram, no compute comparison reported). Manna,
+Snyder and Tabor 2026 (a transformer on 100M words prefers the ungrammatical sentence in
+nearly a third of BLiMP families, early and persistently): the mirrored-pair failure is not
+special to counting.
+
+**What the transformer knows that counting does not (`tests/gpt_probe.py`).** The saved
+transformer after about 5 of its 6.5 hours, on my own probes, against the kinds model:
+
+| probe | kinds only | transformer |
+|---|---|---|
+| agreement, neighbours ("these dogs") | 0.91 | 0.96 |
+| agreement across one adjective ("these big dogs") | 0.62 | 0.89 |
+| agreement across a phrase ("the keys near the cabinet are") | 0.22 | 0.47 |
+| holes ("i know what the dog found .") | 0.49 | 0.65 |
+
+The largest gap is the smallest distance: one adjective in between. Frame by frame the
+kinds model is 3 bits in favour of the right noun there ("look at these big dogs / dog")
+and the exact words take 2 of them back (the singular is the commoner word). The reason is
+the back-off: when "at these big" is rare, the count falls back on "big" alone and forgets
+"these", so about a tenth of the guess leaks to the wrong number. Counting with back-off
+cannot skip a word. Four BLiMP families test exactly this (determiner and noun with an
+adjective between, 0.53 to 0.60 now): worth up to 1.8 points.
+
+**Far words' vote, second version (written before its result).** The first version damped
+small counts so hard (alpha 30) that it also ignored clear absences: "these big" followed
+by a singular kind, expected 9 times and seen 0 times, moved by a quarter of a bit. New
+rule, in the spirit of the fold trial: the counted text is split in two halves, a cell
+moves only if both halves point the same way, and only as far as the less convinced half
+says. A word seen once in one half then proves nothing, an absence in both halves counts
+fully, and the damping can be small (alpha 2). Judged first on watched text and on the
+probes, then one look at BLiMP dev. The line stays: 60.5 on dev or dropped.
+
+**r5, result.** 677,263 weights, 7 passes in 15 minutes. Held-out 5.323 bits per kind
+(kinds only 5.487), 7.29 bits per word (the exact-word 5-gram: 7.31). BLiMP dev 60.19
+(look 11): +1.7 over kinds only, 0.3 under the line of 60.5. **Line not met.** As a
+measurement: 59.9 after about 15 core-minutes and 60.2 after about 35, where the
+transformer has 58.1 after 120 and 61.7 after 360. Ahead at equal compute in the first
+hour, and flattening. My probes still do not move (adjective 0.63, far 0.23, holes 0.53).
+
+**Why a learner of average prediction is slow at grammar: the exam looks at the tail.**
+After "these big" the kinds model gives the singular kinds about a tenth of the guess.
+For prediction that is nearly free: the plural, which is what comes, has 0.85 instead of
+0.99, a loss of a fifth of a bit on a rare place. For a minimal pair it is everything: the
+pair compares what came with what never comes, and a tenth against a hundredth is 3 bits.
+Likelihood pays for the probability of what happens; grammar is the probability of what
+does not happen. So neither the scaling rounds nor the network hurry to empty the tail.
+Counting has a direct tool for it: a thing expected many times and never seen.
+
+**Far words' vote, second version, result.** Two slots (the kind exactly two back; kinds
+further back), the both-halves rule, alpha 2, share 0.25, best at round 5: watched text
+5.3703 bits per kind (kinds alone 5.4868), held-out half 5.4379 (5.4866). Probes: adjective
+0.65 (0.62), far agreement 0.26 (0.22), holes 0.485 (0.49). The probes did not move, so no
+look at the exam was spent. Dropped, like the first version.
+
+**The veto (`veto.py`, `tests/veto_test.py`), result.** A kind never seen after a context
+loses the share the lower levels hand it, by exp(-kappa (expected - spare)), when it was
+expected often. Five settings: held-out 5.492 to 5.559 bits per kind (kinds alone 5.487),
+probes unchanged in all five (adjective 0.62, far 0.22 to 0.26). No look spent. Dropped.
+
+**Why the veto can not fire, and a correction (`tests/veto_explain.py`).** I wrote above
+that after "these big" a tenth of the guess leaks to the singular. For common nouns that is
+wrong. After "look at these big" the kinds model gives the kind of "dogs" 0.559 and the kind
+of "dog" 0.0055: 100 to 1, already. And the place is thin: the two-kind context was seen 95
+times, "dogs" kind 28 times, "dog" kind once, expected about 3 each. An absence of something
+expected 3 times proves nothing, so a veto has nothing to work with: at the levels where an
+absence would be sure (one kind of context), the kinds are not absent. The probe is lost
+elsewhere; the next check looks frame by frame.
+
+**Where the adjective probe is lost (`tests/adj_parts.py`), 11:34 UTC.** 300 nouns, six
+frames. Only 5 of 253 nouns have both numbers in one kind, so the kinds are not the problem.
+The kinds model alone (no exact words) is right on 0.63 of the frames. A PRODUCT of two
+counted guesses, the kind one back and the kind two back each guessing the next kind,
+multiplied and scaled to one, with nothing else, is right on 0.77. It knows less than the
+5-gram of kinds (two pair tables against chains of four) and wins on this probe.
+
+Why: the two ways of putting evidence together fail differently where a context is rare.
+The n-gram is a MIXTURE: a rare context hands its guess down to the shorter context, which
+has forgotten the far word, and what the shorter context allows comes back up with a share.
+A mixture can not say never. A product can: each word of the context votes, and one vote of
+"never" is enough ("these" two back, against a singular noun). The transformer's last step
+is a product too (scores add before the exponential). This also explains the failed veto and
+the failed far vote: both were fitted so that the average guess matches the counts, and on
+average the mixture is already right. The exam does not look at averages, it looks at ratios
+in rare places (the tail note above).
+
+**Exploration 3, written before its result: back off to a product (`product.py`).** One
+change to the counting of kinds. When a context of m kinds falls back on its nearest m - 1,
+the kind that was dropped keeps a vote: the guess handed up is multiplied by
+ratio(dropped kind at its distance, next kind) ** w and scaled to one, where the ratio is
+(seen + a) / (expected + a) from one pair table per distance. Sharper contexts still speak
+first with their own counts. No training: three pair tables, counted in seconds. Judged
+first on held-out bits per kind and on my probes, without the exam. If the probes move
+clearly (adjective 0.75 or more) and the bits are no worse than 5.55, the last look at BLiMP
+dev goes to it. The line stays the one of the other explorations: 60.5 on dev, or dropped.
