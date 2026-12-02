@@ -18,6 +18,8 @@ import data as D                                  # noqa: E402  (also puts rhyme
 import kn                                         # noqa: E402
 import kinds as K                                 # noqa: E402
 import probe as PR                                # noqa: E402
+import rules as RL                                # noqa: E402
+import chain as CH                                # noqa: E402
 
 ORDER = kn.ORDER                                  # 5: four items of context
 ZERO = np.uint64(0)
@@ -149,81 +151,166 @@ def kind_mass(keys, cnt, tot, n1, n2, n3, nk, gkeys, gsum, g1, g2, g3, usum, sym
     return p
 
 
-XMAX = 8                                          # how far back a witness may stand
-NSLOT = ORDER - 1                                 # items of context per witness
+XMAX = RL.XMAX                                    # top items of the stack a witness may look at
+HY = RL.HY                                        # see rules.show for what the predictor is shown
+RW = RL.RW
+SH = RL.SH
+SP = RL.SP
+SALT = 32                                         # the chains share one table; chain e uses level ids from e * SALT
 
 
 @njit(cache=True)
-def look_back(ks, i, lo, is_end, none, x):
-    """x[j] = kind of the word j back from position i (j = 1..XMAX); `none` beyond the
-    last sentence end or before lo."""
-    stop = False
-    for j in range(1, XMAX + 1):
-        p = i - j
-        if stop or p < lo:
-            x[j] = none
+def count_kinds(keys, cnt, tot, n1, n2, n3, nk, ks, X, off, gran, lens, nlev, gmap, full, start, end):
+    """Every witness (a chain of views) counts which kind followed. X[i] = what the predictor
+    is shown before word i (rules.show)."""
+    E = off.shape[0]
+    for i in range(start, end):
+        for e in range(E):
+            CH.update(keys, cnt, tot, n1, n2, n3, nk[e], X[i], ks[i], off[e], gran[e], gmap,
+                      lens[e, :nlev[e]], full[e, :nlev[e]], e * SALT)
+
+
+@njit(cache=True)
+def count_one(keys, cnt, tot, n1, n2, n3, nk, ks, X, off, gran, lens, nlev, gmap, full, e, start, end):
+    """Witness e alone counts which kind followed."""
+    for i in range(start, end):
+        CH.update(keys, cnt, tot, n1, n2, n3, nk[e], X[i], ks[i], off[e], gran[e], gmap,
+                  lens[e, :nlev[e]], full[e, :nlev[e]], e * SALT)
+
+
+@njit(cache=True)
+def gains(keys, cnt, tot, n1, n2, n3, nk, ks, X, off, gran, lens, nlev, gmap, lam, C, start, end, step, out):
+    """out[j] = log2 P(kind | both readings) - log2 P(kind | plain reading) at word start + j * step;
+    zero where the two readings show the same items."""
+    one = np.zeros(C)
+    acc = np.zeros(C)
+    j = 0
+    for i in range(start, end, step):
+        if X[i, SP] >= 4:
+            out[j] = 0.0
         else:
-            x[j] = ks[p]
-            if is_end[ks[p]]:
-                stop = True
+            k = ks[i]
+            combine(keys, cnt, tot, n1, n2, n3, nk, X[i], off, gran, lens, nlev, gmap, lam, C, one, acc, 1)
+            p0 = CH.prob(keys, cnt, tot, n1, n2, n3, nk[0], X[i], k, off[0], gran[0], gmap, lens[0, :nlev[0]], C, 0)
+            out[j] = np.log2(acc[k]) - np.log2(p0)
+        j += 1
 
 
 @njit(cache=True)
-def fill(x, off, gran, gmap, e, buf):
-    for s in range(NSLOT):
-        buf[s] = gmap[gran[e, s], x[off[e, s]]]
-
-
-@njit(cache=True)
-def count_kinds(keys, cnt, tot, n1, n2, n3, nk, ks, is_end, none, off, gran, gmap, start, end):
-    """Every witness counts which kind followed its view of the context."""
+def kind_probs(keys, cnt, tot, n1, n2, n3, nk, ks, X, off, gran, lens, nlev, gmap, C, start, end, out):
+    """out[i - start, e] = P(kind of word i | witness e)."""
     E = off.shape[0]
-    x = np.zeros(XMAX + 1, dtype=np.int32)
-    buf = np.zeros(ORDER, dtype=np.int32)
     for i in range(start, end):
-        look_back(ks, i, 0, is_end, none, x)
-        buf[NSLOT] = ks[i]
         for e in range(E):
-            fill(x, off, gran, gmap, e, buf)
-            kn.update(keys[e], cnt[e], tot[e], n1[e], n2[e], n3[e], nk[e], buf, NSLOT, 0)
+            out[i - start, e] = CH.prob(keys, cnt, tot, n1, n2, n3, nk[e], X[i], ks[i], off[e], gran[e], gmap,
+                                        lens[e, :nlev[e]], C, e * SALT)
 
 
 @njit(cache=True)
-def kind_probs(keys, cnt, tot, n1, n2, n3, nk, ks, is_end, none, off, gran, gmap, C, start, end, lo, out):
-    """out[i - start, e] = P(kind of word i | view e)."""
+def combine(keys, cnt, tot, n1, n2, n3, nk, x, off, gran, lens, nlev, gmap, lam, C, one, acc, mode):
+    """acc[k] = P(k | everything shown), for every kind k.
+
+    mode 1: the witnesses' guesses multiplied, each to its power lam[e], and scaled to sum to one.
+    mode 5 (the model): the same for two witnesses, the plain words and the folded stack, used
+    only where the two readings show different items (kind_prob); elsewhere the plain reading
+    speaks alone.
+    mode 2: two readings of the sentence. Witness 0 reads the plain words, witness 1 the folded
+    stack. Where they read the same items they are one witness. Where they part, their guesses
+    multiply, divided by the guess from the part they share (witness 2 + m, which reads only the
+    m nearest words; m = 0: nothing), so that nothing is counted twice:
+        P(k)  ~  plain(k) * (folded(k) / shared(k)) ** lam[1]
+    """
     E = off.shape[0]
-    x = np.zeros(XMAX + 1, dtype=np.int32)
-    buf = np.zeros(ORDER, dtype=np.int32)
-    for i in range(start, end):
-        look_back(ks, i, lo, is_end, none, x)
-        buf[NSLOT] = ks[i]
+    if mode >= 2:
+        # mode 2: the folded reading is the stack itself; mode 3: the stack beside the last word,
+        # seen coarsely (it speaks only where it differs from the plain words within its reach)
+        m = x[SP] if mode == 2 else x[SH]
+        CH.prob_all(keys, cnt, tot, n1, n2, n3, nk[0], x, off[0], gran[0], gmap, lens[0, :nlev[0]], C, one, 0)
+        for k in range(C):
+            acc[k] = np.log(one[k])
+        if m < (4 if mode == 2 else 3) and E >= 5:
+            CH.prob_all(keys, cnt, tot, n1, n2, n3, nk[1], x, off[1], gran[1], gmap, lens[1, :nlev[1]], C, one, SALT)
+            for k in range(C):
+                acc[k] += lam[1] * np.log(one[k])
+            e = 2 + m
+            CH.prob_all(keys, cnt, tot, n1, n2, n3, nk[e], x, off[e], gran[e], gmap, lens[e, :nlev[e]], C, one, e * SALT)
+            for k in range(C):
+                acc[k] -= lam[1] * np.log(one[k])
+    else:
+        for k in range(C):
+            acc[k] = 0.0
         for e in range(E):
-            fill(x, off, gran, gmap, e, buf)
-            out[i - start, e] = kn.prob(keys[e], cnt[e], tot[e], n1[e], n2[e], n3[e], nk[e], buf, NSLOT, 0, ks[i], C)
+            if lam[e] == 0.0:
+                continue
+            CH.prob_all(keys, cnt, tot, n1, n2, n3, nk[e], x, off[e], gran[e], gmap, lens[e, :nlev[e]], C, one, e * SALT)
+            for k in range(C):
+                acc[k] += lam[e] * np.log(one[k])
+    top = acc[0]
+    for k in range(1, C):
+        if acc[k] > top:
+            top = acc[k]
+    z = 0.0
+    for k in range(C):
+        acc[k] = np.exp(acc[k] - top)
+        z += acc[k]
+    for k in range(C):
+        acc[k] /= z
+
+
+@njit(cache=True)
+def kind_prob(keys, cnt, tot, n1, n2, n3, nk, x, k, off, gran, lens, nlev, gmap, lam, C, one, acc, mode):
+    """P(kind k | everything shown). mode 0: the witnesses' guesses averaged with shares lam."""
+    E = off.shape[0]
+    if mode == 0:
+        pk = 0.0
+        for e in range(E):
+            if lam[e] > 0.0:
+                pk += lam[e] * CH.prob(keys, cnt, tot, n1, n2, n3, nk[e], x, k, off[e], gran[e], gmap, lens[e, :nlev[e]], C, e * SALT)
+        return pk
+    if mode == 4:
+        # averaged, with shares that depend on how much the two readings share here:
+        # lam[m * E + e] for witness e where the readings share m items (m = 0..4)
+        m = min(x[SP], 4)
+        if m == 4:
+            return CH.prob(keys, cnt, tot, n1, n2, n3, nk[0], x, k, off[0], gran[0], gmap, lens[0, :nlev[0]], C, 0)
+        pk = 0.0
+        for e in range(E):
+            w = lam[m * E + e]
+            if w > 0.0:
+                pk += w * CH.prob(keys, cnt, tot, n1, n2, n3, nk[e], x, k, off[e], gran[e], gmap, lens[e, :nlev[e]], C, e * SALT)
+        return pk
+    if (mode == 2 and (x[SP] >= 4 or E < 5)) or (mode == 3 and (x[SH] >= 3 or E < 5)) or (mode == 5 and (x[SP] >= 4 or E < 2)):
+        return CH.prob(keys, cnt, tot, n1, n2, n3, nk[0], x, k, off[0], gran[0], gmap, lens[0, :nlev[0]], C, 0)
+    combine(keys, cnt, tot, n1, n2, n3, nk, x, off, gran, lens, nlev, gmap, lam, C, one, acc, mode)
+    return acc[k]
+
+
+@njit(cache=True)
+def kind_logs(keys, cnt, tot, n1, n2, n3, nk, ks, X, off, gran, lens, nlev, gmap, lam, C, mode, start, end, step, out):
+    """out[j] = log2 P(kind of word start + j * step | everything shown)."""
+    one = np.zeros(C)
+    acc = np.zeros(C)
+    j = 0
+    for i in range(start, end, step):
+        out[j] = np.log2(kind_prob(keys, cnt, tot, n1, n2, n3, nk, X[i], ks[i], off, gran, lens, nlev, gmap, lam, C, one, acc, mode))
+        j += 1
 
 
 @njit(cache=True)
 def score(wk, wc, wt, w1, w2, w3, wnk, gkeys, gsum, g1, g2, g3, usum,
-          keys, cnt, tot, n1, n2, n3, nk, is_end, none, off, gran, gmap, lam,
-          sym, ks, V, tshare, C, start, end, lo, out, parts):
+          keys, cnt, tot, n1, n2, n3, nk, X, off, gran, lens, nlev, gmap, lam,
+          sym, ks, V, tshare, C, start, end, lo, out, parts, mode):
     """log2 P of sym[start:end], each given the words from lo on.
 
-    The witnesses (views of the kinds before) say which kind comes next;
-    the exact words before only say which word of that kind.
-    parts[:, 0] = log2 P(kind), parts[:, 1] = log2 P(word | kind).
+    The witnesses say which kind comes next; the exact words before only say which word of
+    that kind. parts[:, 0] = log2 P(kind), parts[:, 1] = log2 P(word | kind).
     """
-    E = off.shape[0]
-    x = np.zeros(XMAX + 1, dtype=np.int32)
-    buf = np.zeros(ORDER, dtype=np.int32)
+    one = np.zeros(C)
+    acc = np.zeros(C)
     for i in range(start, end):
         w = sym[i]
         k = ks[i]
-        look_back(ks, i, lo, is_end, none, x)
-        buf[NSLOT] = k
-        pk = 0.0
-        for e in range(E):
-            fill(x, off, gran, gmap, e, buf)
-            pk += lam[e] * kn.prob(keys[e], cnt[e], tot[e], n1[e], n2[e], n3[e], nk[e], buf, NSLOT, 0, k, C)
+        pk = kind_prob(keys, cnt, tot, n1, n2, n3, nk, X[i], k, off, gran, lens, nlev, gmap, lam, C, one, acc, mode)
         pw = kn.prob(wk, wc, wt, w1, w2, w3, wnk, sym, i, lo, w, V)
         pm = kind_mass(wk, wc, wt, w1, w2, w3, wnk, gkeys, gsum, g1, g2, g3, usum, sym, i, lo, k, tshare[k])
         within = min(1.0, pw / pm)
@@ -250,19 +337,44 @@ class Tables:
         return float((self.keys != 0).mean())
 
 
-# A witness is one view of the context: four items, oldest first. Each item is
-# the kind of the word `offset` back, at a grain: 0 = the kind itself, 1 = one of
-# 64 coarse kinds, 2 = one of 16.
-WITNESSES = (
-    ((4, 3, 2, 1), (0, 0, 0, 0)),          # the last four kinds
-    ((4, 3, 2, 1), (1, 1, 1, 0)),          # the last kind, and coarsely the three before
-    ((5, 4, 3, 2), (1, 1, 1, 0)),          # the same, looking past the last word
-    ((4, 3, 2, 1), (2, 2, 2, 2)),          # the last four, very coarsely
+# A witness is a chain of views of what the predictor is shown, sharpest first (see chain.py and
+# rules.show). In a view an item is named by its place and its grain: 0 = the kind itself,
+# 1 = one of 64 coarse kinds, 2 = one of 16.
+READINGS = (
+    CH.suffix((RW + 4, RW + 3, RW + 2, RW + 1), (0, 0, 0, 0)),   # the plain reading: the last four words
+    CH.suffix((4, 3, 2, 1), (0, 0, 0, 0)),                       # the folded reading: the top four items of the stack
+    (),                                                          # what the two may share: nothing,
+    CH.suffix((RW + 1,), (0,)),                                  # the last word,
+    CH.suffix((RW + 2, RW + 1), (0, 0)),                         # the last two,
+    CH.suffix((RW + 3, RW + 2, RW + 1), (0, 0, 0)),              # the last three
+)
+COARSE = (
+    CH.suffix((RW + 4, RW + 3, RW + 2, RW + 1), (0, 0, 0, 0)),   # the plain reading
+    CH.suffix((HY + 2, HY + 1, 0), (1, 1, 1)),                   # the folded reading, coarsely: the last word and two items beside it
+    (),
+    CH.suffix((RW + 1,), (1,)),                                  # what they may share, as coarsely: the last word,
+    CH.suffix((RW + 2, RW + 1), (1, 1)),                         # the last two
+)
+HEADS = (
+    CH.suffix((RW + 4, RW + 3, RW + 2, RW + 1), (0, 0, 0, 0)),   # the plain reading
+    CH.suffix((HY + 2, HY + 1, 0), (2, 0, 2)),                   # the folded reading: the item beside the last word, the last word coarsely
+    (),
+    CH.suffix((RW + 1,), (2,)),                                  # what they may share: the last word, as coarsely,
+    CH.suffix((RW + 2, RW + 1), (0, 2)),                         # and the word before it
+)
+PLAIN = READINGS[:1]
+TWO = READINGS[:2]                                               # the plain reading and the folded stack, averaged
+WITNESSES = (                                                    # the older set, on the folded stack alone
+    CH.suffix((4, 3, 2, 1), (0, 0, 0, 0)),
+    CH.suffix((4, 3, 2, 1), (1, 1, 1, 0)),
+    CH.suffix((5, 4, 3, 2), (1, 1, 1, 0)),
+    CH.suffix((4, 3, 2, 1), (2, 2, 2, 2)),
 )
 
 
 class Fold:
-    def __init__(self, train, words, C=400, fold=True, log=print, witnesses=WITNESSES, bits_k=25):
+    def __init__(self, train, words, C=400, rules=None, log=print, witnesses=None, bits_k=26, mode=5, trust=0.5, search=None):
+        """rules: None = no folding; an array = the rule table T[A, B] -> Z (or -1); 'learn' = earn them now."""
         t0 = time.time()
         self.log = log
         self.words = list(words)
@@ -281,10 +393,12 @@ class Fold:
         self.endings = K.Endings([words[i] for i in known], kind[known], self.counts[known], self.C)
         self.kind = kind.astype(np.int32)
         ks = self.kind[train]
-        # coarse kinds
-        self.none = self.C
-        self.gmap = np.zeros((3, self.C + 1), dtype=np.int32)
-        self.gmap[0] = np.arange(self.C + 1)
+        # items on the stack: a kind (0..C-1), or a kind with a mark (C..2C-1: a head that has taken
+        # something in); none = 2C. Coarse grains: 64 and 16 groups of kinds, marked items apart.
+        self.NI = 2 * self.C
+        self.none = self.NI
+        self.gmap = np.zeros((3, self.NI + 1), dtype=np.int32)
+        self.gmap[0] = np.arange(self.NI + 1)
         for g, S in ((1, 64), (2, 16)):
             cpath = os.path.join(D.DATA, "coarse_%d_%d_%d.npy" % (n, C, S))
             if os.path.exists(cpath):
@@ -293,11 +407,24 @@ class Fold:
                 grp = K.coarsen(ks, self.C, S)
                 np.save(cpath, grp)
             self.gmap[g, :self.C] = grp
-            self.gmap[g, self.C] = self.C
-        self.is_end = np.zeros(self.C + 1, dtype=np.bool_)
+            self.gmap[g, self.C:self.NI] = grp + S
+            self.gmap[g, self.NI] = 2 * S
+        self.is_end = np.zeros(self.NI + 1, dtype=np.bool_)
         for w in (".", "?", "!"):
             self.is_end[self.kind[self.wid[w]]] = True
         self.t_kinds = time.time() - t0
+        # folding rules
+        if rules is None:
+            self.T = np.full((self.NI, self.NI), -1, dtype=np.int32)
+        elif isinstance(rules, str):
+            import search as S                              # here, because search.py uses this file
+            self.T, self.rule_gain, self.rule_use, self.rule_info = S.learn(
+                ks.astype(np.int32), self.is_end, self.C, self.gmap, trust=trust, log=log, **(search or {}))
+        else:
+            self.T = np.full((self.NI, self.NI), -1, dtype=np.int32)
+            r = np.asarray(rules, dtype=np.int32)
+            self.T[:r.shape[0], :r.shape[1]] = r
+        self.t_rules = time.time() - t0 - self.t_kinds
         # exact words
         bits = max(18, int(np.ceil(np.log2(4.2 * n))))
         self.W = Tables(bits)
@@ -311,28 +438,39 @@ class Fold:
         self.V = len(words)
         self.tshare = np.bincount(self.kind, minlength=self.C) / float(self.V)
         count_words(*self.W.t(), *self.G(), train, self.kind, 0, n)
-        # witnesses
+        # witnesses. mode 0: averaged; 1: multiplied; 2: two readings (see combine)
+        self.mode = mode
+        if witnesses is None:
+            witnesses = PLAIN if rules is None else TWO
         self.set_witnesses(witnesses, ks, min(bits_k, bits))
+        if mode == 5 and len(witnesses) == 2:
+            self.lam = np.array([1.0 - trust, trust])
+        if mode in (2, 3):
+            self.lam = np.ones(len(witnesses))
         self.seconds = time.time() - t0
         log("  counted: word table %.0f%% full, %d witnesses, %.0f s in all" % (100 * self.W.fill(), len(witnesses), self.seconds))
 
-    def set_witnesses(self, witnesses, ks, bits_k):
+    def set_witnesses(self, witnesses, ks, bits_k, upto=None):
         E = len(witnesses)
-        self.off = np.array([w[0] for w in witnesses], dtype=np.int32)
-        self.gran = np.array([w[1] for w in witnesses], dtype=np.int32)
-        size = 1 << bits_k
-        self.kkeys = np.zeros((E, size), dtype=np.uint64)
-        self.kcnt = np.zeros((E, size), dtype=np.int32)
-        self.ktot = np.zeros((E, size), dtype=np.int32)
-        self.k1 = np.zeros((E, size), dtype=np.int32)
-        self.k2 = np.zeros((E, size), dtype=np.int32)
-        self.k3 = np.zeros((E, size), dtype=np.int32)
-        self.knk = np.zeros((E, ORDER + 1, 6), dtype=np.int64)
+        self.off, self.gran, self.lens, self.full, self.nlev = CH.stack_specs(witnesses)
+        self.K = Tables(bits_k)
+        self.knk = np.zeros((E, self.lens.shape[1] + 1, 6), dtype=np.int64)
         self.lam = np.full(E, 1.0 / E)
-        count_kinds(*self.KT(), ks, self.is_end, self.none, self.off, self.gran, self.gmap, 0, len(ks))
+        ks = np.asarray(ks, dtype=np.int32)
+        count_kinds(*self.KT(), ks, self.stack(ks), *self.VW(), self.full, 0, len(ks) if upto is None else upto)
+        assert self.K.fill() < 0.85, "kind table too full: %.2f" % self.K.fill()
 
     def KT(self):
-        return (self.kkeys, self.kcnt, self.ktot, self.k1, self.k2, self.k3, self.knk)
+        return (self.K.keys, self.K.cnt, self.K.tot, self.K.n1, self.K.n2, self.K.n3, self.knk)
+
+    def VW(self):
+        return (self.off, self.gran, self.lens, self.nlev, self.gmap)
+
+    def stack(self, ks):
+        """X[i, j] = the item j from the top of the folded stack just before word i."""
+        X = np.zeros((len(ks), RL.WIDTH), dtype=np.int16)
+        RL.tops(np.asarray(ks, dtype=np.int32), self.T, self.is_end, self.none, X)
+        return X
 
     def G(self):
         return (self.gkeys, self.gsum, self.g1, self.g2, self.g3, self.usum)
@@ -355,19 +493,27 @@ class Fold:
     def witness_probs(self, sym):
         """P(kind of each word after the first | each witness)."""
         sym = np.asarray(sym, dtype=np.int32)
-        ks = self.kind[sym]
+        ks = self.kind[sym].astype(np.int32)
         out = np.empty((len(sym) - 1, len(self.lam)))
-        kind_probs(*self.KT(), ks, self.is_end, self.none, self.off, self.gran, self.gmap, self.C, 1, len(sym), 0, out)
+        kind_probs(*self.KT(), ks, self.stack(ks), *self.VW(), self.C, 1, len(sym), out)
+        return out
+
+    def kind_logs(self, sym, step=1):
+        """log2 P(kind of each word after the first | everything shown), every step-th word."""
+        sym = np.asarray(sym, dtype=np.int32)
+        ks = self.kind[sym].astype(np.int32)
+        out = np.empty(len(range(1, len(sym), step)))
+        kind_logs(*self.KT(), ks, self.stack(ks), *self.VW(), self.lam, self.C, self.mode, 1, len(sym), step, out)
         return out
 
     def score_ids(self, sym, parts=None):
         sym = np.asarray(sym, dtype=np.int32)
-        ks = self.kind[sym]
+        ks = self.kind[sym].astype(np.int32)
         out = np.empty(len(sym) - 1)
         if parts is None:
             parts = np.empty((len(sym) - 1, 2))
-        score(*self.W.t(), *self.G(), *self.KT(), self.is_end, self.none, self.off, self.gran, self.gmap, self.lam,
-              sym, ks, self.V, self.tshare, self.C, 1, len(sym), 0, out, parts)
+        score(*self.W.t(), *self.G(), *self.KT(), self.stack(ks), *self.VW(), self.lam,
+              sym, ks, self.V, self.tshare, self.C, 1, len(sym), 0, out, parts, self.mode)
         return out
 
     def score_words(self, toks):
@@ -405,7 +551,7 @@ def blimp(model, half, names=None):
 def held_bits(model, held, chunk=50_000):
     tot, n = 0.0, 0
     for s in range(0, len(held) - 1, chunk):
-        seg = held[max(0, s - 8):s + chunk + 1]
+        seg = held[max(0, s - 64):s + chunk + 1]
         lp = model.score_ids(seg)
         skip = len(seg) - 1 - min(chunk, len(held) - 1 - s)
         tot -= lp[skip:].sum()
@@ -415,42 +561,36 @@ def held_bits(model, held, chunk=50_000):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--words", type=int, default=None)
-    ap.add_argument("--C", type=int, default=400)
-    ap.add_argument("--fold", type=int, default=1)
+    ap.add_argument("--words", type=int, default=None, help="train on the first N words (default: all but the held-out tail)")
+    ap.add_argument("--C", type=int, default=400, help="number of kinds")
+    ap.add_argument("--fold", default="learn", help="'learn', 'off', or a saved rule table (.npy)")
+    ap.add_argument("--trust", type=float, default=0.5, help="weight of the folded reading where the two readings differ")
+    ap.add_argument("--rounds", type=int, default=4)
+    ap.add_argument("--minpair", type=int, default=100)
     ap.add_argument("--half", default="dev", choices=("dev", "test", "both", "none"))
     ap.add_argument("--tag", default="v0")
-    ap.add_argument("--shares", default="equal", choices=("equal", "tuned"))
     a = ap.parse_args()
     fsym, starts, words = D.full_stream()
     train, held = D.split(fsym, starts, a.words)
     t0 = time.time()
-    model = Fold(train, words, C=a.C, fold=bool(a.fold))
-    res = {"tag": a.tag, "words": int(len(train)), "C": a.C, "fold": a.fold,
-           "learn_seconds": time.time() - t0, "kinds": model.kinfo}
-    # shares of the witnesses: tuned on the first half of the held-out text, reported on the second
-    half = len(held) // 2
-    P = model.witness_probs(held[:half])
-    lam, _ = tune_shares(P)
-    P2 = model.witness_probs(held[half:])
-    res["kind_bits_each"] = [float(-np.log2(P2[:, e]).mean()) for e in range(P2.shape[1])]
-    res["kind_bits_equal"] = float(-np.log2(P2.mean(1)).mean())
-    res["kind_bits_tuned"] = float(-np.log2((P2 * lam).sum(1)).mean())
-    res["shares"] = [float(x) for x in lam]
-    print("bits to name the next kind: each witness %s | equal shares %.3f | tuned %.3f %s" % (
-        " ".join("%.3f" % b for b in res["kind_bits_each"]), res["kind_bits_equal"], res["kind_bits_tuned"],
-        " ".join("%.2f" % x for x in lam)), flush=True)
-    if a.shares == "tuned":
-        model.lam = lam
-    res["held_bits_per_word"] = held_bits(model, held[half:])
+    rules = None if a.fold == "off" else ("learn" if a.fold == "learn" else np.load(a.fold))
+    model = Fold(train, words, C=a.C, rules=rules, trust=a.trust, search={"rounds": a.rounds, "minpair": a.minpair})
+    name = "fold_%s_%dk" % (a.tag, len(train) // 1000)
+    if a.fold == "learn":
+        np.save(os.path.join(D.DATA, "rules_%s.npy" % name), model.T)
+    res = {"tag": a.tag, "words": int(len(train)), "C": model.C, "fold": a.fold, "trust": a.trust,
+           "learn_seconds": time.time() - t0, "seconds_kinds": model.t_kinds, "seconds_rules": model.t_rules,
+           "kinds": model.kinfo, "rules": int((model.T >= 0).sum())}
+    res["kind_bits"] = float(-model.kind_logs(held).mean())
+    res["held_bits_per_word"] = held_bits(model, held)
     res["probe"] = PR.run(model, train, words)
     print(PR.line(res["probe"]), flush=True)
-    print("held-out text: %.3f bits per word | learned in %.0f s" % (res["held_bits_per_word"], res["learn_seconds"]), flush=True)
+    print("held-out text: %.3f bits per word (%.3f to name the kind) | %d folding rules | learned in %.0f s" % (
+        res["held_bits_per_word"], res["kind_bits"], res["rules"], res["learn_seconds"]), flush=True)
     for half in {"dev": ("dev",), "test": ("test",), "both": ("dev", "test"), "none": ()}[a.half]:
         t1 = time.time()
         res["blimp_" + half] = blimp(model, half)
         print("BLiMP %s mean %.4f (%.0f s)" % (half, res["blimp_" + half]["MEAN"], time.time() - t1), flush=True)
-    name = "fold_%s_%dk" % (a.tag, len(train) // 1000)
     json.dump(res, open(os.path.join(HERE, "runs", name + ".json"), "w"), indent=1)
     print("saved runs/%s.json" % name)
 

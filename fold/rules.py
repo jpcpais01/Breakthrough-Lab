@@ -1,227 +1,197 @@
-"""Folding: a pair of items that acts as one word becomes that word's kind.
+"""Folding: a pair of items that acts as one becomes one item.
 
 The sentence is read left to right onto a stack. After each word, as
 long as the two top items (A, B) have a rule A B -> Z, they are replaced
-by one item of kind Z.
+by one item Z. A sentence end empties the stack. Z is either B (the left
+item was only a companion of B: "the dog" is a kind of "dog") or A with
+a mark (A has taken B in: "near the house" is "near" with its object).
 
-A rule is earned by prediction, with counts only. Take every place where
-A, B are the top two items, with P below them and the next two words
-N1, N2 after them. Compare two ways of guessing N1 and N2:
-    unfolded:  from the pair (A, B) itself,
-    folded:    from (P, Z), using what follows a single Z that stands on P.
-If the folded guess is better in total (in bits), the pair is folded
-into the best such Z. Nothing else decides what a phrase is.
+This file holds the stack and what it shows the predictor. How rules are
+earned is in search.py.
 """
-import os
-import sys
 import time
 import numpy as np
 from numba import njit
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-
-DEPTH = 24                    # items kept on the stack
-NCTX = 4                      # items of context handed to the predictor
-
-
-@njit(cache=True)
-def push(stack, d, k, T, is_end):
-    """Put a word of kind k on the stack and fold while a rule applies. Returns the new depth."""
-    if is_end[k]:
-        stack[0] = k
-        return 1
-    if d == DEPTH:
-        for j in range(DEPTH - 1):
-            stack[j] = stack[j + 1]
-        d -= 1
-    stack[d] = k
-    d += 1
-    while d >= 2:
-        z = T[stack[d - 2], stack[d - 1]]
-        if z < 0:
-            break
-        stack[d - 2] = z
-        d -= 1
-    return d
+DEPTH = 32                    # items kept on the stack
+XMAX = 5                      # top items shown to the predictor
+HY = XMAX                     # X[t, HY + j] = item j of the stack "beside the last word"
+RW = 2 * XMAX                 # X[t, RW + j] = the plain word j back (no folding), within the sentence
+WIDTH = 1 + 3 * XMAX + 2      # what the predictor is shown at each word (see show)
+SH = WIDTH - 2                # X[t, SH] = how many of the nearest items the plain words and the stack beside the last word share
+SP = WIDTH - 1                # X[t, SP] = how many nearest items the plain words and the stack itself share
 
 
 @njit(cache=True)
-def fold_contexts(ks, T, is_end, ctx, dep):
-    """For every position t: the top items of the stack before word t (oldest first,
-    right-aligned in ctx[t]), and how many there are (dep[t])."""
+def show(stack, plain, pos, d, ks, t, lo, is_end, none, row):
+    """What the predictor is shown just before word t.
+
+    row[0]        kind of the last word
+    row[1..]      the stack from the top (folded reading, phrases as single items)
+    row[HY+1..]   the stack beside the last word: the same, without the top item when the top
+                  item is the last word itself or a phrase of the same kind
+    row[RW+1..]   the plain words before t, nearest first, back to the sentence end
+    row[SH]       how many nearest items the plain reading (last word, RW+2, RW+3, ...) and the
+                  stack beside the last word (last word, HY+1, HY+2, ...) have in common:
+                  1 = only the last word, XMAX = nothing in sight is folded
+    row[SP]       the same for the plain reading and the stack itself (1, 2, 3 ...): 0 = nothing
+    """
+    last = ks[t - 1] if t > lo else none
+    row[0] = last
+    for j in range(1, XMAX + 1):
+        row[j] = stack[d - j] if j <= d else none
+    skip = 1 if (d >= 1 and stack[d - 1] == last) else 0
+    for j in range(1, XMAX + 1):
+        jj = j + skip
+        row[HY + j] = stack[d - jj] if jj <= d else none
+    stop = False
+    for j in range(1, XMAX + 1):
+        p = t - j
+        if stop or p < lo:
+            row[RW + j] = none
+        else:
+            row[RW + j] = ks[p]
+            if is_end[ks[p]]:
+                stop = True
+    m = 1
+    if d >= 1 and plain[d - 1]:
+        # the top item is the last word itself: the readings agree as far as plain words follow one another
+        for j in range(1, XMAX):
+            i = d - 1 - j
+            if i >= 0:
+                if plain[i] and pos[i] == t - 1 - j:
+                    m += 1
+                else:
+                    break
+            else:
+                m = XMAX                         # the sentence starts here: nothing more to differ on
+                break
+    elif d == 0:
+        m = XMAX
+    row[SH] = m
+    # the stack itself against the plain words: a folded top item shares nothing with the plain
+    # words, unless it is a phrase of the last word's own kind (then: the last word)
+    if d >= 1 and not plain[d - 1]:
+        row[SP] = 1 if stack[d - 1] == last else 0
+    else:
+        row[SP] = m
+
+
+@njit(cache=True)
+def tops(ks, T, is_end, none, X):
+    """X[t] = what the predictor is shown just before word t (see show)."""
+    NI = T.shape[0]
     stack = np.zeros(DEPTH, dtype=np.int32)
+    plain = np.zeros(DEPTH, dtype=np.bool_)
+    pos = np.zeros(DEPTH, dtype=np.int64)
     d = 0
     for t in range(len(ks)):
-        m = min(d, NCTX)
-        dep[t] = m
-        for j in range(m):
-            ctx[t, NCTX - m + j] = stack[d - m + j]
-        d = push(stack, d, ks[t], T, is_end)
-
-
-@njit(cache=True)
-def count3(a, b, c, C1, C, out):
-    for i in range(len(a)):
-        out[a[i], b[i], c[i]] += 1.0
-
-
-@njit(cache=True)
-def logtab(S, alpha, beta):
-    """L[P, N, Z] = log2 P(N | P, Z), smoothed towards P(N | Z). S[P, Z, N] are counts."""
-    C1, C, _ = S.shape
-    big = np.zeros((C, C))                   # [Z, N]
-    for p in range(C1):
-        for z in range(C):
-            for n in range(C):
-                big[z, n] += S[p, z, n]
-    pb = np.zeros((C, C))
-    for z in range(C):
-        tot = big[z].sum()
-        for n in range(C):
-            pb[z, n] = (big[z, n] + beta / C) / (tot + beta)
-    L = np.zeros((C1, C, C), dtype=np.float32)
-    for p in range(C1):
-        for z in range(C):
-            tot = S[p, z].sum()
-            for n in range(C):
-                L[p, n, z] = np.log2((S[p, z, n] + alpha * pb[z, n]) / (tot + alpha))
-    return L, pb
-
-
-@njit(cache=True)
-def gains(keys1, cnt1, keys2, cnt2, S1, S2, L1, L2, pb1, pb2, C1, C, alpha, T, minpair, theta, w2):
-    """For every pair (A, B) seen at least minpair times and not yet a rule:
-    the best Z and its gain in bits. Entries are sorted by key = ((A*C+B)*C1+P)*C+N."""
-    newT = np.full((C, C), -1, dtype=np.int32)
-    gain = np.zeros((C, C))
-    npair = np.zeros((C, C))
-    acc = np.zeros(C)
-    i1, i2 = 0, 0
-    n1, n2 = len(keys1), len(keys2)
-    span = np.int64(C1) * np.int64(C)
-    while i1 < n1:
-        ab = keys1[i1] // span
-        a = ab // C
-        b = ab % C
-        j1 = i1
-        tot = 0.0
-        while j1 < n1 and keys1[j1] // span == ab:
-            tot += cnt1[j1]
-            j1 += 1
-        while i2 < n2 and keys2[i2] // span < ab:
-            i2 += 1
-        j2 = i2
-        while j2 < n2 and keys2[j2] // span == ab:
-            j2 += 1
-        if tot >= minpair and T[a, b] < 0:
-            for z in range(C):
-                acc[z] = 0.0
-            base = 0.0
-            sab1 = S1[a, b].sum()
-            sab2 = S2[a, b].sum()
-            for e in range(i1, j1):
-                r = keys1[e] % span
-                p = r // C
-                n = r % C
-                c = cnt1[e]
-                for z in range(C):
-                    acc[z] += c * L1[p, n, z]
-                # the pair's own guess, leaving this sighting out
-                base += c * np.log2((max(S1[a, b, n] - 1.0, 0.0) + alpha * pb1[b, n]) / (max(sab1 - 1.0, 0.0) + alpha))
-            for e in range(i2, j2):
-                r = keys2[e] % span
-                p = r // C
-                n = r % C
-                c = cnt2[e] * w2
-                for z in range(C):
-                    acc[z] += c * L2[p, n, z]
-                base += c * np.log2((max(S2[a, b, n] - 1.0, 0.0) + alpha * pb2[b, n]) / (max(sab2 - 1.0, 0.0) + alpha))
-            best = -1e300
-            bz = -1
-            for z in range(C):
-                if acc[z] > best:
-                    best = acc[z]
-                    bz = z
-            g = best - base
-            gain[a, b] = g
-            npair[a, b] = tot
-            if g > theta * tot:
-                newT[a, b] = bz
-        i1 = j1
-        i2 = j2
-    return newT, gain, npair
-
-
-def sorted_counts(a, b, p, n, C1, C):
-    key = ((a.astype(np.int64) * C + b) * C1 + p) * C + n
-    key.sort()
-    u, c = np.unique(key, return_counts=True)
-    return u, c.astype(np.float64)
-
-
-def learn_round(ks, T, is_end, C, minpair=20, theta=0.0, alpha=5.0, beta=1.0, w2=1.0, log=print):
-    """One round: fold the text with the rules so far, then look for new rules."""
-    t0 = time.time()
-    n = len(ks)
-    ctx = np.full((n, NCTX), -1, dtype=np.int32)
-    dep = np.zeros(n, dtype=np.int32)
-    fold_contexts(ks, T, is_end, ctx, dep)
-    C1 = C + 1                                 # kind C = "nothing below"
-    ok = np.nonzero(dep[:-1] >= 1)[0]
-    s1 = ctx[ok, NCTX - 1]
-    s2 = np.where(dep[ok] >= 2, ctx[ok, NCTX - 2], C).astype(np.int32)
-    s3 = np.where(dep[ok] >= 3, ctx[ok, NCTX - 3], C).astype(np.int32)
-    f1 = ks[ok]
-    f2 = ks[ok + 1]
-    S1 = np.zeros((C1, C, C), dtype=np.float32)
-    S2 = np.zeros((C1, C, C), dtype=np.float32)
-    count3(s2, s1, f1, C1, C, S1)
-    count3(s2, s1, f2, C1, C, S2)
-    L1, pb1 = logtab(S1, alpha, beta)
-    L2, pb2 = logtab(S2, alpha, beta)
-    pair = s2 < C
-    k1, c1 = sorted_counts(s2[pair], s1[pair], s3[pair], f1[pair], C1, C)
-    k2, c2 = sorted_counts(s2[pair], s1[pair], s3[pair], f2[pair], C1, C)
-    newT, gain, npair = gains(k1, c1, k2, c2, S1, S2, L1, L2, pb1, pb2, C1, C, alpha, T, minpair, theta, w2)
-    added = int((newT >= 0).sum())
-    covered = float(npair[newT >= 0].sum() / max(1, pair.sum()))
-    items = float(dep.mean())
-    log("  round: %d new rules, covering %.1f%% of the pairs on top of the stack; %.0f s" % (added, 100 * covered, time.time() - t0))
-    return newT, gain, npair
-
-
-def learn(ks, is_end, C, rounds=3, minpair=20, theta=0.0, log=print):
-    T = np.full((C, C), -1, dtype=np.int32)
-    info = []
-    G = np.zeros((C, C))
-    NP = np.zeros((C, C))
-    for r in range(rounds):
-        newT, gain, npair = learn_round(ks, T, is_end, C, minpair, theta, log=log)
-        add = newT >= 0
-        if add.sum() == 0:
-            break
-        T[add] = newT[add]
-        G[add] = gain[add]
-        NP[add] = npair[add]
-        info.append({"round": r + 1, "new_rules": int(add.sum())})
-    return T, G, NP, info
+        show(stack, plain, pos, d, ks, t, 0, is_end, none, X[t])
+        k = ks[t]
+        if is_end[k]:
+            stack[0] = k
+            plain[0] = True
+            pos[0] = t
+            d = 1
+            continue
+        if d == DEPTH:
+            for j in range(DEPTH - 1):
+                stack[j] = stack[j + 1]
+                plain[j] = plain[j + 1]
+                pos[j] = pos[j + 1]
+            d -= 1
+        stack[d] = k
+        plain[d] = True
+        pos[d] = t
+        d += 1
+        while d >= 2:
+            z = T[stack[d - 2], stack[d - 1]]
+            if z < 0:
+                break
+            stack[d - 2] = z
+            plain[d - 2] = False
+            pos[d - 2] = t
+            d -= 1
 
 
 def names(words, kind, counts, C, per=3):
     out = []
     for k in range(C):
-        mem = np.nonzero(kind == k)[0]
+        mem = np.nonzero(kind[:len(counts)] == k)[0]
         mem = mem[np.argsort(-counts[mem])][:per]
         out.append("/".join(words[i] for i in mem))
     return out
 
 
-def show(T, G, NP, nm, top=60):
+def show_rules(T, G, NP, nm, top=60, R=None):
     idx = np.argwhere(T >= 0)
     order = np.argsort(-G[idx[:, 0], idx[:, 1]])
     lines = []
     for o in order[:top]:
         a, b = idx[o]
-        lines.append("%7.0f bits %7d times  [%s] [%s] -> [%s]" % (G[a, b], NP[a, b], nm[a], nm[b], nm[T[a, b]]))
+        z = T[a, b]
+        how = "drops the left" if z == b else ("drops the right" if z == a else ("takes in" if z == a + len(nm) // 2 else "new"))
+        lines.append("%7.0f bits %7d times %s [%s] [%s] -> [%s]  (%s)" % (
+            G[a, b], NP[a, b], "" if R is None else "r%d" % R[a, b], nm[a], nm[b], nm[z], how))
     return "\n".join(lines)
+
+
+@njit(cache=True)
+def tops_who(ks, T, is_end, none, X, W):
+    """As tops, and W[t, j] = the rule (A * NI + B) that made stack item j (j = 1..XMAX), or -1."""
+    NI = T.shape[0]
+    stack = np.zeros(DEPTH, dtype=np.int32)
+    plain = np.zeros(DEPTH, dtype=np.bool_)
+    pos = np.zeros(DEPTH, dtype=np.int64)
+    who = np.full(DEPTH, -1, dtype=np.int32)
+    d = 0
+    for t in range(len(ks)):
+        show(stack, plain, pos, d, ks, t, 0, is_end, none, X[t])
+        for j in range(1, XMAX + 1):
+            W[t, j] = who[d - j] if j <= d else -1
+        k = ks[t]
+        if is_end[k]:
+            stack[0] = k
+            plain[0] = True
+            pos[0] = t
+            who[0] = -1
+            d = 1
+            continue
+        if d == DEPTH:
+            for j in range(DEPTH - 1):
+                stack[j] = stack[j + 1]
+                plain[j] = plain[j + 1]
+                pos[j] = pos[j + 1]
+                who[j] = who[j + 1]
+            d -= 1
+        stack[d] = k
+        plain[d] = True
+        pos[d] = t
+        who[d] = -1
+        d += 1
+        while d >= 2:
+            a = stack[d - 2]
+            b = stack[d - 1]
+            z = T[a, b]
+            if z < 0:
+                break
+            stack[d - 2] = z
+            plain[d - 2] = False
+            pos[d - 2] = t
+            who[d - 2] = a * NI + b
+            d -= 1
+
+
+@njit(cache=True)
+def charge(W, delta, start, end, step, slots, score, used):
+    """Give each place's gain (bits, both readings against the plain one) to the rule that made
+    the nearest folded item in sight. delta[j] belongs to word start + j * step."""
+    j = 0
+    for t in range(start, end, step):
+        for s in range(1, slots + 1):
+            r = W[t, s]
+            if r >= 0:
+                score[r] += delta[j]
+                used[r] += 1.0
+                break
+        j += 1
