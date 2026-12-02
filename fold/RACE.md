@@ -314,3 +314,44 @@ transformer = the 17-minute one, 67 paradigms, test half.
   only_npi_licensor_present, 35.0 in one and 59.0 in the other. The middle paradigm moves
   1.4 points between the two runs.
 
+
+## Correction, 20:06 UTC, after João's question: what more text could do
+
+João asked: counting was ahead at the same compute, so what is the problem, and does it
+really not scale with more words? Rechecked, and two things I wrote were too dark.
+
+1. "The transformer wins at any budget above about two minutes" holds only with the card
+   as the limit. Counting has no point after 0.69 minutes because 100M words fill the
+   card. The transformer passes the point where counting had to stop.
+2. At 19:33 I told him that with more text the **best case** was "level with the small
+   transformer to four minutes". That was a cautious case. It let counting's minutes grow
+   in step with its text. Measured, 3.33 times the text took 2.34 times the minutes
+   (exponent 0.71: sorting into kinds works on distinct pairs of words, 0.67; counting
+   with kinds is nearer to in step, 0.90).
+
+What the two measured sizes give when carried on (means of the runs: 61.08 at 30M words,
+62.32 at 100M; +1.24 for 3.33 times the text, +1.13 a tripling). Nothing below 100M is
+measured; all of it is a guess from two points:
+
+| words | gain holds, minutes as measured | gain holds, minutes in step with text | gain shrinks by a fifth each tripling, minutes as measured | card memory as the code is |
+|---|---|---|---|---|
+| 250M | 63.3 at 1.3 min, transformer 61.2 | 63.3 at 1.7 min, transformer 61.9 | 63.1 at 1.3 min, transformer 61.2 | about 63 GB |
+| 1B | 64.7 at 3.6 min, transformer 63.8 | 64.7 at 6.9 min, transformer 64.9 | 64.0 at 3.6 min, transformer 63.8 | about 230 GB |
+| 3.3B | 65.9 at 8.7 min, transformer 65.3 | 65.9 at 23 min, transformer 66.6 | 64.6 at 8.7 min, transformer 65.3 | about 700 GB |
+| 10B | 67.1 at 20 min, transformer 66.4 | 67.1 at 69 min, transformer 68.1 | 65.1 at 20 min, transformer 66.4 | about 2,000 GB |
+
+So: if the gain per tripling holds and the minutes keep growing as measured, counting
+stays ahead of this transformer through 17 minutes. If the gain keeps shrinking as it has
+(2.8, 1.8, 1.3, 1.1 a tripling), or the minutes grow in step, the transformer passes it
+at about 4 or 5 minutes. I have not measured which. The memory column is why: 1B words do
+not fit any card as the code is.
+
+What still argues against: the families that need a far word are under a coin flip at
+both sizes (anaphor number 42.8 and 47.5, the "only" family 48.8 and 47.0; 23 of 67
+families under 50 at 30M words and 23 at 100M), although the families under 50 at 30M
+gained 2.3 points on average and the others 0.3. And this transformer is small and its
+settings were chosen on a processor.
+
+Lesson: this is the third time today that I closed the counting line on an axis I had not
+measured, and each time the cautious reading was written down as the limit. A carried-on
+curve is given with its best and its worst case, named as such.
