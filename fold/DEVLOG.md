@@ -1250,3 +1250,71 @@ The hidden half stays untouched.
 
 So the hole is real and small. It changes nothing in the race, and it is one more counted
 step that helps prediction without helping grammar. Not built into the fast counter.
+
+## Needs: every word may need another word somewhere in its sentence (written 19:50 UTC, before any number)
+
+Not another vote. Everything counted so far adds evidence up, and a sum cannot say
+"never" (the lesson of the veto and of the product). The far-word families are about
+"never": "themselves" never comes without something plural before it, "ever" never
+without a licensor, a verb that takes an object never ends its clause without one unless a
+"what" came before. The shape is **one of several words must be there**, an OR, and no
+pair table holds an OR.
+
+The probe (`tests/needs.py`), 9.8M words, one counter of 399 kinds, this machine:
+- For a word and the rest of its kind, look at each place it occurs and note which kinds
+  and which of the 1,000 most common words stand before it in the sentence, and which
+  after.
+- Build greedily the smallest set of those such that the word almost always has one of
+  them and the rest of its kind much less often. A member is added only while it pays for
+  itself (25 bits). The same the other way round gives what the word avoids.
+- A sentence then loses, for each word whose need is not met (or whose avoided company is
+  there), the logarithm of how rare that is in the text. Nothing is added when a need is
+  met: the counter already rewards what is there.
+- This is a penalty on whole sentences, so it is not a next-word predictor and has no bits
+  per word. It is judged on the exam only. All words get their needs by the same rule,
+  none is picked by hand.
+
+Known relatives, from memory: trigger pairs (Rosenfeld 1996), rules that hold without
+exception and their "conviction" (Brin and others 1997), covering algorithms for rule sets
+(CN2, RIPPER), corpus work that finds polarity words by their licensors (Lichte and Soehn
+2007). I know of none used as a veto on a language model and judged on this exam, and I
+have not searched.
+
+Line for the probe: **+2.0 on the open half (60.5 or more) and anaphor number at 75 or
+more** (it is 42.8). Then it is the idea I bring to João, with a full test. Under +1.0 it
+is dropped. In between I say so and it is his call.
+
+What I expect, having been too hopeful four times today: +0.8, anaphor number at 65.
+
+**Result (19:48 UTC, `runs/needs_1000_25.json`): +0.57, under the +1.0 I set for dropping it. Dropped in this form.**
+
+| | open half |
+|---|---|
+| as it is | 58.51 |
+| with the needs (the judged one) | 59.08 |
+| with needs and avoided company | 59.36 |
+
+- Anaphor number 53.4 (line 75, my guess 65). 909 of the exam's 2,510 words got a rule in
+  30 seconds.
+- **It moves the right families and it is not a veto.** Up: questions with an object gap
+  62 to 76, principle A c-command 47 to 61 (to 67 with avoided company), anaphor number 43
+  to 53, the two "what against that" families without a gap +5 each. Down: wh island 62
+  to 53, anaphor gender 38 to 29, "there" with quantifiers 39 to 31, "what against that"
+  with a gap 10 to 5.
+- **Why it is weak: the needs found are not without exception.** The middle rule costs
+  0.4 bits when it is not met, and only 8 of 898 cost more than 3. "herself" has one of
+  its set 59% of the time, "themselves" 55%, "ever" 58%. Two reasons, both seen in the
+  rules. The text is not as strict as I assumed ("all by himself", "do it yourself", "ever
+  since"). And the set that would make a need strict is not a set of my kinds: the kinds
+  come from the words right next to a word, and they do not hold "female", "plural thing
+  that can act" or "licensor". "himself" gets the kind of names in its set and "herself"
+  does not, because the text has more men, so "katherine ... himself" passes.
+- What it does find by itself is real grammar: "than" needs a comparative before it (3.4
+  bits), "woke" needs "up" after, "fewer" needs a plural after.
+
+So the eleventh counted step is again a half step, for the same reason as the tenth: the
+rule is simple once the right feature of the far word is in hand, and that feature
+(gender, number of the thing that acts, being a licensor) is what my kinds do not give.
+A trained network gets those features from every sentence a word is in. If there is a
+next idea in this line, it is about where such features come from without training, not
+about one more way of using kinds.
