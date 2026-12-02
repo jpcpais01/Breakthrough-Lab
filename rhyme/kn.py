@@ -117,6 +117,8 @@ def update(keys, cnt, tot, n1, n2, n3, nk, sym, i, lo):
 def _discounts(nk, n):
     a1, a2, a3, a4 = nk[n, 1], nk[n, 2], nk[n, 3], nk[n, 4]
     if a1 <= 0 or a2 <= 0 or a3 <= 0 or a4 <= 0:
+        if nk.shape[1] > 5 and nk[n, 5] == 1:
+            return 1.0, 0.75, 0.9
         return 0.5, 0.75, 0.9
     y = a1 / (a1 + 2.0 * a2)
     d1 = 1.0 - 2.0 * y * a2 / a1
@@ -125,6 +127,8 @@ def _discounts(nk, n):
     d1 = min(max(d1, 0.05), 0.95)
     d2 = min(max(d2, 0.05), 1.95)
     d3 = min(max(d3, 0.05), 2.95)
+    if nk.shape[1] > 5 and nk[n, 5] == 1:
+        d1 = 1.0               # forget grams of this order that were seen once (fold/tests/forget.py)
     return d1, d2, d3
 
 

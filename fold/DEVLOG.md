@@ -1448,3 +1448,138 @@ shape as the pair with the transformer (`RACE.md`). What is not tested: a way to
 each counter speak only where it knows better. With the answers in hand, the best
 counter per family would be the ceiling to look at before building that.
 Cost of the test: about 7 minutes of processor time for the four new counters.
+
+## Forgetting runs seen once: what does the memory fix cost? (written 20:24 UTC, before any number)
+
+João, 20:08: the memory grows almost as fast as the text (27 GB of card for 100M words,
+about 2,000 GB at 10 billion); "can't we just fix this a lot?". Measured at 20:09 on 9.8M
+words: 95 of 100 five-word runs are seen once, and runs of 3 to 5 words seen twice or
+more are 17% of all of them.
+
+The fix to measure: the finished tables do not keep a run of words that was seen once.
+Its share of the count goes to the shorter run, as if it had never been in the table.
+Done exactly, with no new table code: the first Kneser-Ney discount of that length is set
+to 1 (`rhyme/kn.py::_discounts`, switched by the spare column 5 of the counts of counts),
+so a once-seen run adds nothing of its own and all of its weight falls to the shorter
+context. "Seen once" for the longest run is its plain count; for shorter runs it is the
+Kneser-Ney count (one distinct word before it), as the counter uses everywhere.
+
+Variants, each on the three race counters (400, 200, 300 kinds, same kinds as before) on
+9.8M words, mixed word by word:
+- A: as it is (must give 60.08 again);
+- B: forget once-seen runs of 5 exact words;
+- C: of 4 and 5; D: of 3, 4 and 5;
+- E: D, and the kinds' own table forgets once-seen runs with 3 and 4 kinds before.
+For each: open half, bits per word on held-out text, and how many table entries are
+still needed (an entry is needed if it is counted twice or more, or if a longer run that
+is kept reads its context from it). `tests/forget.py`.
+
+Line: **D keeps the mixed score within 0.5 of A and needs under a third of the word-table
+entries.** Then forgetting is the first step of the plan for 1B words. If D costs more
+than 1.5 points, forgetting is not free and the plan must rest on counting in pieces and
+keeping tables off the card. In between I say what it costs per unit of memory.
+What I expect: C costs 0.3, D costs 0.7 and keeps a fifth of the entries; E costs 1.0.
+The comparison is exact (same kinds, same text, one switch), so there is no run-to-run
+noise in it, only the exam's own.
+
+## The target João set at 20:17, and the spotter (written 20:29 UTC, before any number)
+
+João, 20:17: "keep fixing it until it works better than a transformer ... make it work".
+
+**Target, fixed now.** On one pod, same exam, cost = minutes: a model built on the counter
+is ahead of the transformer at each of the three marks of the race, 1, 4 and 17 minutes
+(the transformer had 60.53 at 1.05, 64.28 at 4.27 and 66.19 at 17.03 minutes on the A40).
+Counting already holds the first mark (62.3 at 0.69). Each side may read the text it can.
+Whatever is added to the counter has its minutes counted. One look at the hidden half at
+the end, for both. In the cloud, on 9.8M words, the same target reads: reach the
+transformer's end score there (63.8 after 811 core-minutes) in under 100 core-minutes.
+
+**What is in the way** (the family table of the race, 100M words against the transformer
+at 17 minutes): the counter trails by 3 points or more on 34 families. Six of the seven
+largest gaps are choices between two words of the **same kind** that a far word decides:
+only/even with "ever" later (47 against 97), herself/themselves (48 against 94),
+herself/himself (41 against 69), ever against another adverb (39 against 59, two
+families), reflexives under c-command (52 against 73). The counter picks the word inside
+its kind from the four exact words before, and when it has not seen those it drops the
+far ones first. Counting the far words as well has been tried five ways (far kinds,
+inside, needs, company, lenses) and each gave under a point: a count cannot say "never",
+and every table that adds evidence also adds its own noise with an equal say.
+
+**The spotter.** Keep the counter exactly as it is. Add one layer that reads the whole
+sentence so far and re-weighs the counter's choice of the word inside its kind:
+
+    P(word | kind, sentence so far) = counter's share x exp(sum of weights), rescaled
+
+for the 64 most frequent words of each kind (the rest keep the counter's share). One row
+of weights per thing seen: each kind and each exact word at each of the 8 places before,
+each kind and each word anywhere earlier in the sentence, and a bias. With all weights
+zero it is the counter. The weights are learned in one pass over the same text: at each
+word, raise the real word and lower the others by the share the model gave them. This is
+gradient descent on one layer, with no attention and no hidden layer. It is not
+weightless any more, and I say so wherever it is reported. Its processor time is counted.
+Because it learns against the counter's own shares, it can only learn what the counter
+does not already say, and a negative weight is a veto, which no count could give.
+Known relatives: maximum entropy language models with triggers (Rosenfeld 1996),
+discriminative n-gram models (Roark 2007), residual and energy-based language models.
+
+Line for the first build (one counter of 399 kinds on 9.8M words, 58.51 on the open half,
+spotter on the word inside its kind only): **60.5 (+2.0) is a full step**, the first since
+kinds only; under 59.5 (+1.0) it is another half step and I stop this form. Also reported:
+bits per word on held-out text (must not get worse), processor time, and the six families
+above. What I expect: 60.3; herself/themselves above 80, only/even above 70.
+Step sizes are picked on the text (bits per word on a held-out slice), not on the exam.
+
+**Result of the forgetting test (20:30 UTC): line met. Forgetting once-seen runs is close to
+free, and the tables shrink by 2.3 to 6.3 times.** Three counters mixed, 9.8M words:
+
+| variant | open half | bits per word | table entries kept |
+|---|---|---|---|
+| A: as it is | 60.08 | 7.336 | 131.3M (100%) |
+| B: forget once-seen runs of 5 words | 60.09 | 7.333 | 98.0M (75%) |
+| C: of 4 and 5 | 60.04 | 7.324 | 71.5M (54%) |
+| D: of 3, 4 and 5 | 59.99 (-0.10) | 7.313 | 57.0M (43%); word table alone 16%, sums by kind 11% |
+| E: D, and the kinds' tables forget too | 59.71 (-0.38) | 7.313 | 20.8M (16%) |
+
+- My expectation (D costs 0.7, E costs 1.0) was too gloomy. Prediction gets better, not
+  worse, when once-seen runs are dropped (7.336 to 7.313 bits per word).
+- One family pays for D: only as licensor falls by 25 points (it was decided by long exact
+  runs seen once); superlative quantifiers gain 6. The rest move by under 3.
+- The count of kept entries is exact for the word table and the sums by kind (an entry is
+  kept if counted twice or more or if a kept longer run reads its context from it); for
+  the kinds' tables it is an estimate from the counts of counts.
+- What this does not fix: the tables are still built by counting every run first. On the
+  card the peak is the building, not the finished tables. The build has to go in pieces
+  (count a slice, keep what is seen twice in the slice or carry the once-seen forward,
+  merge), which is the engineering for the pod. And the law is unchanged: runs seen twice
+  or more grow as fast as the text (exponent 1.08 measured at 20:09), so this buys a
+  factor of 6, once.
+
+**First build of the spotter (20:39 UTC): 58.51 to 59.51 on the open half (+1.01), between
+the lines.** One counter of 399 kinds on 9.8M words; the spotter re-weighs the 8,562 words
+that are among the 64 most frequent of their kind (92.5% of the text); one pass, 53 s of
+processor time on top of the counter's 20 s (kinds already sorted).
+
+| | counter | with the spotter |
+|---|---|---|
+| open half | 58.51 | 59.51 |
+| held-out text, bits per word | 7.4523 | 7.4226 |
+| only as licensor | 32.2 | 58.8 |
+| herself / themselves | 42.8 | 66.4 |
+| reflexive under c-command | 47.2 | 64.8 |
+| ever, family 1 / family 2 | 36.2 / 33.8 | 43.8 / 35.6 |
+| herself / himself | 37.6 | 38.6 |
+
+- The families it was built for moved by 18 to 27 points, the first time anything has
+  moved them. Gender did not: a name is one exact word with few sightings near a reflexive.
+- Lost most: only scope -5.0, existential there quantifiers 2 -4.2, irregular past
+  participle adjectives -3.4, superlative quantifiers 1 -3.4.
+- My expectation (60.3; herself/themselves above 80, only/even above 70) was too high.
+- A mistake on the way, caught by its own number: the first run learned against the
+  counter's shares on the text the counter had counted, where the counter already "knows"
+  every word (0.14 bits for the word inside its kind). Held-out text got worse. Fixed by
+  leaving the sighting being guessed out of the counts, exactly (the reverse of the count
+  update, without touching the tables): 2.01 bits, like held-out text.
+- Step size picked on held-out text: 0.01 to 0.2 tried, 0.1 best (7.4226). Two passes at
+  0.03 give what one pass at 0.05 gives.
+- Looks at the open half for this build: three (two on an eighth of the text while
+  finding the mistake above, one on the full pass).
