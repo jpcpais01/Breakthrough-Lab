@@ -1,59 +1,74 @@
-"""Rhyme v0: a predictor with no weights.
+"""Rhyme: a predictor with no weights.
 
-It keeps the whole stream (the tape). Each moment stores up to K links
-("rhymes") to earlier moments it resembled. Rhymes are proposed by four
-moves (continue, recall, inherit, wait), vote for the next word, and are
-paid when the vote comes true. Nothing here is trained by gradient
-descent: every number is a count or a running share of paid bets.
+It keeps the whole stream (the tape) and counts of what followed each short
+run of words (its pooled memory, the same counts a 5-gram keeps). Each
+moment stores up to K links ("rhymes") to earlier moments it resembles. A
+rhyme may align words that differ, if those two words have earned it: the
+sameness of a pair is the share of such bets that paid. Rhymes vote for
+the next word, and the votes are mixed by shares that are themselves
+running averages of who was right.
 
-See PREREG.md for the test and the write-up linked there for the idea.
+Nothing here is trained by gradient descent: every number is a count or a
+running share of paid bets. See PREREG.md for the test.
 """
 import numpy as np
 from numba import njit
+from kn import ORDER, M1, M2, S33, ONE, ZERO, find, gram_key, prob as kn_prob, update as kn_update
 
-# ---- rhyme classes and vote routes -------------------------------------
-NCLS = 7            # 0 recall, 1 inherit, 2..5 run length 1,2,3,4+, 6 substitution
-R_LIT = 0           # routes 0..6: literal next word, by class
-R_POOL = NCLS       # routes 7..13: pooled next-word counts, by class
-R_SEAT = 2 * NCLS   # route 14: the seat rule (binding)
-R_WAIT = 2 * NCLS + 1   # route 15: postponed expectations
-NR = 2 * NCLS + 2
+# ---- rhyme classes ------------------------------------------------------
+# 0..4  the last 1, 2, 3, 4, 5+ words match exactly
+# 5     the last word differs (one word stands in another's seat)
+# 6     the last words match but an earlier one differed or was skipped
+NCLS = 7
+# ---- vote routes --------------------------------------------------------
+R_LIT = 0            # 0..6  the word that literally came next, by class
+R_POOL = NCLS        # 7, 8  what usually followed the old moment's own words (classes 5, 6)
+R_SOFT = NCLS + 2    # 9     words of the same kind as the words expected here
+R_SEAT = NCLS + 3    # 10    the seat rule (binding)
+R_WAIT = NCLS + 4    # 11    postponed expectations
+NR = NCLS + 5
+ROUTES = ["next word, 1 word matched", "next word, 2 matched", "next word, 3 matched", "next word, 4 matched",
+          "next word, 5+ matched", "next word, stand-in now", "next word, stand-in earlier",
+          "pooled, stand-in now", "pooled, stand-in earlier", "same-kind words", "seat", "wait"]
 
-# ---- parameters (index into the float64 parameter vector) ---------------
-(P_REC, P_BEST, P_INH, P_SKIP, P_RESUME, P_PATIENCE, P_S0, P_ALPHA, P_ETA,
- P_WMIN, P_USE_SAME, P_USE_SEAT, P_USE_WAIT, P_USE_INH, P_LAMCAP, P_TOPM,
- P_AMAX, P_NREC, P_NINH, P_BACK, P_WND) = range(21)
-NPARAM = 21
-
-M1 = np.uint64(0x9E3779B97F4A7C15)
-S32 = np.uint64(32)
-ONE = np.uint64(1)
-ZERO = np.uint64(0)
+(P_CTX, P_REC, P_JUMP, P_INH, P_SKIP, P_RESUME, P_PATIENCE, P_S0, P_ALPHA, P_ETA,
+ P_WMIN, P_USE_SAME, P_USE_SEAT, P_USE_WAIT, P_USE_INH, P_LAMCAP, P_AMAX, P_NREC,
+ P_NINH, P_BACK, P_WND, P_MINE, P_NBMIN, P_NBTRY, P_USE_SOFT, P_USE_JUMP, P_USE_POOL) = range(27)
+NPARAM = 27
+NAMES = ["ctx", "rec", "jump", "inh", "skip", "resume", "patience", "s0", "alpha", "eta",
+         "wmin", "use_same", "use_seat", "use_wait", "use_inh", "lamcap", "amax", "nrec",
+         "ninh", "back", "wnd", "mine", "nbmin", "nbtry", "use_soft", "use_jump", "use_pool"]
 
 
 def default_params():
     p = np.zeros(NPARAM)
-    p[P_REC] = 0.15       # total score given to recent occurrences of the word
-    p[P_BEST] = 0.15      # total score given to its best-paid occurrences
+    p[P_CTX] = 0.30       # score of the last moment with the longest matching context
+    p[P_REC] = 0.10       # score shared by the most recent moments of the same word
+    p[P_JUMP] = 0.30      # score of a moment where a same-kind word stood after the same context
     p[P_INH] = 0.20       # share passed on to rhymes of rhymes
-    p[P_SKIP] = 0.30      # old episode had one extra word
+    p[P_SKIP] = 0.30      # the old episode had one extra word
     p[P_RESUME] = 1.0     # a postponed expectation that came true
     p[P_PATIENCE] = 0.70  # fading of a postponed expectation per step
     p[P_S0] = 0.03        # sameness of a pair never tested
-    p[P_ALPHA] = 2.0      # prior weight of that guess, in trials
-    p[P_ETA] = 0.002      # speed of the route shares
+    p[P_ALPHA] = 2.0      # weight of that guess, in trials
+    p[P_ETA] = 0.002      # slowest speed of the route shares
     p[P_WMIN] = 0.02      # weakest rhyme allowed to wait
     p[P_USE_SAME] = 1.0
     p[P_USE_SEAT] = 1.0
     p[P_USE_WAIT] = 1.0
     p[P_USE_INH] = 1.0
-    p[P_LAMCAP] = 0.98
-    p[P_TOPM] = 4         # rhymes whose old moment records what came next
+    p[P_LAMCAP] = 0.90
     p[P_AMAX] = 6         # steps an expectation may wait
-    p[P_NREC] = 3         # recent occurrences recalled
+    p[P_NREC] = 2         # recent moments of the same word recalled
     p[P_NINH] = 3         # candidates whose rhymes are inherited
     p[P_BACK] = 3         # seats filled backwards from a recalled rhyme
     p[P_WND] = 64         # window for look-backs and seats
+    p[P_MINE] = 1         # words that must match before an untested pair may be tried
+    p[P_NBMIN] = 0.08     # least sameness to be listed as a word's kin
+    p[P_NBTRY] = 3        # least trials to be listed
+    p[P_USE_SOFT] = 1.0
+    p[P_USE_JUMP] = 1.0
+    p[P_USE_POOL] = 1.0
     return p
 
 
@@ -61,7 +76,7 @@ def default_params():
 def hfind(keys, key):
     mask = np.uint64(keys.shape[0] - 1)
     h = key * M1
-    h ^= h >> S32
+    h ^= h >> np.uint64(32)
     s = h & mask
     while True:
         k = keys[s]
@@ -71,32 +86,84 @@ def hfind(keys, key):
 
 
 @njit(cache=True)
-def same(Skeys, Spaid, Stried, a, b, vt, s0, alpha, use_same):
-    """How far word a may stand in word b's seat: 1 if equal, else earned."""
-    if a == b:
-        return 1.0
-    if not use_same:
-        return 0.0
-    if a < b:
-        key = np.uint64(a) * np.uint64(vt) + np.uint64(b) + ONE
-    else:
-        key = np.uint64(b) * np.uint64(vt) + np.uint64(a) + ONE
-    s = hfind(Skeys, key)
-    if Skeys[s] == key:
-        return (Spaid[s] + alpha * s0) / (Stried[s] + alpha)
-    return s0
+def ctx_key(sym, i, n, w):
+    """Key of the n words: the n-1 words before position i, then word w."""
+    h = np.uint64(n) * M2
+    for k in range(i - n + 1, i):
+        h = (h ^ (np.uint64(sym[k]) + M1)) * M2
+        h ^= h >> S33
+    h = (h ^ (np.uint64(w) + M1)) * M2
+    h ^= h >> S33
+    if h == ZERO:
+        h = ONE
+    return h
 
 
 @njit(cache=True)
-def pay(Skeys, Spaid, Stried, isc, a, b, vt, amount):
-    """Settle one bet that a and b are the same kind of thing."""
-    if a == b:
-        return
+def pair_slot(Skeys, a, b, vt):
     if a < b:
         key = np.uint64(a) * np.uint64(vt) + np.uint64(b) + ONE
     else:
         key = np.uint64(b) * np.uint64(vt) + np.uint64(a) + ONE
     s = hfind(Skeys, key)
+    return s, key
+
+
+@njit(cache=True)
+def same(Skeys, Spaid, Stried, a, b, vt, s0, alpha, untested):
+    """How far word a may stand in word b's seat: 1 if equal, else what the pair earned."""
+    if a == b:
+        return 1.0
+    s, key = pair_slot(Skeys, a, b, vt)
+    if Skeys[s] == key:
+        return (Spaid[s] + alpha * s0) / (Stried[s] + alpha)
+    return untested
+
+
+@njit(cache=True)
+def kin_set(Nb, Nbs, W, uni, a, b, s, listed):
+    """Keep word a's short list of kin up to date with the pair (a, b) at sameness s.
+
+    W[b] is the sum of Nbs[a, k] * uni[a] over every list entry that names b;
+    it is kept exact so that the same-kind route never hands out more than 1.
+    """
+    NB = Nb.shape[1]
+    s = float(np.float32(s))
+    at = -1
+    low = 0
+    for k in range(NB):
+        if Nb[a, k] == b:
+            at = k
+        if Nb[a, k] < 0:
+            low = k
+        elif Nb[a, low] >= 0 and Nbs[a, k] < Nbs[a, low]:
+            low = k
+    if at >= 0:
+        if listed:
+            W[b] += (s - Nbs[a, at]) * uni[a]
+            Nbs[a, at] = s
+        else:
+            W[b] -= Nbs[a, at] * uni[a]
+            Nb[a, at] = -1
+            Nbs[a, at] = 0.0
+        return
+    if not listed:
+        return
+    if Nb[a, low] >= 0:
+        if Nbs[a, low] >= s:
+            return
+        W[Nb[a, low]] -= Nbs[a, low] * uni[a]
+    Nb[a, low] = b
+    Nbs[a, low] = s
+    W[b] += s * uni[a]
+
+
+@njit(cache=True)
+def pay(Skeys, Spaid, Stried, Nb, Nbs, W, uni, isc, par, a, b, vt, amount):
+    """Settle one bet that a and b are the same kind of thing."""
+    if a == b:
+        return
+    s, key = pair_slot(Skeys, a, b, vt)
     if Skeys[s] != key:
         if isc[1] * 10 > Skeys.shape[0] * 6:
             return                    # table nearly full: open no new pairs
@@ -104,10 +171,14 @@ def pay(Skeys, Spaid, Stried, isc, a, b, vt, amount):
         isc[1] += 1
     Stried[s] += 1.0
     Spaid[s] += amount
+    val = (Spaid[s] + par[P_ALPHA] * par[P_S0]) / (Stried[s] + par[P_ALPHA])
+    listed = Stried[s] >= par[P_NBTRY] and val >= par[P_NBMIN]
+    kin_set(Nb, Nbs, W, uni, a, b, val, listed)
+    kin_set(Nb, Nbs, W, uni, b, a, val, listed)
 
 
 @njit(cache=True)
-def cand_add(ck, cs, cr, co, used, nused, pos, score, run, org):
+def cand_add(ck, cs, cr, ce, co, used, nused, pos, score, run, ex, org):
     """Add score to candidate moment pos. org: 0 inherit, 1 recall, 2 continue."""
     mask = ck.shape[0] - 1
     s = (pos * 40503) & mask
@@ -117,6 +188,8 @@ def cand_add(ck, cs, cr, co, used, nused, pos, score, run, org):
             cs[s] += score
             if run > cr[s]:
                 cr[s] = run
+            if ex > ce[s]:
+                ce[s] = ex
             if org > co[s]:
                 co[s] = org
             return nused
@@ -126,6 +199,7 @@ def cand_add(ck, cs, cr, co, used, nused, pos, score, run, org):
             ck[s] = pos
             cs[s] = score
             cr[s] = run
+            ce[s] = ex
             co[s] = org
             used[nused] = s
             return nused + 1
@@ -133,45 +207,48 @@ def cand_add(ck, cs, cr, co, used, nused, pos, score, run, org):
 
 
 @njit(cache=True)
-def run(sym, Rp, Rw, Rc, Rr, Rn, prev_occ, last_occ, trust, best, aligned,
-        Hkeys, Hval, HC, HT, Skeys, Spaid, Stried, uni, lam, par, sc, isc,
+def run(sym, keys, cnt, tot, n1, n2, n3, nk, where,
+        Rp, Rw, Rr, Re, Rc, Rn, prev_occ, last_occ, aligned,
+        Skeys, Spaid, Stried, Nb, Nbs, W, uni, lam, lamn, par, sc, isc,
         wp, ww, wa, wr, stats, undo_k, undo_i, undo_v,
         start, end, learn, fresh, out):
-    """Read sym[start:end]. Writes log2 P(word) into out, predicted before
-    the word is taken in. If learn is False nothing permanent changes
-    except the rhymes stored for these (temporary) positions; last_occ and
-    aligned are logged in the undo arrays so the caller can restore them.
-    If fresh, position start-1 is treated as the first moment of a new
-    stretch: it gets rhymes by recall only, and nothing waits.
+    """Read sym[start:end]. Writes log2 P(word) into out, each predicted
+    before the word is taken in. If learn is False nothing permanent
+    changes: the rhymes written at these (temporary) positions do not
+    matter, and last_occ and aligned are restored at the end. If fresh,
+    position start-1 opens a new stretch: nothing before it is context.
     """
     K = Rp.shape[1]
     vt = uni.shape[0]
-    B = best.shape[1]
+    NB = Nb.shape[1]
     WN = wp.shape[0]
     s0 = par[P_S0]
     alpha = par[P_ALPHA]
-    eta = par[P_ETA]
     use_same = par[P_USE_SAME] > 0.5
     use_seat = par[P_USE_SEAT] > 0.5
     use_wait = par[P_USE_WAIT] > 0.5
     use_inh = par[P_USE_INH] > 0.5
-    topm = int(par[P_TOPM])
+    use_soft = use_same and par[P_USE_SOFT] > 0.5
+    use_jump = use_same and par[P_USE_JUMP] > 0.5
+    use_pool = par[P_USE_POOL] > 0.5
     amax = int(par[P_AMAX])
     nrec = int(par[P_NREC])
     ninh = int(par[P_NINH])
     back = int(par[P_BACK])
     wnd = int(par[P_WND])
-    vtu = np.uint64(vt)
+    mine = int(par[P_MINE])
 
     CM = 1024
     ck = np.full(CM, -1, dtype=np.int64)
     cs = np.zeros(CM)
     cr = np.zeros(CM, dtype=np.int64)
+    ce = np.zeros(CM, dtype=np.int64)
     co = np.zeros(CM, dtype=np.int64)
     used = np.zeros(512, dtype=np.int64)
     tkp = np.zeros(K, dtype=np.int64)
     tks = np.zeros(K)
     tkr = np.zeros(K, dtype=np.int64)
+    tke = np.zeros(K, dtype=np.int64)
     tko = np.zeros(K, dtype=np.int64)
     q = np.zeros(NR)
     mass = np.zeros(NR)
@@ -182,21 +259,23 @@ def run(sym, Rp, Rw, Rc, Rr, Rn, prev_occ, last_occ, trust, best, aligned,
     nundo = 0
 
     first = start
+    lo = 0
     if fresh:
         first = start - 1
+        lo = first
         isc[0] = 0
 
     for t in range(first, end):
         x = sym[t]
         prev = t - 1
-        scoring = t >= start
         nprev = 0
-        if prev >= 0 and not (fresh and t == first):
+        if prev >= lo and not (fresh and t == first):
             nprev = Rn[prev]
         nw = isc[0]
 
         # ---------------- 1. predict x from the rhymes of the last moment
-        if scoring:
+        if t >= start:
+            base = kn_prob(keys, cnt, tot, n1, n2, n3, nk, sym, t, lo, x, vt)
             ntok = sc[0]
             ntyp = sc[1]
             pfb = (uni[x] + ntyp / vt) / (ntok + ntyp) if ntok > 0 else 1.0 / vt
@@ -212,37 +291,42 @@ def run(sym, Rp, Rw, Rc, Rr, Rn, prev_occ, last_occ, trust, best, aligned,
                 r_lit[i] = hit
                 mass[R_LIT + c] += w
                 q[R_LIT + c] += w * hit
-                hc = HC[j]
-                ht = HT[j]
-                pool = pfb
-                if hc > 0.0:
-                    key = np.uint64(j) * vtu + np.uint64(x) + ONE
-                    s = hfind(Hkeys, key)
-                    cjx = Hval[s] if Hkeys[s] == key else 0.0
-                    mass[R_POOL + c] += w * hc / (hc + ht)
-                    q[R_POOL + c] += w * cjx / (hc + ht)
-                    pool = (cjx + ht * pfb) / (hc + ht)
-                r_pool[i] = pool
+                r_pool[i] = 0.0
+                if c >= 5:
+                    pj = kn_prob(keys, cnt, tot, n1, n2, n3, nk, sym, p, lo if j >= lo else 0, x, vt)
+                    r_pool[i] = pj
+                    if use_pool:
+                        mass[R_POOL + c - 5] += w
+                        q[R_POOL + c - 5] += w * pj
                 r_seatm[i] = -1
                 r_seatlb[i] = -1
                 if use_seat:
                     lb = prev_occ[p]
                     if lb >= 0 and p - lb <= wnd:
                         m = aligned[lb]
-                        if m >= 0 and m <= prev and prev - m <= wnd and sym[m] != sym[p]:
+                        if m >= lo and m <= prev and prev - m <= wnd and sym[m] != sym[p]:
                             r_seatm[i] = m
                             r_seatlb[i] = lb
                             mass[R_SEAT] += w
                             if sym[m] == x:
                                 q[R_SEAT] += w
+            if use_soft:
+                mass[R_SOFT] = 1.0
+                ux = uni[x]
+                if ux > 0.0:
+                    for k in range(NB):
+                        b = Nb[x, k]
+                        if b >= 0 and W[b] > 1e-6:
+                            pb = kn_prob(keys, cnt, tot, n1, n2, n3, nk, sym, t, lo, b, vt)
+                            q[R_SOFT] += pb * Nbs[x, k] * ux / (W[b] * (1.0 + 1e-6))
             if use_wait and nw > 0:
-                tot = 0.0
+                tw = 0.0
                 for k in range(nw):
-                    tot += ww[k]
-                if tot < 1.0:
-                    tot = 1.0
+                    tw += ww[k]
+                if tw < 1.0:
+                    tw = 1.0
                 for k in range(nw):
-                    u = ww[k] / tot
+                    u = ww[k] / tw
                     mass[R_WAIT] += u
                     if sym[wp[k]] == x:
                         q[R_WAIT] += u
@@ -259,93 +343,44 @@ def run(sym, Rp, Rw, Rc, Rr, Rn, prev_occ, last_occ, trust, best, aligned,
                 if mass[r] > 0.0:
                     pm += scale * lam[r] * q[r]
                     used_mass += scale * lam[r] * mass[r]
-            P = pm + (1.0 - used_mass) * pfb
+            P = pm + (1.0 - used_mass) * base
             out[t - start] = np.log2(P)
 
             # ------------ 2. settle the bets
             if learn:
                 for r in range(NR):
                     if mass[r] > 0.0:
-                        post = scale * lam[r] * (q[r] + (1.0 - mass[r]) * pfb) / P
+                        post = scale * lam[r] * (q[r] + (1.0 - mass[r]) * base) / P
+                        eta = 1.0 / (lamn[r] + 50.0)
+                        if eta < par[P_ETA]:
+                            eta = par[P_ETA]
                         lam[r] += eta * (post - lam[r])
-                        stats[r] += scale * lam[r] * q[r] / P
-                stats[NR] += (1.0 - used_mass) * pfb / P
+                        lamn[r] += 1.0
+                        stats[r] += post
+                stats[NR] += (1.0 - scale * lsum) * base / P
                 stats[NR + 1] += 1.0
-                # the old moments of the strongest rhymes record what came next
-                if nprev > 0:
-                    mtop = topm if topm < nprev else nprev
-                    wsum = 0.0
-                    for a in range(mtop):
-                        bi = -1
-                        bw = -1.0
-                        for i in range(nprev):
-                            if Rw[prev, i] > bw:
-                                taken = False
-                                for b2 in range(a):
-                                    if tkp[b2] == i:
-                                        taken = True
-                                if not taken:
-                                    bw = Rw[prev, i]
-                                    bi = i
-                        tkp[a] = bi
-                        wsum += bw
-                    for a in range(mtop):
-                        i = tkp[a]
+                if use_same:
+                    for i in range(nprev):
                         j = Rp[prev, i]
-                        frac = Rw[prev, i] / wsum
-                        key = np.uint64(j) * vtu + np.uint64(x) + ONE
-                        s = hfind(Hkeys, key)
-                        if Hkeys[s] != key:
-                            if isc[2] * 10 > Hkeys.shape[0] * 7:
-                                continue
-                            Hkeys[s] = key
-                            isc[2] += 1
-                            HT[j] += frac
-                        Hval[s] += frac
-                        HC[j] += frac
-                for i in range(nprev):
-                    j = Rp[prev, i]
-                    w = Rw[prev, i]
-                    own = 0.5 * r_lit[i] + 0.5 * r_pool[i]
-                    gain = np.log2((own + 1e-9) / (pfb + 1e-9))
-                    if gain > 6.0:
-                        gain = 6.0
-                    if gain < -2.0:
-                        gain = -2.0
-                    trust[j] += w * gain
-                    v = sym[j]
-                    inb = False
-                    mn = 0
-                    for b in range(B):
-                        if best[v, b] == j:
-                            inb = True
-                        if best[v, b] < 0:
-                            mn = b
-                        elif best[v, mn] >= 0 and trust[best[v, b]] < trust[best[v, mn]]:
-                            mn = b
-                    if not inb:
-                        if best[v, mn] < 0 or trust[j] > trust[best[v, mn]]:
-                            best[v, mn] = j
-                    if use_same:
-                        a_ = sym[prev]
-                        b_ = sym[j]
-                        if a_ != b_:
+                        if Rc[prev, i] == 5 and sym[prev] != sym[j]:
                             pi = r_lit[i]
                             if pi < 1.0:
-                                pi = same(Skeys, Spaid, Stried, x, sym[j + 1], vt, s0, alpha, True)
                                 ratio = r_pool[i] / (pfb + 1e-12)
                                 if ratio > 1.0:
-                                    alt = (ratio - 1.0) / (ratio + 1.0)
-                                    if alt > pi:
-                                        pi = alt
-                            pay(Skeys, Spaid, Stried, isc, a_, b_, vt, pi)
-                    if r_seatm[i] >= 0 and use_same:
-                        hitseat = 1.0 if sym[r_seatm[i]] == x else 0.0
-                        pay(Skeys, Spaid, Stried, isc, sym[r_seatm[i]], sym[r_seatlb[i]], vt, hitseat)
+                                    pi = (ratio - 1.0) / (ratio + 1.0)
+                            pay(Skeys, Spaid, Stried, Nb, Nbs, W, uni, isc, par, sym[prev], sym[j], vt, pi)
+                        if r_seatm[i] >= 0:
+                            hs = 1.0 if sym[r_seatm[i]] == x else 0.0
+                            pay(Skeys, Spaid, Stried, Nb, Nbs, W, uni, isc, par,
+                                sym[r_seatm[i]], sym[r_seatlb[i]], vt, hs)
                 if uni[x] == 0.0:
                     sc[1] += 1.0
                 uni[x] += 1.0
                 sc[0] += 1.0
+                for k in range(NB):
+                    b = Nb[x, k]
+                    if b >= 0:
+                        W[b] += Nbs[x, k]
 
         # ---------------- 3. find the rhymes of this moment
         nused = 0
@@ -354,7 +389,7 @@ def run(sym, Rp, Rw, Rc, Rr, Rn, prev_occ, last_occ, trust, best, aligned,
             keep = 0
             for k in range(nw):
                 if sym[wp[k]] == x:
-                    nused = cand_add(ck, cs, cr, co, used, nused, wp[k], ww[k] * par[P_RESUME], wr[k] + 1, 2)
+                    nused = cand_add(ck, cs, cr, ce, co, used, nused, wp[k], ww[k] * par[P_RESUME], wr[k] + 2, 1, 2)
                 else:
                     wa[k] += 1
                     ww[k] *= par[P_PATIENCE]
@@ -365,22 +400,24 @@ def run(sym, Rp, Rw, Rc, Rr, Rn, prev_occ, last_occ, trust, best, aligned,
                         wr[keep] = wr[k]
                         keep += 1
             nw = keep
-        # continue
+        # continue: what came after the old moment comes after this one
         for i in range(nprev):
             j = Rp[prev, i]
             w = Rw[prev, i]
             rl = Rr[prev, i]
+            ex = Re[prev, i]
             p = j + 1
             if p >= t:
                 continue
             if sym[p] == x:
-                nused = cand_add(ck, cs, cr, co, used, nused, p, w, rl + 1, 2)
+                nused = cand_add(ck, cs, cr, ce, co, used, nused, p, w, rl + 1, ex + 1, 2)
             else:
-                sm = same(Skeys, Spaid, Stried, x, sym[p], vt, s0, alpha, use_same)
-                if sm > 0.0:
-                    nused = cand_add(ck, cs, cr, co, used, nused, p, w * sm, rl + 1, 2)
+                if use_same:
+                    sm = same(Skeys, Spaid, Stried, x, sym[p], vt, s0, alpha, s0 if ex >= mine else 0.0)
+                    if sm > 0.0:
+                        nused = cand_add(ck, cs, cr, ce, co, used, nused, p, w * sm, rl + 1, 0, 2)
                 if p + 1 < t and sym[p + 1] == x:
-                    nused = cand_add(ck, cs, cr, co, used, nused, p + 1, w * par[P_SKIP], rl, 2)
+                    nused = cand_add(ck, cs, cr, ce, co, used, nused, p + 1, w * par[P_SKIP], rl + 2, 1, 2)
                 if use_wait and rl >= 1 and w >= par[P_WMIN]:
                     if nw < WN:
                         slot = nw
@@ -398,17 +435,39 @@ def run(sym, Rp, Rw, Rc, Rr, Rn, prev_occ, last_occ, trust, best, aligned,
                         wa[slot] = 0
                         wr[slot] = rl
         isc[0] = nw
-        # recall: recent occurrences and best-paid occurrences of this word
+        # recall: the last moments that ended with the same words
+        got = 0
+        top = ORDER if ORDER < t - lo + 1 else t - lo + 1
+        n = top
+        while n >= 1 and got < 2:
+            key = gram_key(sym, t, n)
+            s = find(keys, key)
+            if keys[s] == key and where[s] > 0:
+                nused = cand_add(ck, cs, cr, ce, co, used, nused, where[s] - 1,
+                                 par[P_CTX] * (2.0 if got == 0 else 1.0) / 3.0, n, n, 1)
+                got += 1
+            n -= 1
         o = last_occ[x]
         got = 0
         while o >= 0 and got < nrec:
-            nused = cand_add(ck, cs, cr, co, used, nused, o, par[P_REC] / nrec, 0, 1)
+            nused = cand_add(ck, cs, cr, ce, co, used, nused, o, par[P_REC] / nrec, 1, 1, 1)
             o = prev_occ[o]
             got += 1
-        for b in range(B):
-            bj = best[x, b]
-            if bj >= 0 and bj < t:
-                nused = cand_add(ck, cs, cr, co, used, nused, bj, par[P_BEST] / B, 0, 1)
+        # jump: a moment where a word of the same kind stood after these same words
+        if use_jump:
+            for k in range(NB):
+                b = Nb[x, k]
+                if b < 0:
+                    continue
+                n = 3 if 3 < t - lo + 1 else t - lo + 1
+                while n >= 1:
+                    key = ctx_key(sym, t, n, b)
+                    s = find(keys, key)
+                    if keys[s] == key and where[s] > 0:
+                        nused = cand_add(ck, cs, cr, ce, co, used, nused, where[s] - 1,
+                                         par[P_JUMP] * Nbs[x, k], n, 0, 1)
+                        break
+                    n -= 1
         # inherit: rhymes of the strongest candidates
         if use_inh and nused > 0:
             n0 = nused
@@ -431,20 +490,24 @@ def run(sym, Rp, Rw, Rc, Rr, Rn, prev_occ, last_occ, trust, best, aligned,
                 jj = ck[bi]
                 for i in range(Rn[jj]):
                     j2 = Rp[jj, i]
-                    if not use_same and sym[j2] != x:
-                        continue
-                    nused = cand_add(ck, cs, cr, co, used, nused, j2, bsc * Rw[jj, i] * par[P_INH], 0, 0)
+                    if sym[j2] != x:
+                        if not use_same:
+                            continue
+                        nused = cand_add(ck, cs, cr, ce, co, used, nused, j2, bsc * Rw[jj, i] * par[P_INH], 1, 0, 0)
+                    else:
+                        nused = cand_add(ck, cs, cr, ce, co, used, nused, j2, bsc * Rw[jj, i] * par[P_INH], 1, 1, 0)
         # keep the strongest K
-        nk = 0
+        kn_ = 0
         for u in range(nused):
             s = used[u]
             scv = cs[s]
-            if nk < K:
-                tkp[nk] = ck[s]
-                tks[nk] = scv
-                tkr[nk] = cr[s]
-                tko[nk] = co[s]
-                nk += 1
+            if kn_ < K:
+                tkp[kn_] = ck[s]
+                tks[kn_] = scv
+                tkr[kn_] = cr[s]
+                tke[kn_] = ce[s]
+                tko[kn_] = co[s]
+                kn_ += 1
             else:
                 mn = 0
                 for i in range(1, K):
@@ -454,26 +517,35 @@ def run(sym, Rp, Rw, Rc, Rr, Rn, prev_occ, last_occ, trust, best, aligned,
                     tkp[mn] = ck[s]
                     tks[mn] = scv
                     tkr[mn] = cr[s]
+                    tke[mn] = ce[s]
                     tko[mn] = co[s]
             ck[s] = -1
-        tot = 0.0
-        for i in range(nk):
-            tot += tks[i]
-        Rn[t] = nk
-        for i in range(nk):
+        tsum = 0.0
+        for i in range(kn_):
+            tsum += tks[i]
+        Rn[t] = kn_
+        for i in range(kn_):
             pos = tkp[i]
             Rp[t, i] = pos
-            Rw[t, i] = tks[i] / tot
+            Rw[t, i] = tks[i] / tsum
             rl = tkr[i]
+            ex = tke[i]
             if rl > 250:
                 rl = 250
-            Rr[t, i] = rl
+            if ex > 250:
+                ex = 250
             if sym[pos] != x:
+                ex = 0
+                c = 5
+            elif ex < 1:
+                ex = 1
+                c = 6 if rl > 1 else 0
+            elif rl > ex and ex < 4:
                 c = 6
-            elif rl == 0:
-                c = 1 if tko[i] == 0 else 0
             else:
-                c = rl + 1 if rl < 4 else 5
+                c = (ex if ex < 5 else 5) - 1
+            Rr[t, i] = rl
+            Re[t, i] = ex
             Rc[t, i] = c
             # seats: this moment sits where that old moment sat
             if not learn and nundo < undo_k.shape[0]:
@@ -484,7 +556,7 @@ def run(sym, Rp, Rw, Rc, Rr, Rn, prev_occ, last_occ, trust, best, aligned,
             aligned[pos] = t
             if tko[i] == 1:
                 for d in range(1, back + 1):
-                    if pos - d < 0 or t - d < 0:
+                    if pos - d < 0 or t - d < lo:
                         break
                     am = aligned[pos - d]
                     if am < 0 or t - am > wnd:
@@ -501,6 +573,14 @@ def run(sym, Rp, Rw, Rc, Rr, Rn, prev_occ, last_occ, trust, best, aligned,
             undo_v[nundo] = last_occ[x]
             nundo += 1
         last_occ[x] = t
+        # take the word into the pooled memory
+        if learn:
+            kn_update(keys, cnt, tot, n1, n2, n3, nk, sym, t, lo)
+            for n in range(1, top + 1):
+                key = gram_key(sym, t, n)
+                s = find(keys, key)
+                if keys[s] == key:
+                    where[s] = t + 1
 
     # undo what a frozen read touched
     if not learn:
@@ -513,34 +593,42 @@ def run(sym, Rp, Rw, Rc, Rr, Rn, prev_occ, last_occ, trust, best, aligned,
 
 
 class Rhyme:
-    def __init__(self, vocab, capacity, K=16, B=3, hbits=24, sbits=22, params=None):
+    def __init__(self, vocab, capacity, K=16, NB=4, bits=24, sbits=22, params=None):
         self.vocab = vocab
         self.cap = capacity
         self.n = 0
         self.par = default_params() if params is None else params.copy()
         c = capacity
+        size = 1 << bits
         self.sym = np.zeros(c, dtype=np.int32)
+        self.keys = np.zeros(size, dtype=np.uint64)
+        self.cnt = np.zeros(size, dtype=np.int32)
+        self.tot = np.zeros(size, dtype=np.int32)
+        self.n1 = np.zeros(size, dtype=np.int32)
+        self.n2 = np.zeros(size, dtype=np.int32)
+        self.n3 = np.zeros(size, dtype=np.int32)
+        self.nk = np.zeros((ORDER + 1, 6), dtype=np.int64)
+        self.where = np.zeros(size, dtype=np.int32)
         self.Rp = np.zeros((c, K), dtype=np.int32)
         self.Rw = np.zeros((c, K), dtype=np.float32)
-        self.Rc = np.zeros((c, K), dtype=np.uint8)
         self.Rr = np.zeros((c, K), dtype=np.uint8)
+        self.Re = np.zeros((c, K), dtype=np.uint8)
+        self.Rc = np.zeros((c, K), dtype=np.uint8)
         self.Rn = np.zeros(c, dtype=np.uint8)
         self.prev_occ = np.full(c, -1, dtype=np.int32)
         self.last_occ = np.full(vocab, -1, dtype=np.int32)
-        self.trust = np.zeros(c, dtype=np.float32)
-        self.best = np.full((vocab, B), -1, dtype=np.int32)
         self.aligned = np.full(c, -1, dtype=np.int32)
-        self.Hkeys = np.zeros(1 << hbits, dtype=np.uint64)
-        self.Hval = np.zeros(1 << hbits, dtype=np.float32)
-        self.HC = np.zeros(c, dtype=np.float32)
-        self.HT = np.zeros(c, dtype=np.float32)
         self.Skeys = np.zeros(1 << sbits, dtype=np.uint64)
         self.Spaid = np.zeros(1 << sbits, dtype=np.float32)
         self.Stried = np.zeros(1 << sbits, dtype=np.float32)
-        self.uni = np.zeros(vocab, dtype=np.float64)
-        self.lam = np.full(NR, 0.05)
+        self.Nb = np.full((vocab, NB), -1, dtype=np.int32)
+        self.Nbs = np.zeros((vocab, NB), dtype=np.float32)
+        self.W = np.zeros(vocab)
+        self.uni = np.zeros(vocab)
+        self.lam = np.full(NR, 0.02)
+        self.lamn = np.zeros(NR)
         self.sc = np.zeros(4)
-        self.isc = np.zeros(4, dtype=np.int64)   # waiting count, S entries, H entries
+        self.isc = np.zeros(4, dtype=np.int64)   # waiting count, sameness pairs
         WN = 32
         self.wp = np.zeros(WN, dtype=np.int64)
         self.ww = np.zeros(WN)
@@ -553,17 +641,18 @@ class Rhyme:
         self.undo_v = np.zeros(UL, dtype=np.int64)
 
     def _args(self):
-        return (self.sym, self.Rp, self.Rw, self.Rc, self.Rr, self.Rn, self.prev_occ,
-                self.last_occ, self.trust, self.best, self.aligned, self.Hkeys, self.Hval,
-                self.HC, self.HT, self.Skeys, self.Spaid, self.Stried, self.uni, self.lam,
-                self.par, self.sc, self.isc, self.wp, self.ww, self.wa, self.wr, self.stats,
-                self.undo_k, self.undo_i, self.undo_v)
+        return (self.sym, self.keys, self.cnt, self.tot, self.n1, self.n2, self.n3, self.nk, self.where,
+                self.Rp, self.Rw, self.Rr, self.Re, self.Rc, self.Rn, self.prev_occ, self.last_occ,
+                self.aligned, self.Skeys, self.Spaid, self.Stried, self.Nb, self.Nbs, self.W, self.uni,
+                self.lam, self.lamn, self.par, self.sc, self.isc, self.wp, self.ww, self.wa, self.wr,
+                self.stats, self.undo_k, self.undo_i, self.undo_v)
 
     def read(self, toks):
         """Live through these words: predict each, then take it in. Returns log2 P per word."""
         toks = np.asarray(toks, dtype=np.int32)
         a, b = self.n, self.n + len(toks)
         assert b <= self.cap - 4096, "tape full"
+        assert self.n * ORDER < 0.8 * len(self.keys), "count table too small"
         self.sym[a:b] = toks
         out = np.zeros(len(toks))
         run(*self._args(), a, b, True, False, out)
@@ -583,18 +672,24 @@ class Rhyme:
         self.wp[:], self.ww[:], self.wa[:], self.wr[:] = saved[1:]
         return out
 
-    def sameness_pairs(self, itos, min_tried=20, top=40):
-        """The word pairs with the best record of standing in for each other."""
-        idx = np.nonzero(self.Skeys)[0]
-        tried = self.Stried[idx]
-        paid = self.Spaid[idx]
-        keep = tried >= min_tried
-        idx, tried, paid = idx[keep], tried[keep], paid[keep]
-        rate = paid / tried
-        order = np.argsort(-rate)[:top]
-        res = []
-        for o in order:
-            key = int(self.Skeys[idx[o]]) - 1
-            a, b = key // self.vocab, key % self.vocab
-            res.append((itos[a], itos[b], float(rate[o]), float(tried[o])))
-        return res
+    def kin(self, itos, word):
+        i = itos.index(word) if isinstance(word, str) else word
+        return [(itos[b], round(float(s), 3)) for b, s in zip(self.Nb[i], self.Nbs[i]) if b >= 0]
+
+    def report(self, itos, words=("he", "dog", "dogs", "big", "ran", "two", "is", "london", "happy", "eat", "on", "this")):
+        n = max(self.stats[NR + 1], 1.0)
+        rep = {"shares": {ROUTES[r]: round(float(self.lam[r]), 4) for r in range(NR)},
+               "credit": {ROUTES[r]: round(float(self.stats[r] / n), 4) for r in range(NR)},
+               "credit_pooled_memory": round(float(self.stats[NR] / n), 4),
+               "pairs_tried": int(self.isc[1]),
+               "words_with_kin": int((self.Nb[:, 0] >= 0).sum() + 0),
+               "kin": {w: self.kin(itos, w) for w in words if w in itos}}
+        return rep
+
+
+def make(vocab, cap, n, sets):
+    par = default_params()
+    for k, v in sets.items():
+        par[NAMES.index(k)] = v
+    bits = max(18, int(np.ceil(np.log2(4.2 * n))))
+    return Rhyme(vocab, cap, bits=bits, sbits=max(16, bits - 1), params=par)

@@ -1,0 +1,347 @@
+{
+ "model": "rhyme",
+ "tag": "v1",
+ "stage": "A",
+ "words": 10000675,
+ "set": {},
+ "read_seconds": 219.46460723876953,
+ "curve": {
+  "10000": 4.463419058296812,
+  "100000": 7.685584887352104,
+  "1000000": 7.162830144415859,
+  "10000000": 6.8235567575189995,
+  "all": 6.823511659890225
+ },
+ "report": {
+  "shares": {
+   "next word, 1 word matched": 0.2136,
+   "next word, 2 matched": 0.1128,
+   "next word, 3 matched": 0.0326,
+   "next word, 4 matched": 0.015,
+   "next word, 5+ matched": 0.1504,
+   "next word, stand-in now": 0.0095,
+   "next word, stand-in earlier": 0.1192,
+   "pooled, stand-in now": 0.2402,
+   "pooled, stand-in earlier": 0.1121,
+   "same-kind words": 0.0307,
+   "seat": 0.0287,
+   "wait": 0.0175
+  },
+  "credit": {
+   "next word, 1 word matched": 0.1532,
+   "next word, 2 matched": 0.0504,
+   "next word, 3 matched": 0.0121,
+   "next word, 4 matched": 0.004,
+   "next word, 5+ matched": 0.0149,
+   "next word, stand-in now": 0.0087,
+   "next word, stand-in earlier": 0.0659,
+   "pooled, stand-in now": 0.2693,
+   "pooled, stand-in earlier": 0.0522,
+   "same-kind words": 0.0277,
+   "seat": 0.0172,
+   "wait": 0.0154
+  },
+  "credit_pooled_memory": 0.3092,
+  "pairs_tried": 4257259,
+  "words_with_kin": 22075,
+  "kin": {
+   "he": [
+    [
+     "who",
+     0.429
+    ],
+    [
+     "mommy",
+     0.385
+    ],
+    [
+     "daddy",
+     0.387
+    ],
+    [
+     "she",
+     0.628
+    ]
+   ],
+   "dog": [
+    [
+     "circle",
+     0.416
+    ],
+    [
+     "duck",
+     0.411
+    ],
+    [
+     "zipper",
+     0.424
+    ],
+    [
+     "ugh",
+     0.548
+    ]
+   ],
+   "dogs": [
+    [
+     "dog",
+     0.299
+    ],
+    [
+     "darling",
+     0.304
+    ],
+    [
+     "chickens",
+     0.299
+    ],
+    [
+     "chocolate",
+     0.289
+    ]
+   ],
+   "big": [
+    [
+     "nice",
+     0.286
+    ],
+    [
+     "little",
+     0.347
+    ],
+    [
+     "huge",
+     0.246
+    ],
+    [
+     "bad",
+     0.244
+    ]
+   ],
+   "ran": [
+    [
+     "runs",
+     0.506
+    ],
+    [
+     "jumped",
+     0.492
+    ],
+    [
+     "hopped",
+     0.603
+    ],
+    [
+     "moved",
+     0.431
+    ]
+   ],
+   "two": [
+    [
+     "five",
+     0.284
+    ],
+    [
+     "three",
+     0.362
+    ],
+    [
+     "four",
+     0.311
+    ],
+    [
+     "many",
+     0.292
+    ]
+   ],
+   "is": [
+    [
+     "does",
+     0.277
+    ],
+    [
+     "was",
+     0.387
+    ],
+    [
+     "isn't",
+     0.249
+    ],
+    [
+     "how's",
+     0.251
+    ]
+   ],
+   "london": [
+    [
+     "scandinavia",
+     0.419
+    ],
+    [
+     "india",
+     0.386
+    ],
+    [
+     "iraq",
+     0.334
+    ],
+    [
+     "albania",
+     0.477
+    ]
+   ],
+   "happy": [
+    [
+     "asleep",
+     0.314
+    ],
+    [
+     "stove",
+     0.317
+    ],
+    [
+     "fine",
+     0.298
+    ],
+    [
+     "talking",
+     0.374
+    ]
+   ],
+   "eat": [
+    [
+     "take",
+     0.346
+    ],
+    [
+     "ate",
+     0.342
+    ],
+    [
+     "drink",
+     0.368
+    ],
+    [
+     "put",
+     0.419
+    ]
+   ],
+   "on": [
+    [
+     "under",
+     0.341
+    ],
+    [
+     "during",
+     0.337
+    ],
+    [
+     "in",
+     0.353
+    ],
+    [
+     "underneath",
+     0.336
+    ]
+   ],
+   "this": [
+    [
+     "that",
+     0.379
+    ],
+    [
+     "it",
+     0.295
+    ],
+    [
+     "which",
+     0.267
+    ],
+    [
+     "another",
+     0.249
+    ]
+   ]
+  }
+ },
+ "binding": {
+  "mean": 1.0,
+  "by_template": [
+   1.0,
+   1.0,
+   1.0,
+   1.0
+  ]
+ },
+ "told_once": 1.0,
+ "blimp_dev": {
+  "adjunct_island": 0.584,
+  "anaphor_gender_agreement": 0.322,
+  "anaphor_number_agreement": 0.44,
+  "animate_subject_passive": 0.402,
+  "animate_subject_trans": 0.808,
+  "causative": 0.604,
+  "complex_NP_island": 0.482,
+  "coordinate_structure_constraint_complex_left_branch": 0.112,
+  "coordinate_structure_constraint_object_extraction": 0.416,
+  "determiner_noun_agreement_1": 0.68,
+  "determiner_noun_agreement_2": 0.656,
+  "determiner_noun_agreement_irregular_1": 0.686,
+  "determiner_noun_agreement_irregular_2": 0.718,
+  "determiner_noun_agreement_with_adj_2": 0.508,
+  "determiner_noun_agreement_with_adj_irregular_1": 0.508,
+  "determiner_noun_agreement_with_adj_irregular_2": 0.534,
+  "determiner_noun_agreement_with_adjective_1": 0.496,
+  "distractor_agreement_relational_noun": 0.394,
+  "distractor_agreement_relative_clause": 0.432,
+  "drop_argument": 0.714,
+  "ellipsis_n_bar_1": 0.286,
+  "ellipsis_n_bar_2": 0.522,
+  "existential_there_object_raising": 0.466,
+  "existential_there_quantifiers_1": 0.976,
+  "existential_there_quantifiers_2": 0.31,
+  "existential_there_subject_raising": 0.558,
+  "expletive_it_object_raising": 0.556,
+  "inchoative": 0.564,
+  "intransitive": 0.644,
+  "irregular_past_participle_adjectives": 0.796,
+  "irregular_past_participle_verbs": 0.622,
+  "irregular_plural_subject_verb_agreement_1": 0.564,
+  "irregular_plural_subject_verb_agreement_2": 0.684,
+  "left_branch_island_echo_question": 0.528,
+  "left_branch_island_simple_question": 0.244,
+  "matrix_question_npi_licensor_present": 0.076,
+  "npi_present_1": 0.47,
+  "npi_present_2": 0.444,
+  "only_npi_licensor_present": 0.84,
+  "only_npi_scope": 0.408,
+  "passive_1": 0.598,
+  "passive_2": 0.516,
+  "principle_A_c_command": 0.528,
+  "principle_A_case_1": 1.0,
+  "principle_A_case_2": 0.414,
+  "principle_A_domain_1": 0.986,
+  "principle_A_domain_2": 0.572,
+  "principle_A_domain_3": 0.48,
+  "principle_A_reconstruction": 0.246,
+  "regular_plural_subject_verb_agreement_1": 0.552,
+  "regular_plural_subject_verb_agreement_2": 0.52,
+  "sentential_negation_npi_licensor_present": 0.948,
+  "sentential_negation_npi_scope": 0.26,
+  "sentential_subject_island": 0.464,
+  "superlative_quantifiers_1": 0.5,
+  "superlative_quantifiers_2": 0.648,
+  "tough_vs_raising_1": 0.416,
+  "tough_vs_raising_2": 0.628,
+  "transitive": 0.446,
+  "wh_island": 0.472,
+  "wh_questions_object_gap": 0.548,
+  "wh_questions_subject_gap": 0.848,
+  "wh_questions_subject_gap_long_distance": 0.846,
+  "wh_vs_that_no_gap": 0.912,
+  "wh_vs_that_no_gap_long_distance": 0.928,
+  "wh_vs_that_with_gap": 0.086,
+  "wh_vs_that_with_gap_long_distance": 0.098,
+  "MEAN": 0.5449850746268656
+ },
+ "blimp_seconds": 8.729227066040039
+}

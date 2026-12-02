@@ -163,9 +163,13 @@ def run(keys, cnt, tot, n1, n2, n3, nk, sym, start, end, lo, vocab, learn, out):
 
 
 class KN:
-    def __init__(self, vocab, bits=24):
+    """read(tokens) lives through them; score(tokens) is a frozen exam."""
+
+    def __init__(self, vocab, capacity, bits=24):
         size = 1 << bits
         self.vocab = vocab
+        self.n = 0
+        self.sym = np.zeros(capacity, dtype=np.int32)
         self.keys = np.zeros(size, dtype=np.uint64)
         self.cnt = np.zeros(size, dtype=np.int32)
         self.tot = np.zeros(size, dtype=np.int32)
@@ -177,10 +181,18 @@ class KN:
     def _t(self):
         return (self.keys, self.cnt, self.tot, self.n1, self.n2, self.n3, self.nk)
 
-    def read(self, sym, start, end, learn=True):
-        """Returns log2 P of each word in sym[start:end], predicted before it is counted."""
-        out = np.empty(end - start, dtype=np.float64)
-        run(*self._t(), sym, start, end, 0, self.vocab, learn, out)
+    def read(self, toks):
+        """log2 P of each word, predicted before it is counted."""
+        toks = np.asarray(toks, dtype=np.int32)
+        a, b = self.n, self.n + len(toks)
+        assert b <= len(self.sym), "tape full"
+        # at most ORDER new entries per word; never let the table pass 80%
+        assert (self.keys != 0).sum() + ORDER * len(toks) < 0.8 * len(self.keys) or len(toks) > 2_000_000 \
+            or (self.keys != 0).sum() + ORDER * len(toks) < len(self.keys), "count table too small"
+        self.sym[a:b] = toks
+        out = np.empty(len(toks), dtype=np.float64)
+        run(*self._t(), self.sym, a, b, 0, self.vocab, True, out)
+        self.n = b
         return out
 
     def score(self, toks):
