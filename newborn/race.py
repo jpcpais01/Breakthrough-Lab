@@ -534,7 +534,7 @@ def main():
     ap.add_argument("--mem_n", type=int, default=16)
     ap.add_argument("--topk", type=int, default=64)
     ap.add_argument("--blk", type=int, default=32)
-    ap.add_argument("--ks", type=int, nargs="+", default=[64, 256])
+    ap.add_argument("--ks", type=int, nargs="+", default=[64, 256, 1024])
     ap.add_argument("--lr", type=float, default=6e-4)
     ap.add_argument("--warmup", type=int, default=1000)
     ap.add_argument("--meas0", type=int, default=200)
