@@ -652,3 +652,61 @@ The transformer then goes on to 6.49.
   minimum discrimination information adaptation (Della Pietra et al. 1992) and one pass of
   iterative scaling for a maximum entropy model (Rosenfeld 1996); Model M (Chen 2009) is
   the trained version over kinds. Nothing here is new as a method.
+
+## After the end: the far word chooses the class (exploration 6, no exam look)
+
+**Plan, written before the first run (13:25 UTC).** Why the veto failed and why the chain
+leaves the adjective probe at 0.62: after "these big" each single kind of noun was expected
+a fraction of a time and seen zero times, so its absence proves nothing. There are about a
+hundred kinds of nouns. But the CLASS "kinds that come after these, those, two, many" was
+expected many times after "these big" and, if it is a singular class, seen almost never.
+Counting backs off on the context side (drop the far word). This backs off on the side of
+the next word instead: keep the long context, and ask it only for a coarse class.
+
+In the chain, at every context length, the same rule first corrects classes of the next
+kind (16 classes, then 64; all kinds of a class share the ratio), then single kinds:
+
+    ratio of a class = (seen in the class + a) / (sightings of the context * mass the guess gives the class + a)
+
+The classes group kinds by what comes one and two words BEFORE them (the existing groups,
+used on the context side, are by what comes after). `ratio.py`, option `pool`.
+
+Line, set now: adjective probe at 0.75 or more, with held-out bits per kind no worse than
+the chain without classes at the same settings (5.346). Met: a note to João, and the offer
+of a 13th look as his call. Not met: logged, and the night ends here.
+
+**Result (13:28 UTC; `tests/ratio_test.py` with classes, `tests/ratio_trace.py`,
+`tests/ratio_adj.py`). Line not met: the adjective probe reaches 0.69, not 0.75.**
+Same settings of the chain (2, 2, 0.5, 0.3, 0.3), second half of the held-out text:
+
+| classes of the next kind | a | bits per kind | near | adj | far | holes |
+|---|---|---|---|---|---|---|
+| none | 2 | 5.346 | 0.88 | 0.62 | 0.21 | 0.51 |
+| 16 | 2 | 5.340 | 0.89 | 0.62 | 0.24 | 0.51 |
+| 32 | 2 | 5.345 | 0.87 | 0.68 | 0.23 | 0.50 |
+| 64 | 2 | 5.347 | 0.85 | 0.69 | 0.27 | 0.50 |
+| 64 | 3 | 5.334 | 0.86 | 0.68 | 0.25 | 0.51 |
+| 64 | 4 | 5.332 | 0.87 | 0.66 | 0.23 | 0.51 |
+| 100 | 2 | 5.350 | 0.85 | 0.68 | 0.27 | 0.51 |
+| 16 then 64 | 2 | 5.375 | 0.87 | 0.69 | 0.27 | 0.50 |
+| 16 then 64, full votes | 2 | 5.528 | 0.89 | 0.71 | 0.35 | 0.50 |
+
+- The mechanism does what the plan said. Trace of "look at these big dogs / dog": before the
+  step the chain prefers "dog" 0.63 to 1; the class step two back sees the plural class 100
+  times where 20 were expected and the singular class 11 times where 58 were expected, and
+  the preference turns to 14 to 1 for "dogs", then 57 to 1 after the kind step. The 16
+  classes do not separate singular from plural nouns; the 64 do.
+- It costs nothing in prediction with 64 classes (5.347 against 5.346, and 5.334 with a 3),
+  and lifts the adjective probe from 0.62 to 0.68 or 0.69 and far agreement from 0.21 to
+  0.25 or 0.27. Half a step again, not the step.
+- Where the rest is lost (`tests/ratio_adj.py`): the kind part alone is now right 0.735 of
+  the time (kinds only 0.630; the product of two pair tables 0.771). The word part is right
+  0.46 of the time and is the same in every model of the night. "look at these red dogs /
+  dog": kind part +7.2 bits, word part -8.0, because "red dog" is a common pair and "dogs"
+  is a small share of a kind of 1,056 plural nouns. The far word's vote reaches the kind;
+  it is outweighed by what the neighbouring exact word says.
+- The 11 singular sightings after "these little/big" are real text: "these little baby
+  ...", "these little play ...". The noun after an adjective is not always the head. What
+  is never seen is the full stop after it. So the missing knowledge is not "these wants a
+  plural next" but "these is still waiting for its plural": a far word opens something that
+  a later word closes, and the model has no place to keep that.
