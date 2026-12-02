@@ -1,3 +1,7 @@
 __pycache__/
 *.pyc
 real/__pycache__/
+newborn/runs/*/data/
+newborn/runs/*/*.pt
+newborn/runs/*/*.tmp
+.hf/
