@@ -1141,7 +1141,8 @@ Counting: 61.32 at 30M words in 0.30 minutes (again 61.02 and 61.05), 62.11 at 1
 in 0.69 minutes. Transformer on the 100M words: 52.42, 57.21, 60.53, 64.28, 66.19 after
 0.22, 0.53, 1.05, 4.27 and 17.03 minutes. At counting's minutes the transformer has 54.02
 and 58.49, so line 1 reads "ahead" at both points. Line 2 reads "still rising, more
-slowly". The transformer passes counting's best after about 2.3 minutes.
+slowly". The transformer passes counting's best after about two minutes (1.9 off its
+finished runs, 2.3 by the 2-minute mark of its long run).
 
 The counter after the day's work, on the A40 with 7.65 cores (`tests/where_fast.py`, after
 the race): 17.4 s for three counters on 30M words and 40.7 s on 100M. The search for each
@@ -1153,3 +1154,24 @@ what this card holds.
 
 For the record, the same three counters this morning: about 9 core-minutes for 30M words
 on processor cores (fold.py). Now 0.30 minutes of one small pod.
+
+## The pair (19:20 UTC): the counter adds nothing to a trained transformer
+
+Written before it ran (`RACE.md`, "The pair"): score every exam sentence by the sum of the
+two models' log-probabilities and compare with the transformer alone at the same total
+minutes. Line: ahead by 1.0 or more at the transformer's two longest runs, or under 0.3.
+
+Result: -0.10 beside the 4-minute transformer and -0.40 beside the 17-minute one (pair
+64.39 and 65.84; the transformer alone at the same minutes 64.48 and 66.24). Ahead only
+beside the 1-minute transformer, by 0.16 to 0.32, which is the spread between two runs of
+the counter. I had expected a small gain at every budget. It is not there.
+
+So the day's two questions have plain answers. At equal cost counting wins under a minute
+of an A40 and loses from about two minutes on. And what it knows is a part of what the
+transformer learns, not something beside it.
+
+What is left standing: the fast counter (`fast.py`, `kinds_fast.py`), which makes three
+counters on 30M words in 17 s and on 100M words in 41 s, checked to the last bit against
+the slow one; a race harness that runs both sides on one pod by stages (`pod/race.py`,
+`pod/pair.py`); and the lesson of 18:35 (check pieces per word before trusting a
+transformer baseline on new text).

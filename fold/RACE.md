@@ -173,15 +173,18 @@ Transformer: code dcd60e3. Counting: code 5b8f914.
 - **Line 2: between the two marks.** 62.11 at 100M words is "still rising, more slowly":
   +0.8 to +1.1 over the three runs at 30M words, for 3.3 times the text. The least a
   tripling had given before was +1.2.
-- **Where they cross.** The transformer reaches counting's best (62.11) after about 2.3
-  minutes of training, 3.3 times the 0.69 minutes counting took, and goes on to 66.19.
+- **Where they cross.** The transformer reaches counting's best (62.11) after about two
+  minutes of training: 1.9 read off its finished runs (60.53 at 1.05 minutes, 64.28 at
+  4.27), 2.3 if the 2-minute mark of its 17-minute run (61.64) is used, which is low for a
+  run that stops there because its learning rate is still high. That is about three times
+  the 0.69 minutes counting took. It goes on to 66.19.
   Counting has no point there: 100M words fill 27 GB of the card's 46 GB, so about 150M
   words is the most this code can count on this card.
 - **What I had written beforehand**, all of it at 18:26: point A under half a minute at
   60.5 to 61.5 (0.30 minutes, 61.32); point B under a minute and a half at 62 to 63 (0.69
   minutes, 62.11); transformer under 58 at 0.2 and 0.5 minutes (52.42, 57.21), passing 61
   between 1 and 4 minutes (it does at about 1.4), ending at 64 or more (66.19); line 1
-  ahead at both; crossing between 1 and 4 minutes (2.3). Nothing missed this time. The
+  ahead at both; crossing between 1 and 4 minutes (about 2). Nothing missed this time. The
   expectation of 16:12, before the fast counter, was that line 1 would read "behind": that
   one was wrong: it assumed counting would take three or four minutes, and it takes a third of one.
 
@@ -199,7 +202,7 @@ What the result does not say:
 - The hidden half of the exam was not touched.
 
 **Reading.** Counting with kinds is the cheapest way I know to 61 or 62 on this exam:
-18 s and 42 s of one A40, where this transformer needs about 1.7 and 2.3 minutes. Its
+18 s and 42 s of one A40, where this transformer needs about a minute and a half and two minutes. Its
 score grows by about one point for 3.3 times the text. The transformer's grew by 3.8
 points from 1 to 4 minutes and by 1.9 from 4 to 17. Counting's curve stops at 0.69
 minutes because the card is full, not because it has stopped rising: with 3.3 times the
@@ -236,3 +239,40 @@ sum leaves on the table; those two columns are not part of the line.
 
 What I expect: the pair is ahead by 2 to 4 points beside the 1-minute transformer, by 0.5
 to 1.5 beside the 4-minute one and by 0.2 to 1.0 beside the 17-minute one. So "between".
+
+## The pair: result (run 19:20 UTC; table in `runs/race_a40/PAIR.md`)
+
+**The line reads "counting adds nothing to a trained transformer": -0.10 and -0.40.**
+
+| transformer, minutes | alone | pair with the 100M-word counter | total minutes | transformer alone at the total | pair ahead by |
+|---|---|---|---|---|---|
+| 0.22 | 52.42 | 58.42 | 0.90 | 59.77 | -1.35 |
+| 0.53 | 57.21 | 60.44 | 1.21 | 60.91 | -0.47 |
+| 1.05 | 60.53 | 62.02 | 1.72 | 61.86 | +0.16 |
+| 4.27 | 64.28 | 64.39 | 4.94 | 64.48 | -0.10 |
+| 17.03 | 66.19 | 65.84 | 17.71 | 66.24 | -0.40 |
+
+- The five saved transformers reproduced their race scores to four places, so the pair
+  was built from the models of the race.
+- **What I expected was wrong at every budget.** I had written +2 to +4 beside the 1-minute
+  transformer, +0.5 to +1.5 beside the 4-minute one, +0.2 to +1.0 beside the 17-minute
+  one. It is +0.16, -0.10 and -0.40.
+- **At the long end the counter lowers the score before its minutes are even charged**:
+  65.84 for the pair against 66.19 for the 17-minute transformer by itself. Counting the
+  counter's score half as much gives 66.32, which is +0.13 and inside the noise; counting
+  it twice gives 64.84.
+- Beside a weak transformer the pair is, as it should be, better than the transformer
+  (58.42 against 52.42), but worse than the counter by itself (62.53). A weak partner
+  drags a better one down in a plain sum.
+
+**Reading.** What the counter knows about this exam, the transformer has learned by itself
+within its first minute or two. The counter is not a second kind of knowledge that a
+trained network lacks. It is the same knowledge, reached faster and then left behind.
+
+**The counters ran once more for this test, and they moved.** 30M words: 60.94 (the
+race: 61.32, 61.02, 61.05; four runs, mean 61.08). 100M words: 62.53 (the race: 62.11; two
+runs, 0.42 apart, mean 62.32). On the means the gain from 30M to 100M words is +1.2, the
+same as the earlier tripling. Line 2 was judged on the race's one run, as the rules say,
+and stays "still rising, more slowly"; a mark set 0.4 above and 0.4 below one run cannot be
+read from one run when two runs differ by 0.42. That is a fault of the line I wrote, and
+the honest reading is: about +1.2 for 3.3 times the text, with 0.3 either way.
