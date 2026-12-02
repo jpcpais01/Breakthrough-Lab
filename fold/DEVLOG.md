@@ -1583,3 +1583,121 @@ processor time on top of the counter's 20 s (kinds already sorted).
   0.03 give what one pass at 0.05 gives.
 - Looks at the open half for this build: three (two on an eighth of the text while
   finding the mistake above, one on the full pass).
+
+## The spotter, second build: it also corrects the choice of kind (written 20:41 UTC, before any number)
+
+The first build only re-weighs the word inside its kind. Most families differ in the
+kind itself (a plural noun for a singular one, a verb form for another). Same idea one
+level up:
+
+    P(kind | sentence so far) = the chain's guess x exp(sum of weights), rescaled over all kinds
+
+One row of 399 weights per thing seen (the same things: kinds and words by place up to 8
+back, kinds and words anywhere earlier, a bias; exact words only for the 30,000 most
+frequent). Learned in the same pass, against the chain's guess with the sighting being
+guessed left out of the chain's counts.
+
+Line, one counter of 399 kinds on 9.8M words, both parts together: **61.0 or more (+1.5
+over the first build's 59.51) is a full step for the kind part; under 60.25 (+0.75) it is
+a half step.** What I expect: 60.7, determiner and noun across an adjective above 80.
+Relatives: this part is what `far.py` (far kinds vote, +0.7) and `rest.py` (a small
+network on the rest, +1.4 to +1.7) tried; new here are the exact far words, the veto,
+and learning against the left-out chain.
+
+**Second build (20:51 UTC): 60.16 on the open half with both parts (+1.66 over the
+counter). The kind part by my line is a half step (+0.65 over the first build; alone
+59.27).** Held-out text 7.4523 to 7.2230 bits per word, the largest gain in prediction any
+addition has given. Processor time 582 s for the pass (the kind part is 9/10 of it: the
+chain's guess for all 399 kinds at every word), on top of 18 s of counting.
+Step size of the kind part set on held-out text with a quarter of the text: 0.03, 0.1,
+0.3, 1, 3 gave 7.399, 7.354, 7.318, 7.370, 7.818; 0.3 taken.
+The kind part moved: superlative quantifiers 1 +12.8, existential there quantifiers 2
++9.6, negation scope +8.6, object-gap questions +5.2, tough 1 +5.2, wh/that no gap +3.4
+and +4.6. It hurt: echo question island -8.6, superlative quantifiers 2 -4.6, tough 2
+-4.2, object extraction -3.8. It did not move agreement: determiner and noun across an
+adjective 54.2 to 58.6 and 59.8 to 58.8 (expected above 80), distractor agreement 39.4 to
+38.6, subject and verb within a point.
+
+Why agreement did not move, from single pairs (`rebecca was criticizing those good
+documentaries / documentary`): the kinds are clean (this 17, these 103, those 129; dog
+355, dogs 211), but the nouns of the exam are rare words spread over many noun kinds
+(documentaries 225, documentary 299, legislature 398, cashier 237). The chain has seen
+"those, a kind-73 adjective, a kind-225 noun" a handful of times at most, falls back to
+the adjective alone, and gives the two nouns nearly the same (-9.4 against -10.0 bits).
+The word inside its kind then decides by frequency (kind part alone 57.0, both 54.2).
+The spotter's rows vote one thing at a time: "those two places back" raises plural kinds
+a little everywhere, also in "those in power". What never happens is the pair: "those"
+two back and an adjective one back, then a singular noun.
+
+## The spotter, third build: pairs (written 20:54 UTC, before any number)
+
+Add rows for two things seen together, for the kind part: the kinds at places 1 and 2;
+the coarse kind (one of 64) at place 1 with the kind at 2 and with the exact word at 2;
+the kinds at places 1, 2, 3, fine and coarse; and the kind at place 1 with each kind
+anywhere earlier. For the word inside its kind: the kinds at 1 and 2, and the kind at 1
+with each kind anywhere earlier. A row for a pair learns from every noun kind at once,
+which the chain's table cannot, and its negative weights are the veto.
+
+Line, one counter of 399 kinds, both parts: **61.2 or more (+1.0 over the second build's
+60.16) is a full step for pairs; under 60.66 (+0.5) a half step.** Expected: 61.0, and
+determiner and noun across an adjective (family 1) above 70 from 57.6.
+Which sets of rows to keep is decided on held-out text with a quarter of the text.
+
+**Pairs: not kept, no exam look (21:05 UTC).** On held-out text with a quarter of the text
+the kind part gives 7.3176 with single rows, 7.3243 with pairs, 7.3364 with the three
+places, 7.3493 with all (step 0.3; smaller steps are worse for each). A direct look at four
+agreement families after half a pass (`scratchpad/agree.py`, a look at the open half for
+those four families only): with or without pairs the kind part moves determiner and noun
+across an adjective from 57.0 to 59.4 or 60.6 right, and the kind bits between the good and
+the bad sentence stay at a median of 0.7 where several bits are needed. So pairs were not
+the reason.
+
+**The likelier reason: how the spotter learns, not what it sees.** Each row had one step
+size, shrinking with every use of the row. A row such as "those, two places back" is used
+15,000 times, so by the time it meets a rare noun kind its step is a hundredth of the
+first one: about +0.5 nats for a kind seen 100 times after it. Rare kinds are exactly the
+exam's nouns.
+
+## The spotter, third build: every weight keeps its own step size (written 21:20 UTC, before any exam number)
+
+The step of a weight now shrinks with that weight's own history (AdaGrad per weight, with
+a floor of 1 under the history so that a small push stays a small step). Picked on
+held-out text with a quarter of the text, both parts: floor 1 and step 0.05 give 7.3002
+(0.1: 7.3268, 0.3: 7.6709, 1.0: 9.85; floor 0 at 0.01 to 0.1: 7.48 to 8.76; floor 0.1 at
+0.03 and 0.05: 7.3181 and 7.3318). The earlier rule gave about 7.31 at the same point.
+Rows as in the second build (no pairs).
+
+Line, unchanged from the pairs section, one counter of 399 kinds, both parts: **61.2 or
+more (+1.0 over the second build's 60.16) is a full step; under 60.66 a half step.**
+Expected: 60.9; determiner and noun across an adjective (family 1) above 65.
+
+**Third build (21:24 UTC): 60.80 on the open half with both parts (+2.29 over the counter,
++0.64 over the second build), between the lines.** Kind part alone 59.87 (was 59.27), word
+part alone 59.38 (was 59.51). Held-out text 7.2028 bits per word (counter 7.4523).
+Processor time 922 s for the pass, 18 s of counting, about 100 s of sorting into kinds.
+Moved most against the counter: only as licensor +21.8, herself/themselves +20.6,
+superlative quantifiers 1 +17.6, c-command +14.2, negation scope +12.0, existential there
+quantifiers 2 +9.6, ellipsis 2 +8.2, object-gap questions +6.6, tough 1 +6.0, determiner
+and noun across an adjective 1 +5.4 (59.6, expected above 65). Lost most: echo question
+island -7.0, object extraction -4.6, tough 2 -4.6, only scope -4.4.
+One counter so far: 58.51, 59.51, 60.16, 60.80. On the same machine the transformer had
+58.1 after 120 core-minutes and 61.7 after 360; this is about 18.
+
+**The three race counters, each with its spotter, mixed (21:31 UTC): 62.41 on the open half
+(60.08 without, +2.33); 7.0802 bits per word on held-out text (7.3361 without).**
+
+| counters | open half | bits per word | processor time, counting and spotter |
+|---|---|---|---|
+| 399 kinds | 60.80 (58.51 without) | 7.2028 | 940 s |
+| + 199 kinds (alone 61.36, 59.48 without) | 62.01 | 7.1079 | 1,454 s |
+| + 299 kinds (alone 61.75, 59.37 without) | **62.41** | 7.0802 | 2,130 s |
+
+Add about 210 s for sorting the words into kinds three times: about 39 core-minutes in
+all. The transformer on this machine and this text: 58.1 after 120 core-minutes, 61.7
+after 360, 63.8 after 811. So the spotted counters pass the transformer's 360-minute
+score in 39, and the transformer passes 62.41 near 510 core-minutes (a straight line
+between its last two points): about 13 times the compute. Before the spotter the ratio
+was 3 to 5 (and 35 on this machine for the plain three counters at 30M words).
+**The cloud target (63.8 in under 100 core-minutes) is not met: 1.4 points short.**
+Looks at the open half for the spotter so far: 3 for the first build, 1 each for the
+second and third, 2 for the other counters, 1 four-family look for pairs.

@@ -20,14 +20,14 @@ import numpy as np
 from numba import njit
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import data as D_, fold as F                       # noqa: E402
+import data as D_, fold as F, chain as CH          # noqa: E402
 import kn                                          # noqa: E402
 
 ORDER = kn.ORDER
 M1, M2, S33 = kn.M1, kn.M2, kn.S33
 ZERO, ONE = np.uint64(0), np.uint64(1)
 MAXH = 24                                          # how far back "anywhere earlier" reaches
-MAXF = 4 + 2 * 16 + 2 * MAXH
+MAXF = 12 + 2 * 16 + 3 * MAXH
 
 
 @njit(cache=True, nogil=True)
@@ -42,9 +42,10 @@ def row_of(typ, d, x, k, mask):
 
 
 @njit(cache=True, nogil=True)
-def features(sym, ks, s, i, k, D, mask, rows, see):
+def features(sym, ks, s, i, k, D, mask, rows, see, maxw, coarse):
     """Rows of what is seen before position i in a sentence that began at s.
-    see: 1 = kinds by place, 2 = words by place, 4 = kinds anywhere, 8 = words anywhere."""
+    see: 1 = kinds by place, 2 = words by place, 4 = kinds anywhere, 8 = words anywhere,
+    16 = pairs at places 1 and 2, 32 = the three places before, 64 = the kind at 1 with each kind anywhere."""
     n = 0
     rows[n] = row_of(0, 0, 0, k, mask)
     n += 1
@@ -57,7 +58,7 @@ def features(sym, ks, s, i, k, D, mask, rows, see):
         if see & 1:
             rows[n] = row_of(2, d, ks[j], k, mask)
             n += 1
-        if see & 2:
+        if (see & 2) and sym[j] < maxw:
             rows[n] = row_of(3, d, sym[j], k, mask)
             n += 1
     lo = max(s, i - MAXH)
@@ -72,9 +73,31 @@ def features(sym, ks, s, i, k, D, mask, rows, see):
         if (see & 4) and not dk:
             rows[n] = row_of(4, 0, ks[j], k, mask)
             n += 1
-        if (see & 8) and not dw:
+        if (see & 8) and not dw and sym[j] < maxw:
             rows[n] = row_of(5, 0, sym[j], k, mask)
             n += 1
+        if (see & 64) and not dk and j < i - 1:
+            rows[n] = row_of(11, 0, ks[j] * 1024 + ks[i - 1], k, mask)
+            n += 1
+    NO = 1023                                              # no item there: the sentence had not begun
+    k1 = ks[i - 1] if i - 1 >= s else NO
+    k2 = ks[i - 2] if i - 2 >= s else NO
+    k3 = ks[i - 3] if i - 3 >= s else NO
+    c1 = coarse[k1] if k1 != NO else 127
+    c2 = coarse[k2] if k2 != NO else 127
+    if see & 16:
+        rows[n] = row_of(6, 0, k1 * 1024 + k2, k, mask)
+        n += 1
+        rows[n] = row_of(7, 0, c1 * 1024 + k2, k, mask)
+        n += 1
+        if i - 2 >= s and sym[i - 2] < maxw:
+            rows[n] = row_of(10, c1, sym[i - 2], k, mask)
+            n += 1
+    if see & 32:
+        rows[n] = row_of(9, 0, (k1 * 1024 + k2) * 1024 + k3, k, mask)
+        n += 1
+        rows[n] = row_of(8, 0, (c1 * 128 + c2) * 1024 + k3, k, mask)
+        n += 1
     return n
 
 
@@ -237,7 +260,7 @@ def kind_mass_loo(keys, cnt, tot, n1, n2, n3, nk, gkeys, gsum, g1, g2, g3, usum,
 
 @njit(cache=True, nogil=True)
 def run(wk, wc, wt, w1, w2, w3, wnk, gkeys, gsum, g1, g2, g3, usum, sym, ks, sent, V, tshare,
-        top, ntop, slot, Wt, acc, lr, D, see, start, end, step, out, stats, loo):
+        top, ntop, slot, Wt, acc, coarse, lr, D, see, start, end, step, out, stats, loo):
     """For positions start, start+step, ... < end: the spotter's log2 P(word | kind, sentence so far)
     into out (if out has room), and, if lr > 0, one learning step after each guess. With loo the
     counter's shares leave out the sighting being guessed (for text the counter has counted).
@@ -266,7 +289,7 @@ def run(wk, wc, wt, w1, w2, w3, wnk, gkeys, gsum, g1, g2, g3, usum, sym, ks, sen
         else:
             pm = F.kind_mass(wk, wc, wt, w1, w2, w3, wnk, gkeys, gsum, g1, g2, g3, usum, sym, i, 0, k, tshare[k])
         top_probs(wk, wc, wt, w1, w2, w3, wnk, sym, i, 0, top[k], nc, V, pw, wtrue, cold, aff)
-        nf = features(sym, ks, sent[i], i, k, D, mask, rows, see)
+        nf = features(sym, ks, sent[i], i, k, D, mask, rows, see, 1 << 30, coarse)
         for t in range(nc):
             f[t] = 0.0
         for r in range(nf):
@@ -301,12 +324,118 @@ def run(wk, wc, wt, w1, w2, w3, wnk, gkeys, gsum, g1, g2, g3, usum, sym, ks, sen
                 gg += g[t] * g[t]
             if gg > 1e-12:
                 for r in range(nf):
-                    a = acc[rows[r]] + gg
-                    acc[rows[r]] = a
-                    sc = lr / math.sqrt(a)
                     row = Wt[rows[r]]
-                    for t in range(nc):
-                        row[t] -= sc * g[t]
+                    arow = acc[rows[r]]
+                    for t in range(nc):                    # every weight keeps its own step size
+                        a = arow[t] + g[t] * g[t]
+                        arow[t] = a
+                        row[t] -= lr * g[t] / math.sqrt(a + 1e-12)
+
+
+@njit(cache=True, nogil=True)
+def kinds_all(keys, cnt, tot, n1, n2, n3, nk, x, off, gran, gmap, lens, C, out, ktrue, cold, aff):
+    """chain.prob_all: out[k] = P(k | the kinds before). With ktrue >= 0 this sighting of ktrue is
+    left out of the chain's counts first (the reverse of chain.update)."""
+    L = lens.shape[0]
+    if ktrue >= 0:
+        a = True
+        for lev in range(L - 1, -1, -1):
+            if lens[lev] > 0:
+                ckey = CH.view_key(lev, x, off, gran, gmap, lens[lev], 0)
+            else:
+                ckey = np.uint64(lev + 1) * M2
+            key = CH.with_kind(ckey, ktrue)
+            slot = kn.find(keys, key)
+            c = cnt[slot] if keys[slot] == key else 0
+            cold[lev] = c
+            aff[lev] = a
+            a = a and c == 1
+    for k in range(C):
+        out[k] = 1.0 / C
+    for lev in range(L):
+        if lens[lev] > 0:
+            ckey = CH.view_key(lev, x, off, gran, gmap, lens[lev], 0)
+            cslot = kn.find(keys, ckey)
+            if keys[cslot] != ckey or tot[cslot] == 0:
+                break
+            t = float(tot[cslot])
+            a1, a2, a3 = n1[cslot], n2[cslot], n3[cslot]
+        else:
+            ckey = np.uint64(lev + 1) * M2
+            t = float(nk[0, 0])
+            if t == 0:
+                break
+            a1, a2, a3 = nk[0, 1], nk[0, 2], nk[0, 3]
+        loo = ktrue >= 0 and aff[lev]
+        if loo:
+            t -= 1.0
+            if cold[lev] == 1:
+                a1 -= 1
+            elif cold[lev] == 2:
+                a2 -= 1
+                a1 += 1
+            elif cold[lev] == 3:
+                a3 -= 1
+                a2 += 1
+            if t <= 0.0:
+                break
+        d1, d2, d3 = kn._discounts(nk, lev + 1)
+        gamma = d1 * a1 + d2 * a2 + d3 * a3
+        for k in range(C):
+            key = CH.with_kind(ckey, k)
+            slot = kn.find(keys, key)
+            c = cnt[slot] if keys[slot] == key else 0
+            if loo and k == ktrue:
+                c -= 1
+            disc = 0.0 if c == 0 else (d1 if c == 1 else (d2 if c == 2 else d3))
+            out[k] = (max(c - disc, 0.0) + gamma * out[k]) / t
+
+
+@njit(cache=True, nogil=True)
+def run_kinds(keys, cnt, tot, n1, n2, n3, nk, X, off, gran, gmap, lens, C, sym, ks, sent,
+              Wk, acc, coarse, lr, D, see, maxw, start, end, step, out, stats, loo):
+    """The same one level up: the spotter's log2 P(kind | sentence so far), and its learning step."""
+    mask = np.uint64(Wk.shape[0] - 1)
+    pk = np.zeros(C)
+    f = np.zeros(C)
+    g = np.zeros(C)
+    cold = np.zeros(8, dtype=np.int64)
+    aff = np.zeros(8, dtype=np.bool_)
+    rows = np.zeros(MAXF, dtype=np.int64)
+    keep = out.shape[0] > 0
+    for i in range(start, end, step):
+        k = ks[i]
+        kinds_all(keys, cnt, tot, n1, n2, n3, nk, X[i], off, gran, gmap, lens, C, pk, k if loo else -1, cold, aff)
+        nf = features(sym, ks, sent[i], i, 0, D, mask, rows, see, maxw, coarse)
+        for c in range(C):
+            f[c] = 0.0
+        for r in range(nf):
+            row = Wk[rows[r]]
+            for c in range(C):
+                f[c] += row[c]
+        z = 0.0
+        for c in range(C):
+            g[c] = pk[c] * math.exp(min(max(f[c], -30.0), 30.0))
+            z += g[c]
+        after = g[k] / z
+        stats[0] += 1
+        stats[1] -= math.log2(max(pk[k], 1e-300))
+        stats[2] -= math.log2(max(after, 1e-300))
+        if keep:
+            out[(i - start) // step] = math.log2(max(after, 1e-300))
+        if lr > 0.0:
+            gg = 0.0
+            for c in range(C):
+                g[c] = g[c] / z - (1.0 if c == k else 0.0)
+                gg += g[c] * g[c]
+            if gg > 1e-12:
+                for r in range(nf):
+                    row = Wk[rows[r]]
+                    arow = acc[rows[r]]
+                    for c in range(C):
+                        a = arow[c] + g[c] * g[c]
+                        arow[c] = a
+                        row[c] -= lr * g[c] / math.sqrt(a + 1e-12)
 
 
 def sentence_starts(sym, is_end, line_starts=None):
@@ -322,10 +451,14 @@ def sentence_starts(sym, is_end, line_starts=None):
 
 
 class Spotter:
-    def __init__(self, model, T=64, D=8, bits=22, see=15, minc=5):
+    def __init__(self, model, T=64, D=8, bits=22, see=15, minc=5, kbits=20, maxw=30000, parts=3, ksee=None, a0=1.0):
         self.m = model
-        self.D, self.see = D, see
+        self.D, self.see, self.maxw, self.parts = D, see, maxw, parts
+        self.ksee = see if ksee is None else ksee
+        self.coarse = np.ascontiguousarray(model.gmap[1, :model.C]).astype(np.int32)
         C = model.C
+        self.Wk = np.zeros((1 << kbits if parts & 2 else 1, C), dtype=np.float32)
+        self.acck = np.full(self.Wk.shape, a0, dtype=np.float32)
         self.top = np.zeros((C, T), dtype=np.int32)
         self.ntop = np.zeros(C, dtype=np.int32)
         self.slot = np.full(model.V, -1, dtype=np.int32)
@@ -339,7 +472,7 @@ class Spotter:
                 self.top[k, self.ntop[k]] = w
                 self.ntop[k] += 1
         self.W = np.zeros((1 << bits, T), dtype=np.float32)
-        self.acc = np.zeros(1 << bits, dtype=np.float32)
+        self.acc = np.full(self.W.shape, a0, dtype=np.float32)
         self.is_end = np.zeros(model.V, dtype=bool)
         for p in (".", "?", "!"):
             self.is_end[model.wid[p]] = True
@@ -347,10 +480,16 @@ class Spotter:
 
     def _args(self, sym, ks, sent):
         m = self.m
-        return (*m.W.t(), *m.G(), sym, ks, sent, m.V, m.tshare, self.top, self.ntop, self.slot, self.W, self.acc)
+        return (*m.W.t(), *m.G(), sym, ks, sent, m.V, m.tshare, self.top, self.ntop, self.slot, self.W, self.acc, self.coarse)
 
-    def learn(self, train, line_starts, lr=0.1, step=1, threads=4, start=0, end=None):
-        """One pass. Returns (positions, counter's bits, spotter's bits as it went) for the word inside its kind."""
+    def _kargs(self, X, sym, ks, sent):
+        m = self.m
+        return (m.K.keys, m.K.cnt, m.K.tot, m.K.n1, m.K.n2, m.K.n3, m.knk[0], X, m.off[0], m.gran[0], m.gmap,
+                m.lens[0, :m.nlev[0]], m.C, sym, ks, sent, self.Wk, self.acck, self.coarse)
+
+    def learn(self, train, line_starts, lr=0.1, klr=0.1, step=1, threads=4, start=0, end=None):
+        """One pass. Returns (positions, counter's bits, spotter's bits as it went) for the word inside
+        its kind, and the same for the kind."""
         t0 = time.process_time()
         train = np.asarray(train, dtype=np.int32)
         ks = self.m.kind[train].astype(np.int32)
@@ -358,12 +497,29 @@ class Spotter:
         end = len(train) if end is None else end
         cuts = np.linspace(max(start, 1), end, threads + 1).astype(np.int64)
         stats = [np.zeros(3) for _ in range(threads)]
+        kstats = [np.zeros(3) for _ in range(threads)]
         none = np.zeros(0)
+        X = self.m.stack(ks) if self.parts & 2 else None
+
+        def work(j):
+            if self.parts & 1:
+                run(*self._args(train, ks, sent), lr, self.D, self.see, cuts[j], cuts[j + 1], step, none, stats[j], True)
+            if self.parts & 2:
+                run_kinds(*self._kargs(X, train, ks, sent), klr, self.D, self.ksee, self.maxw, cuts[j], cuts[j + 1], step, none, kstats[j], True)
         with ThreadPoolExecutor(threads) as ex:
-            list(ex.map(lambda j: run(*self._args(train, ks, sent), lr, self.D, self.see, cuts[j], cuts[j + 1], step, none, stats[j], True), range(threads)))
+            list(ex.map(work, range(threads)))
         self.seconds += time.process_time() - t0
-        s = np.sum(stats, axis=0)
-        return int(s[0]), s[1] / s[0], s[2] / s[0]
+        s = np.sum(stats, axis=0) + 1e-9
+        q = np.sum(kstats, axis=0) + 1e-9
+        return int(max(s[0], q[0])), s[1] / s[0], s[2] / s[0], q[1] / q[0], q[2] / q[0]
+
+    def kinds(self, sym, sent):
+        """log2 P(kind | sentence so far) for sym[1:]."""
+        sym = np.asarray(sym, dtype=np.int32)
+        ks = self.m.kind[sym].astype(np.int32)
+        out = np.empty(len(sym) - 1)
+        run_kinds(*self._kargs(self.m.stack(ks), sym, ks, sent), 0.0, self.D, self.ksee, self.maxw, 1, len(sym), 1, out, np.zeros(3), False)
+        return out
 
     def within(self, sym, sent):
         """log2 P(word | kind, sentence so far) for sym[1:]."""
@@ -373,13 +529,17 @@ class Spotter:
         run(*self._args(sym, ks, sent), 0.0, self.D, self.see, 1, len(sym), 1, out, np.zeros(3), False)
         return out
 
-    def score_ids(self, sym, sent=None):
+    def score_ids(self, sym, sent=None, split=False):
         sym = np.asarray(sym, dtype=np.int32)
         parts = np.empty((len(sym) - 1, 2))
         self.m.score_ids(sym, parts)
         if sent is None:
             sent = np.ones(len(sym), dtype=np.int64)            # one sentence after the first token
-        return parts[:, 0] + self.within(sym, sent)
+        kd = self.kinds(sym, sent) if self.parts & 2 else parts[:, 0]
+        wd = self.within(sym, sent) if self.parts & 1 else parts[:, 1]
+        if split:                                               # the counter's two parts and the spotter's two
+            return parts[:, 0], parts[:, 1], kd, wd
+        return kd + wd
 
     def score_words(self, toks):
         return self.score_ids(self.m.ids(toks))
@@ -399,24 +559,42 @@ class Spotter:
 
 
 def exam(sp, half="dev"):
-    fam = {}
+    """Per family: right by the counter, with the spotter on the word only, on the kind only, on both.
+    Also every pair's word-by-word guesses (for mixing counters later)."""
+    fam, logs = {}, {}
     for name, pairs in D_.blimp_pairs(half).items():
-        fam[name] = float(np.mean([sp.score_words(["."] + g).sum() > sp.score_words(["."] + b).sum() for g, b in pairs]))
-    return float(np.mean(list(fam.values()))), fam
+        ok = np.zeros(4)
+        logs[name] = []
+        for g, b in pairs:
+            G = sp.score_ids(sp.m.ids(["."] + g), split=True)
+            B = sp.score_ids(sp.m.ids(["."] + b), split=True)
+            ok[0] += (G[0] + G[1]).sum() > (B[0] + B[1]).sum()
+            ok[1] += (G[0] + G[3]).sum() > (B[0] + B[3]).sum()
+            ok[2] += (G[2] + G[1]).sum() > (B[2] + B[1]).sum()
+            ok[3] += (G[2] + G[3]).sum() > (B[2] + B[3]).sum()
+            logs[name].append((G[2] + G[3], B[2] + B[3]))
+        fam[name] = ok / len(pairs)
+    return np.mean(list(fam.values()), axis=0), fam, logs
 
 
 WATCH = ("only_npi_licensor_present", "anaphor_number_agreement", "anaphor_gender_agreement", "npi_present_1", "npi_present_2", "principle_A_c_command")
 
 
 def main():
-    import argparse
+    import argparse, pickle
     ap = argparse.ArgumentParser()
     ap.add_argument("--kinds", type=int, default=400)
     ap.add_argument("--T", type=int, default=64)
     ap.add_argument("--D", type=int, default=8)
     ap.add_argument("--bits", type=int, default=22)
+    ap.add_argument("--kbits", type=int, default=20)
     ap.add_argument("--see", type=int, default=15)
+    ap.add_argument("--maxw", type=int, default=30000)
+    ap.add_argument("--ksee", type=int, default=None)
+    ap.add_argument("--a0", type=float, default=1.0)
+    ap.add_argument("--parts", type=int, default=3, help="1 = the word inside its kind, 2 = the kind, 3 = both")
     ap.add_argument("--lr", type=float, default=0.1)
+    ap.add_argument("--klr", type=float, default=0.1)
     ap.add_argument("--passes", type=int, default=1)
     ap.add_argument("--step", type=int, default=1)
     ap.add_argument("--exam", type=int, default=1)
@@ -427,31 +605,33 @@ def main():
     t0 = time.process_time()
     model = F.Fold(train, words, C=a.kinds, rules=None, log=lambda *x: None)
     t_count = time.process_time() - t0
-    sp = Spotter(model, T=a.T, D=a.D, bits=a.bits, see=a.see)
+    sp = Spotter(model, T=a.T, D=a.D, bits=a.bits, see=a.see, kbits=a.kbits, maxw=a.maxw, parts=a.parts, ksee=a.ksee, a0=a.a0)
     print("counter: %d kinds, %.0f s of processor time | spotter may re-weigh %d words (%.1f%% of the text)" % (
         model.C, t_count, int((sp.slot >= 0).sum()), 100.0 * model.counts[:model.V][sp.slot >= 0].sum() / model.counts.sum()), flush=True)
     res = {"args": vars(a), "kinds": model.C, "count_seconds": t_count, "passes": []}
     for p in range(a.passes):
-        n, b0, b1 = sp.learn(train, starts, lr=a.lr, step=a.step)
-        print("pass %d: %d words, word inside its kind %.4f bits by the counter, %.4f by the spotter as it learned | %.0f s of processor time so far" % (
-            p + 1, n, b0, b1, sp.seconds), flush=True)
-        res["passes"].append([n, b0, b1, sp.seconds])
+        n, b0, b1, k0, k1 = sp.learn(train, starts, lr=a.lr, klr=a.klr, step=a.step)
+        print("pass %d: %d words | word inside its kind %.4f bits by the counter, %.4f by the spotter as it learned | kind %.4f, %.4f | %.0f s of processor time so far" % (
+            p + 1, n, b0, b1, k0, k1, sp.seconds), flush=True)
+        res["passes"].append([n, b0, b1, k0, k1, sp.seconds])
     import tests.many as M_
     base = M_.held_logs(model, held)
     mine = sp.held_logs(held)
     print("held-out text: %.4f bits per word by the counter, %.4f with the spotter" % (-base.mean(), -mine.mean()), flush=True)
     res["held"] = [float(-base.mean()), float(-mine.mean())]
     if a.exam:
-        b_mean = F.blimp(model, "dev")
-        s_mean, fam = exam(sp)
-        print("open half: %.2f by the counter, %.2f with the spotter (%+.2f)" % (100 * b_mean["MEAN"], 100 * s_mean, 100 * (s_mean - b_mean["MEAN"])), flush=True)
+        mean, fam, logs = exam(sp)
+        print("open half: %.2f by the counter | spotter on the word %.2f | on the kind %.2f | on both %.2f (%+.2f)" % (
+            100 * mean[0], 100 * mean[1], 100 * mean[2], 100 * mean[3], 100 * (mean[3] - mean[0])), flush=True)
         for f in WATCH:
-            print("   %-32s %.1f -> %.1f" % (f, 100 * b_mean[f], 100 * fam[f]))
-        moved = sorted(((100 * (fam[f] - b_mean[f]), f) for f in fam))
-        print("   most lost: " + ", ".join("%s %+.1f" % (f, d) for d, f in moved[:5]))
-        print("   most gained: " + ", ".join("%s %+.1f" % (f, d) for d, f in moved[-8:]))
-        res["open_half"] = [100 * b_mean["MEAN"], 100 * s_mean]
-        res["families"] = {f: [100 * b_mean[f], 100 * fam[f]] for f in fam}
+            print("   %-32s %.1f -> %.1f" % (f, 100 * fam[f][0], 100 * fam[f][3]))
+        moved = sorted(((100 * (fam[f][3] - fam[f][0]), f) for f in fam))
+        print("   most lost: " + ", ".join("%s %+.1f" % (f, d) for d, f in moved[:6]))
+        print("   most gained: " + ", ".join("%s %+.1f" % (f, d) for d, f in moved[-10:]))
+        res["open_half"] = [100 * float(x) for x in mean]
+        res["families"] = {f: [100 * float(x) for x in fam[f]] for f in fam}
+        pickle.dump({"C": a.kinds, "kinds": model.C, "held": mine, "pairs": logs, "seconds": sp.seconds + t_count},
+                    open(os.path.join(HERE, "runs", "spot_%d%s.pkl" % (model.C, a.tag)), "wb"))
     json.dump(res, open(os.path.join(HERE, "runs", "spot_%d%s.json" % (model.C, a.tag)), "w"), indent=1)
     return sp
 
