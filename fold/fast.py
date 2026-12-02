@@ -212,14 +212,18 @@ def merge(blocks, width):
 # ---------------------------------------------------------------- exact words
 
 class Words:
-    """The exact-word table of fold.count_words, which does not depend on the kinds, and what
-    is needed to add any counter's sums over the words of a kind afterwards (sums)."""
+    """The exact-word counts of fold.count_words, which do not depend on the kinds, and what
+    is needed to add any counter's sums over the words of a kind afterwards (sums).
+
+    lv[n] = the grams of n words: keys in order (as key ^ SIGN), count, and, for the gram as
+    a context of the level above, the total and how many followers were seen 1, 2, 3+ times.
+    """
 
     def __init__(self, sym):
         dev = sym.device
         N = len(sym)
         nk = np.zeros((ORDER + 1, 6), dtype=np.int64)
-        blocks = []
+        self.lv = {}
         self.levels = []                           # per order above 1: context key, last word and count of every gram
         ev = torch.arange(ORDER - 1, N, device=dev)
         pend = None
@@ -235,12 +239,12 @@ class Words:
                     f = torch.zeros(len(keys), dtype=torch.int32, device=dev)
                     f[at] = v
                     stats.append(f)
-            blocks.append((keys, cnt.int(), *stats))
+            self.lv[n] = (keys, cnt.int(), *stats)
             last = sym[first]
             if n > 1:
                 ck = word_keys(sym, first - 1, n - 1)
                 pend = group(ck ^ SIGN, cnt)
-                self.levels.append((ck, last, cnt.int()))
+                self.levels.append((n, ck, last, cnt.int()))
                 mask = torch.zeros(N, dtype=torch.bool, device=dev)
                 mask[first] = True
                 mask[n - 2] = True                 # the text starts here: the first n - 1 words are counted once as they are
@@ -250,88 +254,254 @@ class Words:
                 empty_context(nk, cnt)
                 self.single = (last, cnt)
             del first, cnt, keys
-        sk, fields = merge(blocks, 5)
-        del blocks
-        self.W = Table()
-        self.W.keys, (self.W.cnt, self.W.tot, self.W.n1, self.W.n2, self.W.n3) = pack(sk, fields)
-        self.W.nk = nk
+        self.nk = nk
+        self.keys = sum(len(v[0]) for v in self.lv.values())
+
+    def table(self):
+        """The same counts as one table that kn.find reads (for the scoring code of fold.py)."""
+        sk, fields = merge([self.lv[n] for n in sorted(self.lv)], 5)
+        W = Table()
+        W.keys, (W.cnt, W.tot, W.n1, W.n2, W.n3) = pack(sk, fields)
+        W.nk = self.nk
+        return W
 
     def sums(self, kind):
-        """kind: the kind of every spelling, on the device. Returns (gkeys, gsum, g1, g2, g3, usum)."""
+        """kind: the kind of every spelling, on the device. The counts summed over the words of a kind."""
+        return Sums(self, kind)
+
+
+class Sums:
+    """fold.count_words' second table: for a context and a kind, the counts of all words of
+    that kind after the context (lv[n]: keys in order, the sum, and how many of the words
+    were seen 1, 2, 3+ times there); usum the same with no context."""
+
+    def __init__(self, w, kind):
         C = int(kind.max()) + 1
-        blocks = [group(mix(ck, kind[last.long()].long()) ^ SIGN, cnt) for ck, last, cnt in self.levels]
-        sk, fields = merge(blocks, 4)
-        del blocks
-        gkeys, (gsum, g1, g2, g3) = pack(sk, fields)
-        last, cnt = self.single
+        self.lv = {n: group(mix(ck, kind[last.long()].long()) ^ SIGN, cnt) for n, ck, last, cnt in w.levels}
+        last, cnt = w.single
         k = kind[last.long()].long()
-        usum = np.zeros((C, 4), dtype=np.int64)
+        self.usum = np.zeros((C, 4), dtype=np.int64)
         for col, v in enumerate((cnt, cnt == 1, cnt == 2, cnt >= 3)):
-            usum[:, col] = torch.bincount(k, weights=v.double(), minlength=C).cpu().numpy().astype(np.int64)
-        return gkeys, gsum, g1, g2, g3, usum
+            self.usum[:, col] = torch.bincount(k, weights=v.double(), minlength=C).cpu().numpy().astype(np.int64)
+        self.keys = sum(len(v[0]) for v in self.lv.values())
 
-
-def count_words(sym, kinds):
-    """sym: the text as word ids, on the device. kinds: one list of kinds (kind of every
-    spelling, on the device) per counter. Returns W (a Table), and for each counter
-    (gkeys, gsum, g1, g2, g3, usum)."""
-    w = Words(sym)
-    return w.W, [w.sums(k) for k in kinds]
+    def table(self):
+        sk, fields = merge([self.lv[n] for n in sorted(self.lv)], 4)
+        gkeys, (gsum, g1, g2, g3) = pack(sk, fields)
+        return gkeys, gsum, g1, g2, g3, self.usum
 
 
 # ---------------------------------------------------------------- kinds after kinds
 
-def count_kinds(ks, is_end, none, levels=4, salt=0):
-    """The table of fold.count_kinds for the plain reading (fold.PLAIN): which kind follows
-    the last `levels` kinds, blurred by dropping the farthest, back to the sentence end.
+class Views:
+    """What the plain reading shows before each word of a text (rules.show, fold.PLAIN): the
+    kinds of the words before it, back to the last sentence end. view(lev, at) = chain.view_key
+    of the nearest `lev` of them, for the words at places `at`."""
 
-    ks: the kind of every word of the text, on the device. is_end[k]: kind k ends a sentence.
-    """
-    dev = ks.device
-    N = len(ks)
-    pos = torch.arange(N, device=dev)
-    e = torch.where(is_end[ks], pos, torch.full_like(pos, -1))
-    floor = torch.empty_like(pos)                  # the farthest word in sight: the last sentence end before each word
-    floor[0] = 0
-    floor[1:] = torch.cummax(e, 0)[0][:-1].clamp(min=0)
-    del e
-    ksl = ks.long()
+    def __init__(self, ks, is_end, none, salt=0):
+        pos = torch.arange(len(ks), device=ks.device)
+        e = torch.where(is_end[ks], pos, torch.full_like(pos, -1))
+        self.floor = torch.empty_like(pos)         # the farthest word in sight: the last sentence end before each word
+        self.floor[0] = 0
+        self.floor[1:] = torch.cummax(e, 0)[0][:-1].clamp(min=0)
+        self.ks = ks.long()
+        self.none = none
+        self.salt = salt
 
-    def view(lev, at):
-        h = torch.full_like(at, s64((lev + 1 + salt) * int(kn.M2)))
+    def view(self, lev, at):
+        h = torch.full_like(at, s64((lev + 1 + self.salt) * int(kn.M2)))
         if lev == 0:
             return h
-        lo = floor[at]
+        lo = self.floor[at]
         for j in range(lev, 0, -1):
             p = at - j
-            item = torch.where(p >= lo, ksl[p.clamp(min=0)], torch.full_like(at, none))
+            item = torch.where(p >= lo, self.ks[p.clamp(min=0)], torch.full_like(at, self.none))
             h = step(h, item)
         return fix0(h)
 
-    L = levels + 1
-    nk = np.zeros((L + 1, 6), dtype=np.int64)
-    blocks = []
-    ev = pos
-    for lev in range(levels, -1, -1):
-        ck = view(lev, ev)
-        keys, cnt, first = level(with_kind(ck, ksl[ev]) ^ SIGN, ev)
-        del ck, ev
-        count_of_counts(nk, lev + 1, cnt)
-        blocks.append((keys, cnt.int(), None, None, None, None))
-        if lev > 0:
-            ckeys, tot, a1, a2, a3 = group(view(lev, first) ^ SIGN, cnt)
-            blocks.append((ckeys, None, tot, a1, a2, a3))
-            mask = torch.zeros(N, dtype=torch.bool, device=dev)
-            mask[first] = True
-            ev = mask.nonzero().squeeze(1)
-            del mask
-        else:
-            empty_context(nk, cnt)
-    sk, fields = merge(blocks, 5)
-    T = Table()
-    T.keys, (T.cnt, T.tot, T.n1, T.n2, T.n3) = pack(sk, fields)
-    T.nk = nk
-    return T
+
+class Kinds:
+    """The counts of fold.count_kinds for the plain reading (fold.PLAIN): which kind follows
+    the last `levels` kinds, blurred by dropping the farthest, back to the sentence end.
+    gram[lev] = (keys in order, count), ctx[lev] = (keys, total, seen once, twice, 3+).
+
+    ks: the kind of every word of the text, on the device. is_end[k]: kind k ends a sentence.
+    """
+
+    def __init__(self, ks, is_end, none, levels=4, salt=0):
+        dev = ks.device
+        N = len(ks)
+        v = Views(ks, is_end, none, salt)
+        self.none, self.salt, self.levels = none, salt, levels
+        nk = np.zeros((levels + 2, 6), dtype=np.int64)
+        self.gram, self.ctx = {}, {}
+        ev = torch.arange(N, device=dev)
+        for lev in range(levels, -1, -1):
+            ck = v.view(lev, ev)
+            keys, cnt, first = level(with_kind(ck, v.ks[ev]) ^ SIGN, ev)
+            del ck, ev
+            count_of_counts(nk, lev + 1, cnt)
+            self.gram[lev] = (keys, cnt.int())
+            if lev > 0:
+                self.ctx[lev] = group(v.view(lev, first) ^ SIGN, cnt)
+                mask = torch.zeros(N, dtype=torch.bool, device=dev)
+                mask[first] = True
+                ev = mask.nonzero().squeeze(1)
+                del mask
+            else:
+                empty_context(nk, cnt)
+        self.nk = nk
+        self.keys = sum(len(g[0]) for g in self.gram.values()) + sum(len(c[0]) for c in self.ctx.values())
+
+    def table(self):
+        blocks = [(k, c, None, None, None, None) for k, c in self.gram.values()]
+        blocks += [(k, None, t, a1, a2, a3) for k, t, a1, a2, a3 in self.ctx.values()]
+        sk, fields = merge(blocks, 5)
+        T = Table()
+        T.keys, (T.cnt, T.tot, T.n1, T.n2, T.n3) = pack(sk, fields)
+        T.nk = self.nk
+        return T
+
+
+# ---------------------------------------------------------------- scoring on the device
+
+def look(keys, want):
+    """Where each wanted key is in a list in order, and whether it is there."""
+    i = torch.searchsorted(keys, want).clamp_(max=len(keys) - 1)
+    return i, keys[i] == want
+
+
+def discount(d, c):
+    """The Kneser-Ney discount of a count: nothing for 0, d[0] for 1, d[1] for 2, d[2] for more."""
+    z = torch.zeros(len(c), dtype=torch.float64, device=c.device)
+    return torch.where(c == 0, z, torch.where(c == 1, z + d[0], torch.where(c == 2, z + d[1], z + d[2])))
+
+
+def words_before(sym, pos, n):
+    """word_keys for places where fewer than n words may stand before (those keys are not used)."""
+    h = torch.full_like(pos, s64(n * int(kn.M2)))
+    for d in range(n - 1, -1, -1):
+        h = step(h, sym[(pos - d).clamp(min=0)].long())
+    return fix0(h)
+
+
+class Counter:
+    """One counter (kinds only) that scores on the device what fold.score scores: the kinds
+    before say which kind comes next, the exact words before say which word of that kind."""
+
+    def __init__(self, words, kind, end, W, G, K, is_end):
+        self.words = list(words)
+        self.wid = {w: i for i, w in enumerate(self.words)}
+        self.kind = [kind.astype(np.int32)]        # kinds of the spellings, and of words met later (ids)
+        self.endings = end
+        self.C = int(kind.max()) + 1
+        self.V = len(words)
+        self.W, self.G, self.K = W, G, K
+        dev = W.lv[1][0].device
+        self.is_end = torch.from_numpy(is_end).to(dev)
+        self.tshare = torch.from_numpy(np.bincount(kind, minlength=self.C) / float(self.V)).to(dev)
+        self.usum = torch.from_numpy(G.usum.astype(np.float64)).to(dev)
+
+    def ids(self, toks):
+        """Word ids; a word the text never showed gets a kind from its ending (fold.Fold.ids)."""
+        out = np.empty(len(toks), dtype=np.int32)
+        for j, w in enumerate(toks):
+            i = self.wid.get(w)
+            if i is None:
+                i = len(self.words)
+                self.words.append(w)
+                self.wid[w] = i
+                self.kind.append(np.array([np.argmax(self.endings.logp(w))], dtype=np.int32))
+            out[j] = i
+        return out
+
+    def score(self, sym, spans):
+        """log2 P of every word inside the spans (zero elsewhere); span = (first word that may
+        be used as context, first word scored, end). The same numbers as fold.score."""
+        W, G, K = self.W, self.G, self.K
+        dev = self.tshare.device
+        self.kind = [np.concatenate(self.kind)]
+        sym = torch.from_numpy(np.asarray(sym, dtype=np.int32)).to(dev)
+        ks = torch.from_numpy(self.kind[0]).to(dev)[sym.long()].long()
+        sp = torch.from_numpy(np.asarray(spans, dtype=np.int64)).to(dev)
+        size = sp[:, 2] - sp[:, 1]
+        first = torch.repeat_interleave(torch.cumsum(size, 0) - size, size)
+        pos = torch.repeat_interleave(sp[:, 1], size) + torch.arange(int(size.sum()), device=dev) - first
+        hist = (pos - torch.repeat_interleave(sp[:, 0], size)).clamp(max=ORDER - 1)
+        k = ks[pos]
+        f64 = torch.float64
+        # the exact words: what they give the word (pw) and what they give all words of its kind (pm)
+        nk = W.nk
+        pw = torch.full((len(pos),), 1.0 / self.V, dtype=f64, device=dev)
+        pm = self.tshare[k]
+        t0 = float(nk[0, 0])
+        if t0 > 0:
+            d = kn._discounts(nk, 1)
+            gamma = d[0] * nk[0, 1] + d[1] * nk[0, 2] + d[2] * nk[0, 3]
+            i, hit = look(W.lv[1][0], word_keys(sym, pos, 1) ^ SIGN)
+            c = torch.where(hit, W.lv[1][1][i], 0)
+            pw = ((c - discount(d, c)).clamp(min=0.0) + gamma * pw) / t0
+            u = self.usum[k]
+            pm = (u[:, 0] - d[0] * u[:, 1] - d[1] * u[:, 2] - d[2] * u[:, 3] + gamma * pm) / t0
+        alive = torch.ones(len(pos), dtype=torch.bool, device=dev)
+        for n in range(2, ORDER + 1):
+            ckey = words_before(sym, pos - 1, n - 1)
+            keys, _, tot, a1, a2, a3 = W.lv[n - 1]
+            i, hit = look(keys, ckey ^ SIGN)
+            t = tot[i]
+            ok = alive & (hist >= n - 1) & hit & (t > 0)
+            if not bool(ok.any()):
+                break
+            d = kn._discounts(nk, n)
+            gamma = d[0] * a1[i].double() + d[1] * a2[i].double() + d[2] * a3[i].double()
+            t = t.double()
+            j, hit = look(W.lv[n][0], words_before(sym, pos, n) ^ SIGN)
+            c = torch.where(hit, W.lv[n][1][j], 0)
+            pw = torch.where(ok, ((c - discount(d, c)).clamp(min=0.0) + gamma * pw) / t, pw)
+            gkeys, gsum, g1, g2, g3 = G.lv[n]
+            j, hit = look(gkeys, mix(ckey, k) ^ SIGN)
+            num = gsum[j].double() - d[0] * g1[j].double() - d[1] * g2[j].double() - d[2] * g3[j].double()
+            num = torch.where(hit, num, torch.zeros((), dtype=f64, device=dev))
+            pm = torch.where(ok, (num + gamma * pm) / t, pm)
+            alive = ok
+        # the kinds before: which kind comes next (chain.prob on the plain reading)
+        nk = K.nk
+        pk = torch.full((len(pos),), 1.0 / self.C, dtype=f64, device=dev)
+        t0 = float(nk[0, 0])
+        if t0 > 0:
+            v = Views(ks, self.is_end, K.none, K.salt)
+            alive = torch.ones(len(pos), dtype=torch.bool, device=dev)
+            for lev in range(K.levels + 1):
+                ck = v.view(lev, pos)
+                d = kn._discounts(nk, lev + 1)
+                if lev == 0:
+                    ok = alive
+                    gamma = d[0] * nk[0, 1] + d[1] * nk[0, 2] + d[2] * nk[0, 3]
+                    t = t0
+                else:
+                    keys, tot, a1, a2, a3 = K.ctx[lev]
+                    i, hit = look(keys, ck ^ SIGN)
+                    t = tot[i]
+                    ok = alive & hit & (t > 0)
+                    if not bool(ok.any()):
+                        break
+                    gamma = d[0] * a1[i].double() + d[1] * a2[i].double() + d[2] * a3[i].double()
+                    t = t.double()
+                j, hit = look(K.gram[lev][0], with_kind(ck, k) ^ SIGN)
+                c = torch.where(hit, K.gram[lev][1][j], 0)
+                pk = torch.where(ok, ((c - discount(d, c)).clamp(min=0.0) + gamma * pk) / t, pk)
+                alive = ok
+        lp = torch.log2(pk * (pw / pm).clamp(max=1.0))
+        out = torch.zeros(len(sym), dtype=f64, device=dev)
+        out[pos] = lp
+        return out.cpu().numpy()
+
+
+def count_words(sym, kinds):
+    """sym: the text as word ids, on the device. kinds: one list of kinds (kind of every
+    spelling, on the device) per counter. Returns the exact-word counts and each counter's sums."""
+    w = Words(sym)
+    return w, [w.sums(k) for k in kinds]
 
 
 # ---------------------------------------------------------------- a counter that scores like fold.Fold
@@ -446,8 +616,9 @@ def mixture(lps):
 def run(words_n, Cs, tag, half="dev"):
     """Three counters (or as many as Cs names) on the first words_n words: the seconds it takes
     to make them, the bits per word of the held-out text and the exam, each alone and together.
-    Each counter is scored as soon as it is made and then dropped, so the memory holds the
-    shared exact-word table and one counter. The clock stops while a counter is scored."""
+    Everything stays on the device. Each counter is scored as soon as it is made and then
+    dropped, so the device holds the shared exact-word counts and one counter. The clock
+    stops while a counter is scored."""
     import json
     fsym, starts, words = D.full_stream()
     train, held = D.split(fsym, starts, words_n)
@@ -474,7 +645,7 @@ def run(words_n, Cs, tag, half="dev"):
     t_company = time.time() - t0 - t_words
     log("  who stands next to whom, %.1f s" % t_company)
     seconds = time.time() - t0
-    kinfo, t_kinds, t_tables, keys, hl, el = {}, [], [], {"words": int(w.W.keys[-2]), "sums": [], "kinds": []}, [], []
+    kinfo, t_kinds, t_tables, keys, hl, el = {}, [], [], {"words": w.keys, "sums": [], "kinds": []}, [], []
     for C in Cs:
         t1 = time.time()
         kind, end, kinfo[str(C)] = co.learn(C, threads, log=lambda *a: None)
@@ -482,20 +653,20 @@ def run(words_n, Cs, tag, half="dev"):
         tk = torch.from_numpy(kind.astype(np.int32)).to(dev)
         is_end = ends(kind, words, int(kind.max()) + 1)
         g = w.sums(tk)
-        K = count_kinds(tk[sym.long()], torch.from_numpy(is_end).to(dev), 2 * (int(kind.max()) + 1))
-        m = counter(words, counts, kind, w.W, g, K, is_end, end)
+        K = Kinds(tk[sym.long()], torch.from_numpy(is_end).to(dev), 2 * (int(kind.max()) + 1))
+        m = Counter(words, kind, end, w, g, K, is_end)
         del tk
         sync()
         t3 = time.time()
         seconds += t3 - t1
         t_kinds.append(t2 - t1)
         t_tables.append(t3 - t2)
-        keys["sums"].append(int(m.gkeys[-2]))
-        keys["kinds"].append(int(m.K.keys[-2]))
+        keys["sums"].append(g.keys)
+        keys["kinds"].append(K.keys)
         np.save(os.path.join(D.DATA, "kinds_fast_%d_%d.npy" % (n, C)), kind)
-        hl.append(score_all(m, held, hs)[1:])
+        hl.append(m.score(held, hs)[1:])
         if half != "none":
-            el.append(score_all(m, m.ids(toks), spans))
+            el.append(m.score(m.ids(toks), spans))
         log("  %d kinds: sorted in %.1f s (%.4f bits of company, %d sweeps), counted in %.1f s | alone %.4f bits per word%s" % (
             C, t2 - t1, kinfo[str(C)]["sweeps"][-1]["bits"], len(kinfo[str(C)]["sweeps"]), t3 - t2, -hl[-1].mean(),
             ", exam %.4f" % exam_score(el[-1], spans, names, sizes)["MEAN"] if half != "none" else ""))
@@ -543,16 +714,20 @@ def check(words_n, C):
     t0 = time.time()
     sym = torch.from_numpy(train.astype(np.int32)).to(dev)
     kind = torch.from_numpy(old.kind[:len(words)].astype(np.int32)).to(dev)
-    W, G = count_words(sym, [kind])
+    w, G = count_words(sym, [kind])
+    sync = (lambda: torch.cuda.synchronize()) if dev.type == "cuda" else (lambda: None)
+    sync()
     t1 = time.time()
-    K = count_kinds(kind[sym.long()], torch.from_numpy(old.is_end).to(dev), old.none)
+    Kd = Kinds(kind[sym.long()], torch.from_numpy(old.is_end).to(dev), old.none)
+    sync()
     t2 = time.time()
     print("fast.py on %s: words %.1f s, kinds %.1f s" % (dev, t1 - t0, t2 - t1), flush=True)
+    W, g, K = w.table(), G[0].table(), Kd.table()
+    print("  as tables for fold.py's scoring: %.1f s more" % (time.time() - t2), flush=True)
     ok = same_table("exact words", old.W.keys, (old.W.cnt, old.W.tot, old.W.n1, old.W.n2, old.W.n3),
                     W.keys, (W.cnt, W.tot, W.n1, W.n2, W.n3))
     ok &= bool(np.array_equal(old.W.nk, W.nk))
     print("  counts of counts       %s" % ("the same" if np.array_equal(old.W.nk, W.nk) else "DIFFERENT"))
-    g = G[0]
     ok &= same_table("sums over a kind", old.gkeys, (old.gsum, old.g1, old.g2, old.g3), g[0], g[1:5])
     ok &= bool(np.array_equal(old.usum, g[5]))
     print("  sums, no context       %s" % ("the same" if np.array_equal(old.usum, g[5]) else "DIFFERENT"))
@@ -560,9 +735,14 @@ def check(words_n, C):
                      K.keys, (K.cnt, K.tot, K.n1, K.n2, K.n3))
     ok &= bool(np.array_equal(old.knk[0], K.nk))
     print("  their counts of counts %s" % ("the same" if np.array_equal(old.knk[0], K.nk) else "DIFFERENT"))
-    # the same scores, read through the sorted tables
+    # the same scores: fold.py's scoring through the sorted tables, and the scoring on the device
     seg = held[:200_000]
     a = old.score_ids(seg)
+    t0 = time.time()
+    m = Counter(words, old.kind[:len(words)], old.endings, w, G[0], Kd, old.is_end)
+    c = m.score(seg, np.array([(0, 1, len(seg))]))[1:]
+    sync()
+    t_dev = time.time() - t0
     old.W = W
     old.gkeys, old.gsum, old.g1, old.g2, old.g3, old.usum = g
     old.K = K
@@ -572,6 +752,10 @@ def check(words_n, C):
     same = np.array_equal(a, b)
     print("  scores of %d held-out words: %s (%.4f bits per word, %.1f s through the sorted tables)" % (
         len(a), "the same to the last bit" if same else "DIFFERENT, largest gap %.3g" % np.abs(a - b).max(), -a.mean(), time.time() - t0))
+    gap = float(np.abs(a - c).max())
+    print("  scored on the device: %s (largest gap %.3g bits on one word, %.1f s)" % (
+        "the same to the last bit" if gap == 0 else ("the same to 12 places" if gap < 1e-12 else "DIFFERENT"), gap, t_dev))
+    same = same and gap < 1e-9
     print("ALL THE SAME" if ok and same else "NOT THE SAME")
 
 
