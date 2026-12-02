@@ -200,13 +200,13 @@ class Ratio:
 
     SIZES = (16, 64)
 
-    def __init__(self, model, train, a=2.0, a_pair=2.0, w2=1.0, w34=1.0, wfar=0.5, reach=8, bits=26, tables=None, pool=0):
+    def __init__(self, model, train, a=2.0, a_pair=2.0, w2=1.0, w34=1.0, wfar=0.5, reach=8, bits=26, tables=None, pool=0, near=2):
         assert len(model.lam) == 1, "kinds only"
         self.m = model
         self.ids = model.ids
         C = self.C = model.C
         assert C <= 400
-        self.grp = model.gmap[2, :C].astype(np.int32)
+        self.grp = model.gmap[near, :C].astype(np.int32)   # the nearest kind as the votes see it: 16 groups (2) or 64 (1)
         self.a, self.w2, self.w34, self.wfar = a, w2, w34, wfar
         if tables is None:
             import kinds as K

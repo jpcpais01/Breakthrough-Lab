@@ -1,0 +1,14 @@
+kinds only: 5.4866 bits per kind | probe 0.584 | near 0.91  adj 0.62  far 0.22 | far by noun: rare 0.21 mid 0.21 common 0.23
+counted in 7 s (classes of the next kind: (64,))
+    classes: dog 55  dogs 28  cat 55  cats 28  boy 55  boys 28
+    classes: is 57  are 7  was 53  were 7  runs 58  run 23
+    classes: this 30  these 30  that 62  those 30  a 40  the 35
+a 2 a_pair 2 w2 0.5 w34 0.3 wfar 0.3 classes 64 near 64: 5.3541 bits per kind | probe 0.598 | near 0.86  adj 0.67  far 0.27 | far by noun: rare 0.27 mid 0.26 common 0.28 | 11 s
+    gap mean 0.505
+a 3 a_pair 2 w2 0.5 w34 0.3 wfar 0.3 classes 64 near 64: 5.3397 bits per kind | probe 0.585 | near 0.85  adj 0.66  far 0.25 | far by noun: rare 0.25 mid 0.23 common 0.26 | 10 s
+    gap mean 0.512
+a 2 a_pair 4 w2 0.5 w34 0.3 wfar 0.3 classes 64 near 64: 5.3581 bits per kind | probe 0.594 | near 0.86  adj 0.66  far 0.26 | far by noun: rare 0.26 mid 0.25 common 0.27 | 11 s
+    gap mean 0.513
+counted in 3 s (classes of the next kind: ())
+a 2 a_pair 2 w2 0.5 w34 0.3 wfar 0.3 classes none near 64: 5.3535 bits per kind | probe 0.570 | near 0.87  adj 0.60  far 0.23 | far by noun: rare 0.23 mid 0.21 common 0.26 | 9 s
+    gap mean 0.518

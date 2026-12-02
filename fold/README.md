@@ -37,6 +37,11 @@ one). It predicts better than every other counting model of the night, 7.31 bits
 against 7.45 for kinds only, for 3 more seconds of counting, and with the cache 7.06, where
 the transformer arrives after about 230 core-minutes. The grammar probes do not move.
 
+A sixth, same judging: `ratio.py` with classes (the long context is asked only for a coarse
+class of the next kind). The adjective probe rises from 0.62 to 0.69 at no cost in
+prediction; the line was 0.75. `tests/hole_counts.py` counts how often the text shows the
+hole that the exam asks about: 30 places in 9.8M words, one with a full stop.
+
 ## Run it
 
 ```
@@ -51,6 +56,8 @@ python far.py --alpha 30 --half dev                           # far words vote
 python rest.py --minutes 15 --layers 2 --drop 0.25 --half dev # count the floor, learn the rest
 python tests/product_look.py p1 2 0.4 8 0.3                   # product back-off
 python tests/ratio_bits.py 2,2,0.5,0.3,0.3 1000               # chain of ratios: bits per word, with a cache, read alone
+python tests/ratio_test.py 2,2,0.5,0.3,0.3 3,2,0.5,0.3,0.3,64 # chain without and with 64 classes: bits per kind and probes
+python tests/hole_counts.py                                   # is the hole in the text at all?
 python tests/alone_bits.py kinds                              # bits per word, every sentence read alone
 python tests/alone_bits.py gpt main                           # the same for the transformer
 ```

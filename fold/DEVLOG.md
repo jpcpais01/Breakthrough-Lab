@@ -746,3 +746,14 @@ What the last three hours add to "where the night ends":
 - Holes are not learnable from this text by any reader of surface counts.
 - The one thing left on the table for a new idea is narrower than at 12:49: a place to keep
   what a word has opened until another word closes it. Nothing tonight had one.
+
+**Two checks behind the last statements (13:36 UTC).**
+- "these" + a word like "big" + a kind of the singular class: 11 places in the training
+  text, none followed by a sentence end, and every one has its plural head one or two words
+  later ("these big girl pants .", "these little baby ones .", "these damn cookie crumbs
+  ."). With a kind of the plural class: 100 places, 43 followed by a sentence end. For any
+  kind in the group of "big": 19 and 0 against 208 and 99. The text obeys the rule without
+  exception; it is the rule "the next word is plural" that is wrong.
+- Letting the votes see the nearest kind in 64 groups instead of 16 (so that a far "these"
+  could veto a full stop after a singular noun): adjective probe 0.66 to 0.67, bits 5.340
+  to 5.358. Nothing. The tests of the night end here.
