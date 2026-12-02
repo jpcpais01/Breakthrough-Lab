@@ -1906,3 +1906,39 @@ over the line, about 5 to 6 minutes: counting 45 s, tables 29 s, and per counter
 of the card's pass (not known; 30 to 60 s is my guess) and the word part on 7.65 cores
 (about 90 s, from step 1's processor seconds). If so, run 2 says what the kind part alone
 is worth in less time, and the word part is the next thing to speed up or thin out.
+
+**Hidden layer, line 1 (23:01 UTC): passed.** Kind part only, 399 kinds, held-out bits per
+word (counter alone 7.4523), each quarter a different quarter of the 9.8M words, so four of
+them are one pass over the text:
+
+| | first quarter | second | third | fourth |
+|---|---|---|---|---|
+| rows alone (in batches) | 7.2964 | | | |
+| rows and 128 hidden units | 7.2774 | 7.2376 | 7.2125 | 7.1943 |
+| 128 hidden units, no rows | 7.2902 | 7.2544 | | |
+
+The line was 7.295 after the first quarter. After the whole text the kind part with the
+hidden layer stands at 7.194; the spotter of this evening, kind part and word part
+together, had 7.203 after its pass. On 4 cores a quarter takes 82 s with the rows and 48 s
+without. Two runs of the grid (512 units; a larger step) were lost to the memory limit when
+I ran a second job beside them; they are run again after the exam look.
+
+**Hidden layer, line 2 (23:13 UTC; one look at the open half): 61.18 with the kind part
+alone, against 59.87 for the rows alone and 58.51 for the counter. The line was 60.6.**
+One counter of 399 kinds, 9.8M words, 128 hidden units next to the rows, two passes
+(289 s and 293 s by the clock on 4 cores). For scale: the spotter of this evening with
+both its parts had 60.80 on this counter.
+- Held-out bits per word: 7.1936 after the first pass, 7.1862 after the second. As it
+  learned, the second pass went from 5.08 to 4.83 bits per kind: it is learning the text
+  by heart (the left-out sighting protects the counter's counts, not the net's own
+  weights), so a second pass over 9.8M words buys little. More text should buy more.
+- The four adjective families: 59.8 to 62.2, 53.4 to 58.8, 60.0 to 63.2, 54.2 to 63.0, a
+  mean of +4.95 where I asked for +5. So the hidden layer does not fix them either; they
+  move about as much as with the rows alone. That part of my reading was wrong.
+- Up most against the counter: adjective_1 +8.8, sentential negation scope +7.0, ellipsis 2
+  +7.2, distractor relative clause +7.4, only scope +7.6, matrix question licensor +7.0.
+  Down: determiner-noun irregular 1 and 2 by 3.6 and 2.8, gender 2.6, npi_present_1 4.0.
+- Not moved, as expected without the word part: herself/themselves (42.8 to 46.2; the two
+  words are of one kind), "only" as licensor.
+Numbers: `runs/deep_128_1_2.json`. Next: the same on the card on 100M words, with the word
+part beside it.

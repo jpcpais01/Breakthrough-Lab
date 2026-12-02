@@ -6,7 +6,8 @@ part on the card too (spot_card.py), its word part on the pod's cores at the sam
 
     SPOT_PARTS   3 = kind part and word part (default), 2 = kind part only
     SPOT_BATCH   words per batch on the card (default 8192)
-    SPOT_HIDDEN  hidden units next to the rows (default 0 = the rows alone)
+    SPOT_HIDDEN  hidden units next to the rows (default 0 = the rows alone); SPOT_ROWS=0 drops the rows' own weights
+    SPOT_PASSES  passes of the kind part (default 1; each takes the next words); SPOT_WPASSES, SPOT_WSTEP for the word part
     SPOT_WARM    words of an untimed first go that compiles everything (default 2000000; 0 = none)
 
 The clock (RACE.md): from putting the text on the card to the end of the last pass, counters one
@@ -29,7 +30,10 @@ PARTS = int(os.environ.get("SPOT_PARTS", "3"))
 BATCH = int(os.environ.get("SPOT_BATCH", "8192"))
 HIDDEN = int(os.environ.get("SPOT_HIDDEN", "0"))
 HLR = float(os.environ.get("SPOT_HLR", "0.002"))
-PASSES = int(os.environ.get("SPOT_PASSES", "1"))
+PASSES = int(os.environ.get("SPOT_PASSES", "1"))       # passes of the kind part on the card
+WPASSES = int(os.environ.get("SPOT_WPASSES", "1"))     # passes of the word part on the cores
+WSTEP = int(os.environ.get("SPOT_WSTEP", "1"))         # the word part learns from every (step x WSTEP)th word
+ROWS = int(os.environ.get("SPOT_ROWS", "1"))           # with a hidden layer: keep the rows' own weights next to it
 WARM = int(os.environ.get("SPOT_WARM", "2000000"))
 
 
@@ -55,7 +59,7 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
     W = w.table() if (PARTS & 1 or score) else None
     t_table = time.time() - t0 - t_shared
     res = {"tag": tag, "words": n, "counters": Cs, "step": step, "cores": threads, "device": str(dev), "lr": LR, "a0": A0,
-           "parts": PARTS, "batch": BATCH, "hidden": HIDDEN, "passes": PASSES,
+           "parts": PARTS, "batch": BATCH, "hidden": HIDDEN, "passes": PASSES, "word_passes": WPASSES, "word_step": WSTEP, "rows": ROWS, "hidden_lr": HLR,
            "seconds_shared": t_shared, "seconds_word_table_to_host": t_table, "per": {}}
     base_e, mine_e, base_h, mine_h = [], [], [], []
     for C in Cs:
@@ -86,8 +90,8 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
             t_host = time.time() - t2
 
             def word_part():
-                for _ in range(PASSES):
-                    word_stats[0] = sp.learn(train, starts, lr=LR, klr=LR, step=step, threads=threads)
+                for _ in range(WPASSES):
+                    word_stats[0] = sp.learn(train, starts, lr=LR, klr=LR, step=step * WSTEP, threads=threads)
             th = threading.Thread(target=word_part)
         t3 = time.time()
         if th is not None:
@@ -97,11 +101,13 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
         t_lay = time.time() - t3
         Wk = Ak = None
         net = None
-        for ps in range(PASSES):
+        for ps in range(PASSES):                    # each pass takes the next words: with every 4th word, four passes read all of them once
+            pl = places + (ps % step)
+            pl = pl[pl < n]
             if HIDDEN:
-                net, st = SC.learn_deep(lay, sym, sent, places, hidden=HIDDEN, lr=LR, lr2=HLR, a0=A0, batch=BATCH, net=net)
+                net, st = SC.learn_deep(lay, sym, sent, pl, hidden=HIDDEN, lr=LR, lr2=HLR, a0=A0, batch=BATCH, net=net, linear=bool(ROWS))
             else:
-                Wk, Ak, st = SC.learn(lay, sym, sent, places, lr=LR, a0=A0, batch=BATCH, W=Wk, A=Ak)
+                Wk, Ak, st = SC.learn(lay, sym, sent, pl, lr=LR, a0=A0, batch=BATCH, W=Wk, A=Ak, warm=256 if ps == 0 else BATCH)
         sync()
         t_card = time.time() - t3
         if th is not None:
