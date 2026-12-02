@@ -710,3 +710,39 @@ Same settings of the chain (2, 2, 0.5, 0.3, 0.3), second half of the held-out te
   is never seen is the full stop after it. So the missing knowledge is not "these wants a
   plural next" but "these is still waiting for its plural": a far word opens something that
   a later word closes, and the model has no place to keep that.
+
+## The last hour: a test I did not run, and a count instead (13:32 UTC)
+
+The trace suggested one more step: let a far word be described by its own neighbour before
+it votes ("that" after a verb is not "that" after a noun), the first step of depth. Before
+building it I counted what it could find (`tests/hole_counts.py`, training text, no model).
+The frame of my holes probe is "i know what the dog found ." against "i know that the dog
+found .".
+
+| in the 9.8M training words | places | then a full stop | then a question mark |
+|---|---|---|---|
+| what, and a verb like "found" three places later | 396 | 4.5% | 24.7% |
+| that, and a verb like "found" three places later | 760 | 6.6% | 3.3% |
+| a verb like "know", what, a verb like "found" three later | 30 | 3.3% (one place) | 13.3% |
+| a verb like "know", that, a verb like "found" three later | 26 | 0% | 3.8% |
+
+- In the form the exam asks for, the hole is almost not in the text: 30 places against 26,
+  and one full stop against none. A full stop is even a little MORE common after "that ...
+  found" (relative clauses: "the bone that the dog found .") than after "what ... found"
+  (which mostly ends in a question mark).
+- With "." and "?" taken as one thing, "what" is followed by the end 29% of the time and
+  "that" 10%: about 1.6 bits. The kinds model prefers "that" by 6.3 bits. So even the right
+  abstraction gives a quarter of what the pair needs, at this amount of text.
+- This is why no method moved the holes tonight, and why the transformer is at 0.64 on
+  them after 13.5 core-hours. It is not a matter of the counting rule. I did not build the
+  seventh exploration: its best case is those 1.6 bits.
+
+What the last three hours add to "where the night ends":
+- Counting by products predicts better (7.45 to 7.31 bits per word in 3 seconds) and does
+  not move grammar.
+- Backing off on the side of the next word (classes) moves agreement across an adjective
+  from 0.62 to 0.69 at no cost. The far word's vote reaches the kind (kind part 0.74); the
+  exact neighbour outweighs it, and the true rule is about a head that may come later.
+- Holes are not learnable from this text by any reader of surface counts.
+- The one thing left on the table for a new idea is narrower than at 12:49: a place to keep
+  what a word has opened until another word closes it. Nothing tonight had one.
