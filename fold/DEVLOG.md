@@ -1175,3 +1175,26 @@ counters on 30M words in 17 s and on 100M words in 41 s, checked to the last bit
 the slow one; a race harness that runs both sides on one pod by stages (`pod/race.py`,
 `pod/pair.py`); and the lesson of 18:35 (check pieces per word before trusting a
 transformer baseline on new text).
+
+## The pair, paradigm by paradigm (19:28 UTC): a correction to the line above
+
+"What it knows is a part of what the transformer learns" is too strong. The table by
+paradigm (`runs/race_a40/per_paradigm.csv`) says the two differ a great deal: the counter
+is ahead of the 17-minute transformer by 3 points or more on 19 of 67 paradigms (islands,
+irregular nouns, what a verb takes; 82.9 against 44.2 on one island paradigm) and behind
+by 3 or more on 34 (a licensor, an antecedent, a missing noun; 47.0 against 96.6 on the
+worst). The better of the two per paradigm, chosen with the answers in hand, is 69.06
+against 66.19.
+
+The plain sum cannot use this: it keeps 7.0 of the counter's 10.1 where the counter leads
+and gives up 4.9 of 13.1 where it trails, +2.29 against -2.64 over all paradigms. Using
+it would need something that says, sentence by sentence, which of the two to believe. At
+most that is worth 2.9 points here, and the transformer gains 1.9 by itself from 4 to 17
+minutes. Not built.
+
+Lesson: an overall score that does not move says nothing about whether two models know
+the same things. Look paradigm by paradigm before writing the reading.
+
+The pod's part is over: the Remote Control session is ended and João has been told he can
+stop the pod. Everything used in these notes is in `runs/race_a40/`.
+

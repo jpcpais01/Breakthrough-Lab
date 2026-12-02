@@ -265,9 +265,11 @@ to 1.5 beside the 4-minute one and by 0.2 to 1.0 beside the 17-minute one. So "b
   (58.42 against 52.42), but worse than the counter by itself (62.53). A weak partner
   drags a better one down in a plain sum.
 
-**Reading.** What the counter knows about this exam, the transformer has learned by itself
-within its first minute or two. The counter is not a second kind of knowledge that a
-trained network lacks. It is the same knowledge, reached faster and then left behind.
+**Reading (first written 19:22; the second and third sentences are too strong, see "The
+pair, paradigm by paradigm" below).** What the counter knows about this exam, the
+transformer has learned by itself within its first minute or two. The counter is not a
+second kind of knowledge that a trained network lacks. It is the same knowledge, reached
+faster and then left behind.
 
 **The counters ran once more for this test, and they moved.** 30M words: 60.94 (the
 race: 61.32, 61.02, 61.05; four runs, mean 61.08). 100M words: 62.53 (the race: 62.11; two
@@ -276,3 +278,39 @@ same as the earlier tripling. Line 2 was judged on the race's one run, as the ru
 and stays "still rising, more slowly"; a mark set 0.4 above and 0.4 below one run cannot be
 read from one run when two runs differ by 0.42. That is a fault of the line I wrote, and
 the honest reading is: about +1.2 for 3.3 times the text, with 0.3 either way.
+
+## The pair, paradigm by paradigm (added 19:28 UTC, after the result; table in `runs/race_a40/per_paradigm.csv`)
+
+The overall score hides a large difference. Counter = mean of its two 100M-word runs,
+transformer = the 17-minute one, 67 paradigms, test half.
+
+| | paradigms | examples (counter against transformer) |
+|---|---|---|
+| counter ahead by 3 points or more | 19 | left_branch_island_echo_question 82.9 against 44.2, sentential_subject_island 49.1 against 30.8, adjunct_island 68.1 against 54.2, determiner_noun_agreement_irregular_1 88.5 against 76.2, intransitive 60.5 against 50.4 |
+| within 3 points | 14 | |
+| counter behind by 3 points or more | 34 | only_npi_licensor_present 47.0 against 96.6, anaphor_number_agreement 47.5 against 94.2, ellipsis_n_bar_2 50.8 against 79.8, anaphor_gender_agreement 41.3 against 69.2, principle_A_c_command 52.0 against 73.0 |
+
+- **The two do not know the same things.** Taking the better of the two on each paradigm
+  gives 69.06 against the transformer's 66.19. That is not a model: it chooses with the
+  answers in hand, and choosing the larger of two noisy numbers flatters it a little
+  (about 500 sentences a paradigm, so two points of noise each).
+- **The plain sum cannot use the difference.** Where the pair test's counter is ahead (18
+  paradigms, by 10.1 on average) the pair keeps 7.0 of it. Where it is behind (32
+  paradigms, by 13.1 on average) the pair gives up 4.9. Over all 67 that is +2.29 gained
+  and -2.64 lost, net -0.35, which is the 65.84 against 66.19 above. The pair is above
+  both of its parts on 16 paradigms and below both on 4.
+- **So the corrected reading is:** the counter is ahead where a short stretch of words
+  decides (islands, irregular nouns, what a verb takes) and far behind where one word must
+  answer to another some distance away (a licensor, an antecedent, a missing noun). The
+  transformer has not "learned what the counter knows": at 17 minutes it is still at
+  44 on a paradigm the counter has at 83. But a sum cannot tell which of the two to
+  believe on a given sentence, and the counter is wrong with confidence on the far ones.
+- **What would be needed to use it:** something that says, sentence by sentence, which of
+  the two to believe, without seeing the exam. The most it could be worth here is the 2.9
+  points of the answers-in-hand figure, and the transformer by itself gains 1.9 by running
+  from 4 to 17 minutes. I did not build this, and I would not expect it to change the
+  picture.
+- One paradigm carries most of the 0.42 between the counter's two 100M-word runs:
+  only_npi_licensor_present, 35.0 in one and 59.0 in the other. The middle paradigm moves
+  1.4 points between the two runs.
+
