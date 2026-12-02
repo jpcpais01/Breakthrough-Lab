@@ -533,3 +533,55 @@ A quarter of a bit for two seconds of counting, about half of what the transform
 reading across sentences. Counting with kinds, the product and the cache stands at 7.10; the
 transformer passes that after about 105 of its 390 minutes (210 core-minutes against about
 1.7), and ends 0.6 bits lower.
+
+## The transformer's final numbers and the win line (12:40 UTC)
+
+25,119 steps in 405.5 minutes on 2 cores (811 core-minutes), 8.6 passes over the text.
+Held-out 6.485 bits per word. BLiMP dev 63.81. **BLiMP test, scored once: 63.83**
+(`runs/gpt_main_blimp_test.json`). Fold scored 58.77 there: **the win line is not met**, by
+5.1 points.
+
+| contestant | BLiMP test | BLiMP dev | held-out bits per word | processor time |
+|---|---|---|---|---|
+| 5-gram | 53.53 | 53.59 | 7.31 | 0.2 core-minutes |
+| Fold with folding off (kinds only) | 58.56 | 58.51 | 7.45 | 1.5 |
+| Fold | 58.77 | 59.02 | 7.41 | 15 |
+| transformer | 63.83 | 63.81 | 6.49 | 811 |
+
+**Family by family (`tests/compare_families.py`).** On dev the transformer is more than 5
+points ahead of kinds only in 29 families (+6.2 points of the mean), more than 5 behind in 6
+(-1.1), within 5 in 32. Largest leads: anaphor number agreement +35, ellipsis +30, the four
+families of a determiner and a noun across an adjective +19 to +29 (1.4 points of the mean
+together), words like "ever" and "any" +14 to +24, reflexives +9 to +18. Largest deficits:
+left-branch echo questions -26, irregular determiner-noun agreement -12, wh islands -10.
+Families below 45%: transformer 13, kinds only 23 (below 30%: 3 and 4). It still loses
+"what ... described ." against "that ... described ." at long distance 94% of the time.
+
+**The finished transformer on my probes (`tests/gpt_probe.py`).** near 0.97, adjective
+0.88, far agreement 0.52, holes 0.635 (kinds only: 0.91, 0.62, 0.22, 0.49). Its far
+agreement is lopsided: right 74 to 92% of the time when the head noun is plural, 17 to 35%
+when the head is singular and a plural noun stands near. It follows the plural, not the
+head.
+
+**The finished transformer, how far back it looks (`tests/alone_bits.py`,
+`tests/context_bits.py`, `tests/context_gain.py`).** With the text before in sight 6.485
+bits per word; every sentence alone 6.989 (all 21,870 held-out sentences; kinds only
+7.464). By sentence length, alone: under five words 6.14 against 6.14 for kinds only; five
+to nine 6.01 against 6.41; ten to fourteen 6.55 against 7.07; fifteen to nineteen 7.42
+against 7.96; twenty to twenty-four 7.93 against 8.47. On 1,500 sentences: one word in
+sight 8.316, two 7.653, four 7.289, eight 7.099, the whole sentence 6.993; kinds only 7.452.
+Of the gain beyond four words, 32% sits on words already said earlier in the sentence
+(13% of the later words), 32% on content nouns, 12% on the closing mark.
+
+## Where the night ends
+
+- Fold: kill line 2 not met (+0.2 for folding against 2). Dropped.
+- Kinds only is a class-based n-gram: 58.6 in 90 seconds, a score the transformer reaches
+  after about two core-hours.
+- Four follow-ups on kinds only, none at the line of 60.5: far vote 59.2, veto (no look),
+  product back-off 59.0, learned correction 59.9 and 60.2.
+- What the transformer's 13.5 core-hours buy over counting: half of its lead in prediction
+  is reading across sentences; on the same four words it leads by 0.16 bits per word; on the
+  exam its 5.3 points are spread over 29 families, with agreement across one adjective the
+  largest block.
+- All 12 looks at the dev half are used, and the test half was scored once per contestant.

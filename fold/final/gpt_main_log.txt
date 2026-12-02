@@ -32,3 +32,26 @@ pieces: train 11972370, held out 239297, vocab 8000 | parameters 5.24M
 {"step": 13500, "minutes": 216.40385890801747, "passes": 4.618634405719169, "train_bits_per_piece": 5.716895902915987}
 {"step": 14000, "minutes": 228.19511167605717, "passes": 4.789694939264323, "train_bits_per_piece": 5.69852445198547, "held_bits_per_word": 6.728156009798027}
 {"step": 14500, "minutes": 237.7175677259763, "passes": 4.960755472809478, "train_bits_per_piece": 5.681280718813885}
+{"step": 15000, "minutes": 245.69605615536372, "passes": 5.131816006354631, "train_bits_per_piece": 5.667485903708923}
+{"step": 15500, "minutes": 253.59342066049575, "passes": 5.302876539899786, "train_bits_per_piece": 5.647305751827187}
+{"step": 16000, "minutes": 261.52006816069286, "passes": 5.47393707344494, "train_bits_per_piece": 5.618121406983693, "held_bits_per_word": 6.65058669486121}
+{"step": 16500, "minutes": 269.5334848483404, "passes": 5.644997606990095, "train_bits_per_piece": 5.613451791145707}
+{"step": 17000, "minutes": 277.2966375509898, "passes": 5.816058140535249, "train_bits_per_piece": 5.588906222899177}
+{"step": 17500, "minutes": 285.08842571576434, "passes": 5.987118674080404, "train_bits_per_piece": 5.584133581198157}
+{"step": 18000, "minutes": 292.9069281419118, "passes": 6.158179207625558, "train_bits_per_piece": 5.584164231946193, "held_bits_per_word": 6.5900303795830935}
+{"step": 18500, "minutes": 300.86348224480946, "passes": 6.329239741170713, "train_bits_per_piece": 5.559001950424004}
+{"step": 19000, "minutes": 308.75098592440287, "passes": 6.500300274715866, "train_bits_per_piece": 5.546121539556456}
+{"step": 19500, "minutes": 316.8745019475619, "passes": 6.671360808261021, "train_bits_per_piece": 5.527041677640493}
+{"step": 20000, "minutes": 324.58207360903424, "passes": 6.842421341806175, "train_bits_per_piece": 5.518958845270409, "held_bits_per_word": 6.552415721515141}
+{"step": 20500, "minutes": 332.4997218132019, "passes": 7.01348187535133, "train_bits_per_piece": 5.516454432532684}
+{"step": 21000, "minutes": 340.3166335741679, "passes": 7.184542408896484, "train_bits_per_piece": 5.509480214088675}
+{"step": 21500, "minutes": 348.1506875475248, "passes": 7.355602942441639, "train_bits_per_piece": 5.495231545711183}
+{"step": 22000, "minutes": 356.0331863641739, "passes": 7.526663475986793, "train_bits_per_piece": 5.485477149979818, "held_bits_per_word": 6.518268689339949}
+{"step": 22500, "minutes": 364.0842076857885, "passes": 7.697724009531948, "train_bits_per_piece": 5.476691931520514}
+{"step": 23000, "minutes": 372.0587198694547, "passes": 7.868784543077101, "train_bits_per_piece": 5.490850549782013}
+{"step": 23500, "minutes": 379.96034905910494, "passes": 8.039845076622257, "train_bits_per_piece": 5.478303839603656}
+{"step": 24000, "minutes": 387.83059645493825, "passes": 8.21090561016741, "train_bits_per_piece": 5.479374928291173, "held_bits_per_word": 6.506759982617479}
+{"step": 24500, "minutes": 395.891836977005, "passes": 8.381966143712566, "train_bits_per_piece": 5.47110611663417}
+{"step": 25000, "minutes": 403.67163335084916, "passes": 8.55302667725772, "train_bits_per_piece": 5.479438738670157}
+{"step": 25119, "minutes": 405.5267937461535, "passes": 8.593739084241466, "train_bits_per_piece": 5.481682223902709, "held_bits_per_word": 6.505798455812116}
+final: held-out 6.485 bits/word, BLiMP dev 0.6381
