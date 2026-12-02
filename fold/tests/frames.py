@@ -27,10 +27,36 @@ def frames(model, train, words, per=150, seed=0, log=print):
             log("%-5s %.2f  kind %+6.2f  word %+6.2f   %s  /  %s" % (gname, ok / len(pick), mk / len(pick), mw / len(pick), good, bad))
 
 
-if __name__ == "__main__":
-    fsym, starts, words = D.full_stream()
-    train, held = D.split(fsym, starts)
-    model = F.Fold(train, words, C=400, rules=None, witnesses=F.WITNESSES, bits_k=25)
-    model.product = True
-    model.lam = np.array([.4, .4, .4, .4])
-    frames(model, train, words)
+VT = ("found", "took", "bought", "broke", "made", "liked", "wanted", "brought", "lost", "kept", "used", "loved")
+MX = ("i know", "she knew", "he remembered", "they forgot", "we know", "he knows")
+GAP = (
+    ("{m} what the {s} {v} .", "{m} that the {s} {v} ."),
+    ("{m} that the {s} {v} the {s2} .", "{m} what the {s} {v} the {s2} ."),
+    ("{m} what the {s} had {v} .", "{m} that the {s} had {v} ."),
+    ("{m} that the {s} had {v} the {s2} .", "{m} what the {s} had {v} the {s2} ."),
+    ("{m} what the {a} {s} near the {s2} had {v} .", "{m} that the {a} {s} near the {s2} had {v} ."),
+    ("{m} that the {a} {s} near the {s2} had {v} the {s2} .", "{m} what the {a} {s} near the {s2} had {v} the {s2} ."),
+)
+
+
+def gaps(model, train, words, per=150, seed=0, log=print):
+    """Does the model know that 'what' leaves a hole and 'that' does not? Mirror pairs: always
+    preferring one of the two words scores 50%."""
+    nouns = PR.number_nouns(train, words)
+    rng = np.random.RandomState(seed)
+    common = [n for n in nouns if n[2] >= 300]
+    tot = []
+    for good, bad in GAP:
+        ok = 0
+        for _ in range(per):
+            n1 = common[rng.randint(len(common))]
+            n2 = common[rng.randint(len(common))]
+            f = dict(s=words[n1[0]], s2=words[n2[0]], a=PR.ADJ[rng.randint(len(PR.ADJ))], v=VT[rng.randint(len(VT))],
+                     m=MX[rng.randint(len(MX))])
+            g = model.score_words(["."] + good.format(**f).split()).sum()
+            b = model.score_words(["."] + bad.format(**f).split()).sum()
+            ok += g > b
+        tot.append(ok / per)
+        log("gap   %.2f   %s  /  %s" % (ok / per, good, bad))
+    log("gap mean %.3f" % np.mean(tot))
+    return float(np.mean(tot))

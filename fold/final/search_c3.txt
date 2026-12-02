@@ -1,0 +1,231 @@
+  round 1: 11594 pairs seen 100 times or more, 4756 keep the company of some kind; 7 s
+        47483  [of/nukem/cem] [the/london's/pascal's] -> [of/nukem/cem]
+        28400  [,/—] [and] -> [,/—]
+        24362  [do] [you/cha/yall] -> [you/cha/yall]
+        18533  [the/london's/pascal's] [table/train/floor] -> [her/thee/ariel's]
+        13891  [and] [the/london's/pascal's] -> [and]
+        13565  [the/london's/pascal's] [car/ball/box] -> [it/everything/hers]
+        13078  [are/aren't/weren't] [you/cha/yall] -> [you're]
+        12719  [to] [provide/produce/create] -> [to]
+        11800  [your/our/yer] [head/hand/hair] -> [it/everything/hers]
+        11065  [the/london's/pascal's] [american/national/european] -> [american/national/european]
+        10922  [the/london's/pascal's] [cat/dog/fish] -> [somebody/everybody/someone]
+        10857  [the/london's/pascal's] [uk/1970s/1980s] -> [europe/england/germany]
+        10791  [is/proves] [that/frannie/thumbkin] -> [is/proves]
+        10514  ["/“/”] [,/—] -> [,/—]
+         9772  [end/rest/battle] [of/nukem/cem] -> [following/above/below]
+         9726  [did] [you/cha/yall] -> [you/cha/yall]
+         9548  [going/trying/supposed] [to] -> [gonna]
+         9538  [i/dya/whadaya] [think/guess/bet] -> [because/maybe/cause]
+         9494  [can/who'll/guy'll] [you/cha/yall] -> [can/who'll/guy'll]
+         9362  [a] [cat/dog/fish] -> [child/lily/grandma]
+         9319  [)/vs/est] [,/—] -> [,/—]
+         9094  [i/dya/whadaya] [don't/doncha/donchou] -> [i/dya/whadaya]
+         9055  [in] [1990/1992/1995] -> [himself/itself/themselves]
+         8800  [it/everything/hers] [is/proves] -> [is/proves]
+         8434  [by] [the/london's/pascal's] -> [by]
+  round 1, winners together: 4756 new folds, gain 0.0441 bits per word, 78 lose and go; 105 s
+  round 1, winners together: 4678 new folds, gain 0.0477 bits per word, 18 lose and go; 201 s
+  round 1, winners together: 4660 new folds, gain 0.0484 bits per word, 5 lose and go; 291 s
+  after round 1: 4655 rules, gain 0.0485 bits per word on the unseen half; 385 s
+  round 2: 12316 pairs seen 100 times or more, 4401 keep the company of some kind; 388 s
+        37050  [in] [the/london's/pascal's] -> ['/’/mac]
+        24599  [do] [you/cha/yall] -> [you/cha/yall]
+        19672  [to] [the/london's/pascal's] -> [or/nor/plus]
+        19577  [,/—] [the/london's/pascal's] -> ['/’/mac]
+        16071  [thank/what're/where'd] [you/cha/yall] -> [you/cha/yall]
+        14280  [on/underneath/beside] [the/london's/pascal's] -> ['/’/mac]
+        13218  [life/god/jesus] [of/nukem/cem] -> [following/above/below]
+        12447  [europe/england/germany] [,/—] -> [general/total/particular]
+        11961  [began/continued/started] [to] -> [only/approximately/nearly]
+        11117  [for/without/fer] [the/london's/pascal's] -> [for/without/fer]
+        11081  [during/under/within] [the/london's/pascal's] -> [whose/today's/god's]
+        10534  [a] [little/big/tiny] -> [little/big/tiny]
+        10450  [did] [you/cha/yall] -> [you/cha/yall]
+        10391  [following/above/below] [the/london's/pascal's] -> [following/above/below]
+        10212  [non/al/mid] [-/‑/abdur] -> ['/’/mac]
+         9814  [the/london's/pascal's] [following/above/below] -> [following/above/below]
+         9294  [i'll/we'll/you'll] [go/talk/tinkle] -> [mommy/daddy/mama]
+         9049  [it/everything/hers] [is/proves] -> [it/everything/hers]
+         9029  [the/london's/pascal's] [end/rest/battle] -> [end/rest/battle]
+         8385  [it's/everything's/tomorrow's] [a] -> [mommy's/daddy's/mama's]
+         8338  [of/nukem/cem] [europe/england/germany] -> [himself/itself/themselves]
+         8171  [included/received/provided] [the/london's/pascal's] -> [included/received/provided]
+         8097  [works/features/remains] [and] -> [works/features/remains]
+         7864  [from/against/towards] [the/london's/pascal's] -> ['/’/mac]
+         7589  [i'll/we'll/you'll] [make/read/find] -> [turn/open/try]
+  round 2, winners together: 4401 new folds, gain 0.0311 bits per word, 414 lose and go; 488 s
+  round 2, winners together: 3987 new folds, gain 0.0445 bits per word, 168 lose and go; 589 s
+  round 2, winners together: 3819 new folds, gain 0.0480 bits per word, 70 lose and go; 691 s
+  after round 2: 8404 rules, gain 0.0491 bits per word on the unseen half; 793 s
+  round 3: 11770 pairs seen 100 times or more, 3221 keep the company of some kind; 795 s
+        29021  [following/above/below] [the/london's/pascal's] -> [following/above/below]
+        24337  [do] [you/cha/yall] -> [you/cha/yall]
+        22959  [in] [the/london's/pascal's] -> [whose/today's/god's]
+        21261  [you/cha/yall] [go/talk/tinkle] -> [uh/um/yummy]
+        16412  [thank/what're/where'd] [you/cha/yall] -> [you/cha/yall]
+        15404  [we] [go/talk/tinkle] -> [uh/um/yummy]
+        14760  [i'll/we'll/you'll] [go/talk/tinkle] -> [uh/um/yummy]
+        11746  [death/son/career] [,/—] -> [death/son/career]
+        11697  [turn/open/try] [the/london's/pascal's] -> [mommy's/daddy's/mama's]
+        11628  [you/cha/yall] [fall/live/run] -> [uh/um/yummy]
+        10705  [during/under/within] [the/london's/pascal's] -> [whose/today's/god's]
+        10680  [himself/itself/themselves] [and] -> [;]
+        10600  [on/underneath/beside] [the/london's/pascal's] -> ['/’/mac]
+        10294  [did] [you/cha/yall] -> [you/cha/yall]
+         9562  [n/m/r] [é/á/ö] -> []/[/citizen]
+         9542  [between/among/amongst] [the/london's/pascal's] -> [between/among/amongst]
+         8997  [that's/this's/dere's] [a] -> [mommy's/daddy's/mama's]
+         8797  [a] [little/big/tiny] -> [little/big/tiny]
+         8647  [i'll/we'll/you'll] [make/read/find] -> [got/putcher/gotcher]
+         8024  [you/cha/yall] [eat/throw/drink] -> [uh/um/yummy]
+         7845  [for/without/fer] [the/london's/pascal's] -> ['/’/mac]
+         7828  [we] [make/read/find] -> [got/putcher/gotcher]
+         7745  [at] [the/london's/pascal's] -> ['/’/mac]
+         7442  [included/received/provided] [the/london's/pascal's] -> [included/received/provided]
+         6878  [general/total/particular] [the/london's/pascal's] -> [general/total/particular]
+  round 3, winners together: 3221 new folds, gain 0.0254 bits per word, 426 lose and go; 894 s
+  round 3, winners together: 2795 new folds, gain 0.0388 bits per word, 180 lose and go; 984 s
+  round 3, winners together: 2615 new folds, gain 0.0429 bits per word, 70 lose and go; 1077 s
+  after round 3: 10949 rules, gain 0.0439 bits per word on the unseen half; 1170 s
+  round 4: 11216 pairs seen 100 times or more, 2776 keep the company of some kind; 1172 s
+        26354  [following/above/below] [the/london's/pascal's] -> [following/above/below]
+        24347  [do] [you/cha/yall] -> [you/cha/yall]
+        19708  [in] [the/london's/pascal's] -> [each/every/per]
+        16486  [thank/what're/where'd] [you/cha/yall] -> [you/cha/yall]
+        15828  [death/son/career] [,/—] -> [death/son/career]
+        14168  [between/among/amongst] [the/london's/pascal's] -> [between/among/amongst]
+        13064  [turn/open/try] [the/london's/pascal's] -> [mommy's/daddy's/mama's]
+        10687  [to] [the/london's/pascal's] -> [similar/further/related]
+        10533  [non/al/mid] [-/‑/abdur] -> [each/every/per]
+        10347  [did] [you/cha/yall] -> [you/cha/yall]
+        10232  [during/under/within] [the/london's/pascal's] -> [each/every/per]
+        10046  [n/m/r] [é/á/ö] -> [c/b/u]
+         9314  [on/underneath/beside] [the/london's/pascal's] -> [each/every/per]
+         9237  [one/shrek/giya] [of/nukem/cem] -> []/[/citizen]
+         9115  [i'll/we'll/you'll] [go/talk/tinkle] -> [go/talk/tinkle]
+         9024  [you/cha/yall] [have/seem/prefer] -> [got/putcher/gotcher]
+         8191  [100/50/40] [,/—] -> []/[/citizen]
+         8162  [mommy's/daddy's/mama's] [cat/dog/fish] -> [cat/dog/fish]
+         7638  [relationship/relations/deal] [,/—] -> [relationship/relations/deal]
+         7624  [at] [the/london's/pascal's] -> [each/every/per]
+         7149  [death/son/career] [and] -> [between/among/amongst]
+         6585  [we] [go/talk/tinkle] -> [sit/stay/stand]
+         5998  [general/total/particular] [the/london's/pascal's] -> [general/total/particular]
+         5777  [what/pushpa/oppa] [else/happened/happens] -> [what/pushpa/oppa]
+         5764  [turn/open/try] [this/dis/whichever] -> [turn/open/try]
+  round 4, winners together: 2776 new folds, gain 0.0192 bits per word, 422 lose and go; 1265 s
+  round 4, winners together: 2354 new folds, gain 0.0353 bits per word, 169 lose and go; 1358 s
+  round 4, winners together: 2185 new folds, gain 0.0387 bits per word, 69 lose and go; 1450 s
+  after round 4: 13065 rules, gain 0.0396 bits per word on the unseen half; 1542 s
+  round 5: 9760 pairs seen 100 times or more, 1515 keep the company of some kind; 1544 s
+        24415  [following/above/below] [the/london's/pascal's] -> [following/above/below]
+        24281  [do] [you/cha/yall] -> [you/cha/yall]
+        18368  []/[/citizen] []/[/citizen] -> [taken/derived/spread]
+        17824  [in] [the/london's/pascal's] -> [each/every/per]
+        16612  [thank/what're/where'd] [you/cha/yall] -> [you/cha/yall]
+        13967  [between/among/amongst] [the/london's/pascal's] -> [between/among/amongst]
+        13024  [death/son/career] [,/—] -> [death/son/career]
+        12521  [turn/open/try] [the/london's/pascal's] -> [mommy's/daddy's/mama's]
+        11161  [mommy's/daddy's/mama's] [cat/dog/fish] -> [cat/dog/fish]
+        10295  [did] [you/cha/yall] -> [you/cha/yall]
+         8217  [on/underneath/beside] [the/london's/pascal's] -> [each/every/per]
+         7841  [each/every/per] []/[/citizen] -> []/[/citizen]
+         7606  []/[/citizen] [himself/itself/themselves] -> []/[/citizen]
+         7204  [each/every/per] [following/above/below] -> [supported/influenced/directed]
+         7144  [at] [the/london's/pascal's] -> [each/every/per]
+         6666  [take/bring/keep] [the/london's/pascal's] -> [mommy's/daddy's/mama's]
+         6573  [i'll/we'll/you'll] [go/talk/tinkle] -> [go/talk/tinkle]
+         6310  [we] [go/talk/tinkle] -> [something/anything/nothing]
+         6241  [relationship/relations/deal] [,/—] -> [relationship/relations/deal]
+         6203  [what/pushpa/oppa] [else/happened/happens] -> [ready/sure/careful]
+         5824  [general/total/particular] [the/london's/pascal's] -> [general/total/particular]
+         5739  [sometimes/thus/eventually] [the/london's/pascal's] -> [each/every/per]
+         5596  []/[/citizen] [europe/england/germany] -> []/[/citizen]
+         5500  [similar/further/related] [,/—] -> [similar/further/related]
+         5495  [make/read/find] [the/london's/pascal's] -> [mommy's/daddy's/mama's]
+  round 5, winners together: 1515 new folds, gain 0.0207 bits per word, 290 lose and go; 1635 s
+  round 5, winners together: 1225 new folds, gain 0.0331 bits per word, 90 lose and go; 1726 s
+  round 5, winners together: 1135 new folds, gain 0.0356 bits per word, 28 lose and go; 1815 s
+  after round 5: 14172 rules, gain 0.0361 bits per word on the unseen half; 1908 s
+    467 bits    4526 times  [you/cha/yall] [wanna/gotta/wanta] -> [we]  (new)
+    343 bits    2951 times  [,/—] [and] -> [,/—]  (drops the right)
+    324 bits    2227 times  [himself/itself/themselves] [,/—] -> [,/—]  (drops the left)
+    309 bits    4123 times  [instead/lots/composed] [of/nukem/cem] -> [for/without/fer]  (new)
+    289 bits    2868 times  [the/london's/pascal's] [table/train/floor] -> [her/thee/ariel's]  (new)
+    250 bits    2240 times  [in] [europe/england/germany] -> [himself/itself/themselves]  (new)
+    233 bits    1199 times  [i'll/we'll/you'll] [be] -> [it's/everything's/tomorrow's]  (new)
+    231 bits    1389 times  [i/dya/whadaya] [wanna/gotta/wanta] -> [i'll/we'll/you'll]  (new)
+    221 bits    3379 times  [to] [provide/produce/create] -> [to]  (drops the right)
+    199 bits    1590 times  [the/london's/pascal's] [cat/dog/fish] -> [somebody/everybody/someone]  (new)
+    195 bits    8738 times  [of/nukem/cem] [the/london's/pascal's] -> [of/nukem/cem]  (drops the right)
+    187 bits    1690 times  [i'm/we're/dinner's] [gonna] -> [i'll/we'll/you'll]  (new)
+    183 bits    2487 times  [end/rest/battle] [of/nukem/cem] -> [following/above/below]  (new)
+    182 bits    1362 times  [you're] [gonna] -> [i'll/we'll/you'll]  (new)
+    167 bits    1192 times  [a] [cat/dog/fish] -> [child/lily/grandma]  (new)
+    165 bits     933 times  [a] [man/tree/engine] -> [enough/fun/yours]  (new)
+    164 bits    1539 times  [development/production/structure] [of/nukem/cem] -> [following/above/below]  (new)
+    154 bits    1270 times  [the/london's/pascal's] [man/tree/engine] -> [enough/fun/yours]  (new)
+    150 bits    1317 times  [the/london's/pascal's] [light/fire/snow] -> [her/thee/ariel's]  (new)
+    149 bits    1190 times  [a] [car/ball/box] -> [enough/fun/yours]  (new)
+    148 bits     817 times  [the/london's/pascal's] [water/paper/food] -> [her/thee/ariel's]  (new)
+    145 bits    1481 times  [such/posing/insofar] [as] -> [including/whereas/notably]  (new)
+    137 bits     985 times  [the/london's/pascal's] [things/animals/toys] -> [things/animals/toys]  (drops the left)
+    133 bits    1284 times  [john/david/george] [smith/lee/johnson] -> [smith/lee/johnson]  (drops the left)
+    130 bits     405 times  [you/cha/yall] [still/never/already] -> [you/cha/yall]  (drops the right)
+    128 bits    1541 times  [the/london's/pascal's] [line/space/field] -> [life/god/jesus]  (new)
+    128 bits    2756 times  [following/above/below] [europe/england/germany] -> [death/son/career]  (new)
+    126 bits    1085 times  [the/london's/pascal's] [system/group/theory] -> [alexander/hamas/victoria]  (new)
+    126 bits    1278 times  [the/london's/pascal's] [city/university/court] -> [life/god/jesus]  (new)
+    119 bits    1492 times  [what/pushpa/oppa] [is/proves] -> [what's/who's/how's]  (new)
+    117 bits    1001 times  [systems/games/services] [,/—] -> [works/features/remains]  (new)
+    116 bits     467 times  [a] [boy/bear/girl] -> [enough/fun/yours]  (new)
+    115 bits     381 times  [the/london's/pascal's] [boy/bear/girl] -> [somebody/everybody/someone]  (new)
+    114 bits     790 times  [a] [book/house/room] -> [something/anything/nothing]  (new)
+    110 bits    1432 times  [put/hold/leave] [it/everything/hers] -> [sit/stay/stand]  (new)
+    106 bits     269 times  [your/our/yer] [name/mother/birthday] -> [child/lily/grandma]  (new)
+    106 bits     746 times  [make/read/find] [it/everything/hers] -> [go/talk/tinkle]  (new)
+    105 bits    1558 times  [x/=/+] ["/“/”] -> [x/=/+]  (drops the right)
+    104 bits     746 times  [the/london's/pascal's] [area/action/election] -> [life/god/jesus]  (new)
+    104 bits     618 times  [going/trying/supposed] [to] -> [gonna]  (new)
+    104 bits    1144 times  [100/50/40] [%/million/billion] -> [100/50/40]  (drops the right)
+    103 bits    2292 times  [i/dya/whadaya] [think/guess/bet] -> [because/maybe/cause]  (new)
+    101 bits     741 times  [a] [light/fire/snow] -> [one/shrek/giya]  (new)
+    101 bits    1192 times  [the/london's/pascal's] [church/period/population] -> [life/god/jesus]  (new)
+    100 bits    1690 times  [you/cha/yall] [can/who'll/guy'll] -> [you/cha/yall]  (drops the right)
+    100 bits     673 times  [turn/open/try] [in] -> [turn/open/try]  (drops the right)
+    100 bits     503 times  [some/canned/lotsa] [things/animals/toys] -> [something/anything/nothing]  (new)
+    100 bits    1005 times  [films/events/changes] [,/—] -> [works/features/remains]  (new)
+     98 bits    1576 times  [alexander/hamas/victoria] [,/—] -> [alexander/hamas/victoria]  (drops the right)
+     98 bits     984 times  [the/london's/pascal's] [book/house/room] -> [that/frannie/thumbkin]  (new)
+     97 bits    1767 times  [however/similarly/additionally] [,/—] -> [however/similarly/additionally]  (drops the right)
+     96 bits     579 times  [go/talk/tinkle] [home/round/ahead] -> [go/talk/tinkle]  (drops the right)
+     95 bits    1038 times  [the/london's/pascal's] [role/position/size] -> [instead/lots/composed]  (new)
+     93 bits    1538 times  [this/dis/whichever] [is/proves] -> [it's/everything's/tomorrow's]  (new)
+     92 bits     866 times  [the/london's/pascal's] [state/government/language] -> [state/government/language]  (drops the left)
+     92 bits     835 times  [the/london's/pascal's] [game/letter/person] -> [william/peter/thomas]  (new)
+     89 bits     546 times  [in] [it/everything/hers] -> [again/today/together]  (new)
+     89 bits     541 times  [it's/everything's/tomorrow's] [not] -> [it's/everything's/tomorrow's]  (drops the right)
+     89 bits     400 times  [where] [is/proves] -> [where's/when's/here're]  (new)
+     89 bits     558 times  [a] [party/country/family] -> [one/shrek/giya]  (new)
+     89 bits     259 times  [the/london's/pascal's] [milk/breakfast/coffee] -> [her/thee/ariel's]  (new)
+     89 bits     506 times  [a] [table/train/floor] -> [enough/fun/yours]  (new)
+     87 bits    4627 times  [himself/itself/themselves] [of/nukem/cem] -> [between/among/amongst]  (new)
+     87 bits    1113 times  [sit/stay/stand] [in] -> [make/read/find]  (new)
+     87 bits     634 times  [development/production/structure] [,/—] -> [works/features/remains]  (new)
+     87 bits     939 times  [the/london's/pascal's] [books/words/friends] -> [those]  (new)
+     86 bits    1290 times  ["/“/”] [and] -> [:/modulo/institute's]  (new)
+     85 bits    1107 times  [you/cha/yall] [don't/doncha/donchou] -> [you/cha/yall]  (drops the right)
+     85 bits     448 times  [that's/this's/dere's] [enough/fun/yours] -> [honey/please/laura]  (new)
+     84 bits     713 times  [the/london's/pascal's] [series/study/record] -> [life/god/jesus]  (new)
+     83 bits     252 times  [an/euclid's] [idea/job/egg] -> [enough/fun/yours]  (new)
+     83 bits     736 times  [a] [game/letter/person] -> [one/shrek/giya]  (new)
+     82 bits    1326 times  [in] [1990/1992/1995] -> [himself/itself/themselves]  (new)
+     82 bits     522 times  [,/—] [while/although/despite] -> [,/—]  (drops the right)
+     81 bits    1334 times  [,/—] [a] -> ['/’/mac]  (new)
+     81 bits     975 times  [i/dya/whadaya] [mean/thought/love] -> [because/maybe/cause]  (new)
+     81 bits    1973 times  [according/due/compared] [to] -> [during/under/within]  (new)
+     81 bits     794 times  [he's/they're/she's] [gonna] -> [i'll/we'll/you'll]  (new)
+     81 bits     935 times  [i/dya/whadaya] [can/who'll/guy'll] -> [i'll/we'll/you'll]  (new)
+     81 bits     945 times  [power/energy/education] [,/—] -> [works/features/remains]  (new)
+left item folds into the right: 2708 rules (275763 places); left item takes the right in: 11464 rules (1473865 places)

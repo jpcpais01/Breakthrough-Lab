@@ -11,8 +11,19 @@ Numbers are on 9,800,024 words of training text, 399 kinds, unless said otherwis
 | 0 | 5-gram | exact words only (Kneser-Ney) | 53.59 | 7.31 |
 | 1 | v0 | kinds as the floor under the 5-gram | 58.70 | 7.34 |
 | 2 | v1 | kind first, then the word inside the kind | 59.30 | 7.45 |
+| 3 | c3_r2 | v1 with the folds learned by company (8,404 rules), stack power 0.5 | 59.02 | 7.41 |
+| 4 | oracle | hand-written folds (not the method), stack power 0.7 | 58.68 | |
+| 5 | words vote | folding off, exact words vote on the kind (power 0.5) | 57.13 | 7.23 |
+| 6 | C800 | folding off, 799 kinds | 57.37 | 7.42 |
+| 7 | C200 | folding off, 199 kinds | 59.48 | 7.51 |
+| 8 | final control | folding off, 399 kinds, the code as frozen | 58.51 | 7.45 |
 
-The transformer (same text, 2 processor cores): 50.5 after 10 minutes, 58.1 after 60 minutes.
+Look 2 and look 8 are the same idea (kinds only, 399 kinds, the same kinds file) and differ
+by 0.8 points: between them the counting of kinds moved from the plain 5-gram code to the
+chain code. I did not chase it. Read differences under a point between versions as noise.
+
+The transformer (same text, 2 processor cores): 50.5 after 10 minutes, 58.1 after 60 minutes,
+61.7 after 180 minutes.
 
 ## What was tried, in order
 
@@ -79,3 +90,122 @@ fixes agreement. It is affordable because there are only 399 kinds to sum over.
 items, the plain reading speaks. Where they differ, the guess is the geometric mean of
 the two. A fold is earned if that guess beats the plain reading on unseen text
 (`search.py`).
+
+**Do the hand-written folds pay under the search's judge? Yes, all of them.** Gain per place
+where the fold is the nearest folded item in sight (geometric mean, equal powers):
+determiner into noun +0.07 bits, adjective into noun +0.09, preposition takes its noun in
++0.08, noun takes the phrase in +0.06. So a judge that asks "do both readings together
+predict better than the plain one?" agrees with grammar. (`tests/oracle_trial.py`)
+
+**Control: is folding only a longer memory? No.** A plain 6-gram of kinds gains 0.004 bits
+per kind over the 5-gram (5.4806 to 5.4767). The folds the search earns in its first round
+gain 0.07. (`tests/longer.py`)
+
+**Side finding: the exact words can vote on the next kind too.** Multiplying in the guess of
+the exact-word 5-gram (power 0.5) predicts held-out text better than either alone: 7.23 bits
+per word against 7.42 (kinds) and 7.31 (the 5-gram). But the agreement probe drops (0.58 to
+0.55), so prediction and grammar are not the same thing. Kept as a switch (`words_say`),
+off by default. (`tests/words_say.py`)
+
+**A second home-made probe: holes.** "i know what the man found ." against "i know that the
+man found ." and the mirror with the object present. Without folding the model always
+prefers "that": 0.49 on average (0.1 to 0.16 where "what" is right). Same picture as the two
+BLiMP paradigms at 0.10. (`tests/frames.py`, `gaps`)
+
+## The search for folds (the long part of the night)
+
+**Search 1: any pair, either item as the head, judged by prediction.** Every frequent pair
+is tried both ways (left into right, or left takes right in) and kept if both readings
+together then predict unseen text better. Two things went wrong.
+First a bug in my judge: from round 2 on, a new fold was credited with the whole gain over
+the plain reading, including what earlier folds had already won. Fixed: a fold on trial is
+now judged against the model as it stands, and has to win steadily (total gain more than
+twice what luck would give).
+Second, and deeper: the folds that predict best are not the folds of grammar. The search
+merges function words ("of the" becomes one item) and lets "the" swallow its noun, because
+the plain reading already knows the last words and the folded reading does best by showing
+something else. Bits improve (5.487 to 5.458 per kind) and agreement does not move at all
+(far 0.25). Average prediction is nearly blind to grammar: the verb after a long subject is
+a small part of all words.
+
+**Search 2: company proposes, prediction can only veto.** Back to the idea as first written:
+a group of words that keeps the company of a single word is that word. For every frequent
+pair on the stack I compare its company (the item to its left, the word to its right) with
+the company of every kind, on both sides at once (`company.py`). Some of what it finds on
+plain text, before any folding:
+
+    "the dog"      keeps the company of   somebody / everybody
+    "the uk"                              europe / england
+    "want to"                             wanna
+    "going to"                            gonna
+    "what is"                             what's
+    "put it"                              sit / stay      (a verb with its object acts like a verb without one)
+    "very funny"                          funny
+    "little dog"                          dog
+    "in london"                           himself / itself  (a phrase that follows a noun or a verb)
+    "in the kitchen" (after round 1)      outside / inside
+
+Yardstick for "keeps the company": a kind's own words are typically 1 to 1.5 bits away
+from their kind on each side (`tests/member_dist.py`); a pair is proposed when some kind is
+within 2 bits on both sides.
+Requiring every proposal to pay in prediction keeps only 787 of 4,756 and throws away the
+phrases ("in the kitchen" as "inside" does not predict better, it only parses better).
+Keeping every proposal unless it surely loses keeps 4,616 and predicts better than search 1
+did (gain 0.053 bits per word against 0.034). So company alone is the better judge.
+
+**A fold must keep its head.** With the nearest kind always chosen, "the keys near the
+cabinet" folded into "water" (a mass noun, singular) and the plural was lost. Rule added:
+if a pair keeps the company of one of its own two items, it folds into that item; only
+otherwise into the nearest other kind. Then "the keys near the cabinet", "the keys behind
+the old cabinet" and "the boys that the teacher likes" all read as the plural kind of
+"keys" and "boys", and the far probe moves for the first time with learned folds:
+0.22 to 0.32 after two rounds (0.35 with the stack at power 0.7).
+
+**Tried and set aside: a reader that waits.** A pair on top of the stack waits while the
+next word can still start a phrase that joins it (so "of" is not folded away before its
+noun arrives). The first two versions left items stuck under words that never joined them.
+The idea is right for English but needs folding below the top of the stack; not finished
+tonight (`rules._read`, `wait=True`).
+
+**More rounds, more pairs.** Rounds 3 to 5 of the company search add rules (10,949, 13,065,
+14,172) while the gain on unseen text falls (0.049, 0.044, 0.040, 0.036 bits per word), so
+the search now stops when a round does not improve it: two rounds. Asking for pairs seen 30
+times instead of 100 gives 9,782 rules in round 1 and the same picture (far 0.24).
+
+**Other ways to let the folded reading speak.** The less convinced of the two readings
+speaks (minimum): with the hand-written folds far 0.44 and no gain in bits. The kinds
+raised to a power above 1 (louder kinds, quieter exact words): probe 0.59 to 0.60 and bits
+much worse (8.0 to 11.7). Neither kept.
+
+**Does anything written by hand move BLiMP? Barely.** The hand-written phrase folds (look
+4) lift one family of 67 by 15 points (agreement across "of the ...") and lose 5 to 17
+points on seven others, because a folded determiner or quantifier is no longer in sight
+when its noun arrives. With clause folds added (subject into verb) the holes probe goes
+from 0.49 to 0.53. So the ceiling of folding as built is a fraction of a point.
+
+**Where the points are lost.** 19 of the 67 families are below 45%, some at 10 to 12%. They
+come in mirrored pairs ("... what he described ." against "... that he described ."): the
+model prefers the commoner word and cannot see the hole at the far end. Bringing those
+families to a coin flip would be worth 5 points. Folding phrases does not touch them.
+
+**Kinds, coarser or finer.** 199 kinds 59.48, 399 kinds 58.51, 799 kinds 57.37 on BLiMP dev;
+held-out bits 7.51, 7.45, 7.42. Grammar wants coarse kinds, prediction wants fine ones.
+
+## Design frozen at 09:51 UTC and the final exam
+
+Fold = 399 kinds + the 8,404 folds of two rounds of the company search (`data/rules_c3_r2.npy`),
+stack power 0.5. Control = the same with folding off. Scored once on the test half
+(`runs/final.sh`, `runs/final.log`).
+
+| contestant | BLiMP test | BLiMP dev | held-out bits per word |
+|---|---|---|---|
+| 5-gram | 53.53 | 53.59 | 7.31 |
+| Fold with folding off (kinds only) | 58.56 | 58.51 | 7.45 |
+| Fold | 58.77 | 59.02 | 7.41 |
+
+- Kill line 1 (Fold at least 5 points above the 5-gram): met, by a hair (+5.2).
+- Kill line 2 (folding worth at least 2 points): **not met** (+0.2). By the rules written
+  before the test, folding is dead and what is left is a known method (a class-based
+  n-gram, 1992).
+- Win line (Fold at least equal to the transformer's final score): not met (the
+  transformer was already at 61.7 on dev after 3 of its 6.5 hours).

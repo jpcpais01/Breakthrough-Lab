@@ -9,6 +9,7 @@ a mark (A has taken B in: "near the house" is "near" with its object).
 This file holds the stack and what it shows the predictor. How rules are
 earned is in search.py.
 """
+import os
 import time
 import numpy as np
 from numba import njit
@@ -78,40 +79,145 @@ def show(stack, plain, pos, d, ks, t, lo, is_end, none, row):
 
 
 @njit(cache=True)
-def tops(ks, T, is_end, none, X):
-    """X[t] = what the predictor is shown just before word t (see show)."""
+def _fold(stack, plain, pos, who, d, T, is_new, k, can):
+    """Fold while a rule says so. With k >= 0 (the word about to be read), a top item that k
+    could join, alone or as the start of a phrase (can[item, k]), is left waiting. When the
+    top item is done and does not fold with the item below it, the two items below it may
+    fold (they waited for it in vain). Returns the new depth."""
     NI = T.shape[0]
+    while d >= 2:
+        if k >= 0 and can[stack[d - 1], k]:
+            break
+        a = stack[d - 2]
+        b = stack[d - 1]
+        z = T[a, b]
+        if z >= 0:
+            r = a * NI + b
+            if not is_new[r]:
+                r = who[d - 1] if who[d - 1] >= 0 else who[d - 2]
+            stack[d - 2] = z
+            plain[d - 2] = False
+            pos[d - 2] = pos[d - 1]
+            who[d - 2] = r
+            d -= 1
+            continue
+        if d < 3:
+            break
+        a = stack[d - 3]
+        z = T[a, stack[d - 2]]
+        if z < 0:
+            break
+        r = a * NI + stack[d - 2]
+        if not is_new[r]:
+            r = who[d - 2] if who[d - 2] >= 0 else who[d - 3]
+        stack[d - 3] = z
+        plain[d - 3] = False
+        pos[d - 3] = pos[d - 2]
+        who[d - 3] = r
+        stack[d - 2] = stack[d - 1]
+        plain[d - 2] = plain[d - 1]
+        pos[d - 2] = pos[d - 1]
+        who[d - 2] = who[d - 1]
+        d -= 1
+    return d
+
+
+@njit(cache=True)
+def _read(ks, T, is_end, none, X, W, is_new, track, wait, can):
+    """Read the kinds ks onto the stack. X[t] = what the predictor is shown just before word t
+    (see show). With track, W[t, j] = the rule on trial (A * NI + B, with is_new set) that was
+    last involved in making shown item j (j = 1..XMAX), or -1.
+
+    wait = False: a pair folds as soon as it is on top of the stack.
+    wait = True: a pair on top waits while the next word can still join its right item
+    ("of" waits for "the", "the" for "cabinet"); it folds when a word comes that cannot.
+    The predictor is always shown the stack as it would be if nothing more joined."""
     stack = np.zeros(DEPTH, dtype=np.int32)
     plain = np.zeros(DEPTH, dtype=np.bool_)
     pos = np.zeros(DEPTH, dtype=np.int64)
+    who = np.full(DEPTH, -1, dtype=np.int32)
+    cs = np.zeros(DEPTH, dtype=np.int32)
+    cp = np.zeros(DEPTH, dtype=np.bool_)
+    cq = np.zeros(DEPTH, dtype=np.int64)
+    cw = np.full(DEPTH, -1, dtype=np.int32)
     d = 0
     for t in range(len(ks)):
-        show(stack, plain, pos, d, ks, t, 0, is_end, none, X[t])
+        if wait:
+            for j in range(d):
+                cs[j] = stack[j]
+                cp[j] = plain[j]
+                cq[j] = pos[j]
+                cw[j] = who[j]
+            cd = _fold(cs, cp, cq, cw, d, T, is_new, -1, can)
+            show(cs, cp, cq, cd, ks, t, 0, is_end, none, X[t])
+            if track:
+                for j in range(1, XMAX + 1):
+                    W[t, j] = cw[cd - j] if j <= cd else -1
+        else:
+            show(stack, plain, pos, d, ks, t, 0, is_end, none, X[t])
+            if track:
+                for j in range(1, XMAX + 1):
+                    W[t, j] = who[d - j] if j <= d else -1
         k = ks[t]
         if is_end[k]:
             stack[0] = k
             plain[0] = True
             pos[0] = t
+            who[0] = -1
             d = 1
             continue
+        if wait:
+            d = _fold(stack, plain, pos, who, d, T, is_new, k, can)
         if d == DEPTH:
             for j in range(DEPTH - 1):
                 stack[j] = stack[j + 1]
                 plain[j] = plain[j + 1]
                 pos[j] = pos[j + 1]
+                who[j] = who[j + 1]
             d -= 1
         stack[d] = k
         plain[d] = True
         pos[d] = t
+        who[d] = -1
         d += 1
-        while d >= 2:
-            z = T[stack[d - 2], stack[d - 1]]
-            if z < 0:
-                break
-            stack[d - 2] = z
-            plain[d - 2] = False
-            pos[d - 2] = t
-            d -= 1
+        if not wait:
+            d = _fold(stack, plain, pos, who, d, T, is_new, -1, can)
+
+
+WAIT = os.environ.get("FOLD_WAIT", "0") == "1"       # see _read
+
+
+def can_join(T):
+    """can[B, w] = the word w can join item B: either the pair (B, w) folds, or w can be the
+    first item of a phrase Z (through one fold or several) and the pair (B, Z) folds."""
+    NI = T.shape[0]
+    a, b = np.nonzero(T >= 0)
+    start = np.eye(NI, dtype=np.float32)                 # start[w, Z]: w can be the first item of Z
+    step = np.zeros((NI, NI), dtype=np.float32)
+    step[a, T[a, b]] = 1.0
+    while True:
+        more = np.minimum(start + start @ step, 1.0)
+        if (more == start).all():
+            break
+        start = more
+    return ((T >= 0).astype(np.float32) @ start.T) > 0
+
+
+def tops(ks, T, is_end, none, X, wait=None, can=None):
+    """X[t] = what the predictor is shown just before word t (see show and _read)."""
+    NI = T.shape[0]
+    wait = WAIT if wait is None else wait
+    if can is None:
+        can = can_join(T) if wait else np.zeros((1, 1), dtype=np.bool_)
+    _read(ks, T, is_end, none, X, np.zeros((1, XMAX + 1), dtype=np.int32), np.zeros(NI * NI, dtype=np.bool_), False, wait, can)
+
+
+def tops_who(ks, T, is_end, none, X, W, is_new, wait=None, can=None):
+    """As tops, and W[t, j] = the rule on trial behind shown item j (see _read)."""
+    wait = WAIT if wait is None else wait
+    if can is None:
+        can = can_join(T) if wait else np.zeros((1, 1), dtype=np.bool_)
+    _read(ks, T, is_end, none, X, W, is_new, True, wait, can)
 
 
 def names(words, kind, counts, C, per=3):
@@ -137,55 +243,10 @@ def show_rules(T, G, NP, nm, top=60, R=None):
 
 
 @njit(cache=True)
-def tops_who(ks, T, is_end, none, X, W):
-    """As tops, and W[t, j] = the rule (A * NI + B) that made stack item j (j = 1..XMAX), or -1."""
-    NI = T.shape[0]
-    stack = np.zeros(DEPTH, dtype=np.int32)
-    plain = np.zeros(DEPTH, dtype=np.bool_)
-    pos = np.zeros(DEPTH, dtype=np.int64)
-    who = np.full(DEPTH, -1, dtype=np.int32)
-    d = 0
-    for t in range(len(ks)):
-        show(stack, plain, pos, d, ks, t, 0, is_end, none, X[t])
-        for j in range(1, XMAX + 1):
-            W[t, j] = who[d - j] if j <= d else -1
-        k = ks[t]
-        if is_end[k]:
-            stack[0] = k
-            plain[0] = True
-            pos[0] = t
-            who[0] = -1
-            d = 1
-            continue
-        if d == DEPTH:
-            for j in range(DEPTH - 1):
-                stack[j] = stack[j + 1]
-                plain[j] = plain[j + 1]
-                pos[j] = pos[j + 1]
-                who[j] = who[j + 1]
-            d -= 1
-        stack[d] = k
-        plain[d] = True
-        pos[d] = t
-        who[d] = -1
-        d += 1
-        while d >= 2:
-            a = stack[d - 2]
-            b = stack[d - 1]
-            z = T[a, b]
-            if z < 0:
-                break
-            stack[d - 2] = z
-            plain[d - 2] = False
-            pos[d - 2] = t
-            who[d - 2] = a * NI + b
-            d -= 1
-
-
-@njit(cache=True)
-def charge(W, delta, start, end, step, slots, score, used):
-    """Give each place's gain (bits, both readings against the plain one) to the rule that made
-    the nearest folded item in sight. delta[j] belongs to word start + j * step."""
+def charge(W, delta, start, end, step, slots, score, used, sq):
+    """Give each place's gain (bits) to the rule on trial behind the nearest folded item in
+    sight. delta[j] belongs to word start + j * step. sq collects the squares, to tell a
+    steady gain from luck."""
     j = 0
     for t in range(start, end, step):
         for s in range(1, slots + 1):
@@ -193,5 +254,6 @@ def charge(W, delta, start, end, step, slots, score, used):
             if r >= 0:
                 score[r] += delta[j]
                 used[r] += 1.0
+                sq[r] += delta[j] * delta[j]
                 break
         j += 1

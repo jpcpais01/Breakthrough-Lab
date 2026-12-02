@@ -221,7 +221,7 @@ def combine(keys, cnt, tot, n1, n2, n3, nk, x, off, gran, lens, nlev, gmap, lam,
         P(k)  ~  plain(k) * (folded(k) / shared(k)) ** lam[1]
     """
     E = off.shape[0]
-    if mode >= 2:
+    if mode == 2 or mode == 3:
         # mode 2: the folded reading is the stack itself; mode 3: the stack beside the last word,
         # seen coarsely (it speaks only where it differs from the plain words within its reach)
         m = x[SP] if mode == 2 else x[SH]
@@ -236,6 +236,14 @@ def combine(keys, cnt, tot, n1, n2, n3, nk, x, off, gran, lens, nlev, gmap, lam,
             CH.prob_all(keys, cnt, tot, n1, n2, n3, nk[e], x, off[e], gran[e], gmap, lens[e, :nlev[e]], C, one, e * SALT)
             for k in range(C):
                 acc[k] -= lam[1] * np.log(one[k])
+    elif mode == 6:
+        # the least convinced reading speaks: P(k) ~ min over the readings
+        for k in range(C):
+            acc[k] = 0.0
+        for e in range(E):
+            CH.prob_all(keys, cnt, tot, n1, n2, n3, nk[e], x, off[e], gran[e], gmap, lens[e, :nlev[e]], C, one, e * SALT)
+            for k in range(C):
+                acc[k] = min(acc[k], np.log(one[k]))
     else:
         for k in range(C):
             acc[k] = 0.0
@@ -279,10 +287,19 @@ def kind_prob(keys, cnt, tot, n1, n2, n3, nk, x, k, off, gran, lens, nlev, gmap,
             if w > 0.0:
                 pk += w * CH.prob(keys, cnt, tot, n1, n2, n3, nk[e], x, k, off[e], gran[e], gmap, lens[e, :nlev[e]], C, e * SALT)
         return pk
-    if (mode == 2 and (x[SP] >= 4 or E < 5)) or (mode == 3 and (x[SH] >= 3 or E < 5)) or (mode == 5 and (x[SP] >= 4 or E < 2)):
+    if (mode == 2 and (x[SP] >= 4 or E < 5)) or (mode == 3 and (x[SH] >= 3 or E < 5)) or ((mode == 5 or mode == 6) and (x[SP] >= 4 or E < 2)):
         return CH.prob(keys, cnt, tot, n1, n2, n3, nk[0], x, k, off[0], gran[0], gmap, lens[0, :nlev[0]], C, 0)
     combine(keys, cnt, tot, n1, n2, n3, nk, x, off, gran, lens, nlev, gmap, lam, C, one, acc, mode)
     return acc[k]
+
+
+@njit(cache=True)
+def kind_dist(keys, cnt, tot, n1, n2, n3, nk, x, off, gran, lens, nlev, gmap, lam, C, one, acc, mode):
+    """acc[k] = P(kind k | the kinds before, read plainly and folded), for every kind (modes 1 and 5)."""
+    if off.shape[0] < 2 or ((mode == 5 or mode == 6) and x[SP] >= 4):
+        CH.prob_all(keys, cnt, tot, n1, n2, n3, nk[0], x, off[0], gran[0], gmap, lens[0, :nlev[0]], C, acc, 0)
+    else:
+        combine(keys, cnt, tot, n1, n2, n3, nk, x, off, gran, lens, nlev, gmap, lam, C, one, acc, 6 if mode == 6 else 1)
 
 
 @njit(cache=True)
@@ -299,7 +316,7 @@ def kind_logs(keys, cnt, tot, n1, n2, n3, nk, ks, X, off, gran, lens, nlev, gmap
 @njit(cache=True)
 def score(wk, wc, wt, w1, w2, w3, wnk, gkeys, gsum, g1, g2, g3, usum,
           keys, cnt, tot, n1, n2, n3, nk, X, off, gran, lens, nlev, gmap, lam,
-          sym, ks, V, tshare, C, start, end, lo, out, parts, mode):
+          sym, ks, V, tshare, C, start, end, lo, out, parts, mode, wv, loud):
     """log2 P of sym[start:end], each given the words from lo on.
 
     The witnesses say which kind comes next; the exact words before only say which word of
@@ -310,9 +327,29 @@ def score(wk, wc, wt, w1, w2, w3, wnk, gkeys, gsum, g1, g2, g3, usum,
     for i in range(start, end):
         w = sym[i]
         k = ks[i]
-        pk = kind_prob(keys, cnt, tot, n1, n2, n3, nk, X[i], k, off, gran, lens, nlev, gmap, lam, C, one, acc, mode)
         pw = kn.prob(wk, wc, wt, w1, w2, w3, wnk, sym, i, lo, w, V)
         pm = kind_mass(wk, wc, wt, w1, w2, w3, wnk, gkeys, gsum, g1, g2, g3, usum, sym, i, lo, k, tshare[k])
+        if wv > 0.0:
+            # the exact words also say which kind comes next; their guess and the kinds' guess multiply
+            kind_dist(keys, cnt, tot, n1, n2, n3, nk, X[i], off, gran, lens, nlev, gmap, lam, C, one, acc, mode)
+            z = 0.0
+            pk = 0.0
+            for k2 in range(C):
+                m = kind_mass(wk, wc, wt, w1, w2, w3, wnk, gkeys, gsum, g1, g2, g3, usum, sym, i, lo, k2, tshare[k2])
+                q = acc[k2] ** (1.0 - wv) * max(m, 1e-300) ** wv
+                z += q
+                if k2 == k:
+                    pk = q
+            pk /= z
+        elif loud != 1.0:
+            # the kinds speak louder than the words: their guess is raised to the power `loud`
+            kind_dist(keys, cnt, tot, n1, n2, n3, nk, X[i], off, gran, lens, nlev, gmap, lam, C, one, acc, mode)
+            z = 0.0
+            for k2 in range(C):
+                z += acc[k2] ** loud
+            pk = acc[k] ** loud / z
+        else:
+            pk = kind_prob(keys, cnt, tot, n1, n2, n3, nk, X[i], k, off, gran, lens, nlev, gmap, lam, C, one, acc, mode)
         within = min(1.0, pw / pm)
         parts[i - start, 0] = np.log2(pk)
         parts[i - start, 1] = np.log2(within)
@@ -363,6 +400,14 @@ HEADS = (
     CH.suffix((RW + 2, RW + 1), (0, 2)),                         # and the word before it
 )
 PLAIN = READINGS[:1]
+
+
+def depth_reading(l):
+    """The top four items of the stack folded to depth l (several depths are shown side by side)."""
+    b = l * RL.WIDTH
+    return CH.suffix((b + 4, b + 3, b + 2, b + 1), (0, 0, 0, 0))
+
+
 TWO = READINGS[:2]                                               # the plain reading and the folded stack, averaged
 WITNESSES = (                                                    # the older set, on the folded stack alone
     CH.suffix((4, 3, 2, 1), (0, 0, 0, 0)),
@@ -414,11 +459,22 @@ class Fold:
             self.is_end[self.kind[self.wid[w]]] = True
         self.t_kinds = time.time() - t0
         # folding rules
+        self.Ts = None
+        self.can = None                            # which word can join which item (rules.can_join), when pairs wait
         if rules is None:
             self.T = np.full((self.NI, self.NI), -1, dtype=np.int32)
+        elif isinstance(rules, (list, tuple)):
+            # several depths of folding, each a reading of its own (shallow first)
+            self.Ts = []
+            for r in rules:
+                T = np.full((self.NI, self.NI), -1, dtype=np.int32)
+                r = np.asarray(r, dtype=np.int32)
+                T[:r.shape[0], :r.shape[1]] = r
+                self.Ts.append(T)
+            self.T = self.Ts[-1]
         elif isinstance(rules, str):
             import search as S                              # here, because search.py uses this file
-            self.T, self.rule_gain, self.rule_use, self.rule_info = S.learn(
+            self.T, self.rule_gain, self.rule_use, self.rule_info = S.learn_company(
                 ks.astype(np.int32), self.is_end, self.C, self.gmap, trust=trust, log=log, **(search or {}))
         else:
             self.T = np.full((self.NI, self.NI), -1, dtype=np.int32)
@@ -440,9 +496,14 @@ class Fold:
         count_words(*self.W.t(), *self.G(), train, self.kind, 0, n)
         # witnesses. mode 0: averaged; 1: multiplied; 2: two readings (see combine)
         self.mode = mode
+        self.words_say = 0.0                       # power of the exact words' guess of the next kind
+        self.loud = 1.0                            # power of the kinds' guess (1 = a plain probability)
         if witnesses is None:
             witnesses = PLAIN if rules is None else TWO
-        self.set_witnesses(witnesses, ks, min(bits_k, bits))
+            if self.Ts is not None:
+                witnesses = READINGS[:1] + tuple(depth_reading(l) for l in range(len(self.Ts)))
+                self.mode = 1
+        self.set_witnesses(witnesses, ks, min(bits_k, bits) + (1 if len(witnesses) > 2 else 0))
         if mode == 5 and len(witnesses) == 2:
             self.lam = np.array([1.0 - trust, trust])
         if mode in (2, 3):
@@ -468,8 +529,18 @@ class Fold:
 
     def stack(self, ks):
         """X[i, j] = the item j from the top of the folded stack just before word i."""
-        X = np.zeros((len(ks), RL.WIDTH), dtype=np.int16)
-        RL.tops(np.asarray(ks, dtype=np.int32), self.T, self.is_end, self.none, X)
+        ks = np.asarray(ks, dtype=np.int32)
+        if self.Ts is None:
+            X = np.zeros((len(ks), RL.WIDTH), dtype=np.int16)
+            if RL.WAIT and self.can is None:
+                self.can = RL.can_join(self.T)
+            RL.tops(ks, self.T, self.is_end, self.none, X, can=self.can)
+            return X
+        X = np.zeros((len(ks), RL.WIDTH * len(self.Ts)), dtype=np.int16)
+        one = np.zeros((len(ks), RL.WIDTH), dtype=np.int16)
+        for l, T in enumerate(self.Ts):
+            RL.tops(ks, T, self.is_end, self.none, one)
+            X[:, l * RL.WIDTH:(l + 1) * RL.WIDTH] = one
         return X
 
     def G(self):
@@ -513,7 +584,7 @@ class Fold:
         if parts is None:
             parts = np.empty((len(sym) - 1, 2))
         score(*self.W.t(), *self.G(), *self.KT(), self.stack(ks), *self.VW(), self.lam,
-              sym, ks, self.V, self.tshare, self.C, 1, len(sym), 0, out, parts, self.mode)
+              sym, ks, self.V, self.tshare, self.C, 1, len(sym), 0, out, parts, self.mode, self.words_say, self.loud)
         return out
 
     def score_words(self, toks):

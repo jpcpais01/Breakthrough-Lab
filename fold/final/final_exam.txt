@@ -1,0 +1,12 @@
+  counted: word table 35% full, 1 witnesses, 18 s in all
+probe 0.584 | near 0.91  adj 0.62  far 0.22 | far by noun: rare 0.21 mid 0.21 common 0.23
+held-out text: 7.452 bits per word (5.476 to name the kind) | 0 folding rules | learned in 18 s
+BLiMP dev mean 0.5851 (3 s)
+BLiMP test mean 0.5856 (3 s)
+saved runs/fold_final_off_9800k.json
+  counted: word table 35% full, 2 witnesses, 25 s in all
+probe 0.619 | near 0.90  adj 0.63  far 0.32 | far by noun: rare 0.31 mid 0.29 common 0.35
+held-out text: 7.413 bits per word (5.436 to name the kind) | 8404 folding rules | learned in 25 s
+BLiMP dev mean 0.5902 (36 s)
+BLiMP test mean 0.5877 (35 s)
+saved runs/fold_final_9800k.json

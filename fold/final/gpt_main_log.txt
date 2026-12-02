@@ -1,0 +1,34 @@
+pieces: train 11972370, held out 239297, vocab 8000 | parameters 5.24M
+0.904 s per step: planning 25119 steps = 8.6 passes over the text
+{"step": 500, "minutes": 7.821936535835266, "passes": 0.17106053354515438, "train_bits_per_piece": 9.140876887603737}
+{"step": 644, "minutes": 10.000184480349223, "passes": 0.22032596720615885, "train_bits_per_piece": 7.760369462032816, "held_bits_per_word": 8.98402251921456, "blimp_dev": 0.504955223880597}
+{"step": 1000, "minutes": 18.08106567064921, "passes": 0.34212106709030876, "train_bits_per_piece": 7.400181550920552}
+{"step": 1500, "minutes": 25.635109476248424, "passes": 0.5131816006354631, "train_bits_per_piece": 7.045154002305123}
+{"step": 2000, "minutes": 33.14337743123372, "passes": 0.6842421341806175, "train_bits_per_piece": 6.807790543838512, "held_bits_per_word": 7.918645414682063}
+{"step": 2500, "minutes": 40.74547775189082, "passes": 0.8553026677257719, "train_bits_per_piece": 6.6536563130201385}
+{"step": 3000, "minutes": 48.09612681468328, "passes": 1.0263632012709263, "train_bits_per_piece": 6.528239124729433}
+{"step": 3500, "minutes": 55.514938763777415, "passes": 1.1974237348160808, "train_bits_per_piece": 6.422726052038244}
+{"step": 3799, "minutes": 60.008197605609894, "passes": 1.299717933876083, "train_bits_per_piece": 6.350063651604767, "held_bits_per_word": 7.439579170614585, "blimp_dev": 0.5812537313432836}
+{"step": 4000, "minutes": 65.83733738660813, "passes": 1.368484268361235, "train_bits_per_piece": 6.3041679475485815, "held_bits_per_word": 7.405132690723074}
+{"step": 4500, "minutes": 73.5678527990977, "passes": 1.5395448019063895, "train_bits_per_piece": 6.251326085275865}
+{"step": 5000, "minutes": 81.17467733224233, "passes": 1.7106053354515438, "train_bits_per_piece": 6.201731087770921}
+{"step": 5500, "minutes": 88.7359321753184, "passes": 1.8816658689966983, "train_bits_per_piece": 6.1481444671859435}
+{"step": 6000, "minutes": 96.30677875677745, "passes": 2.0527264025418526, "train_bits_per_piece": 6.085386699073125, "held_bits_per_word": 7.145140814403557}
+{"step": 6500, "minutes": 104.08074337244034, "passes": 2.223786936087007, "train_bits_per_piece": 6.056330151785765}
+{"step": 7000, "minutes": 111.75231167078019, "passes": 2.3948474696321616, "train_bits_per_piece": 6.021965461793253}
+{"step": 7500, "minutes": 119.47104794581732, "passes": 2.5659080031773156, "train_bits_per_piece": 5.991587069609973}
+{"step": 8000, "minutes": 127.2155814965566, "passes": 2.73696853672247, "train_bits_per_piece": 5.959193031815484, "held_bits_per_word": 6.998490536752407}
+{"step": 8500, "minutes": 135.00726502339046, "passes": 2.9080290702676246, "train_bits_per_piece": 5.931819890614743}
+{"step": 9000, "minutes": 142.76059582630793, "passes": 3.079089603812779, "train_bits_per_piece": 5.891379857758125}
+{"step": 9500, "minutes": 150.51441706021626, "passes": 3.250150137357933, "train_bits_per_piece": 5.87370579028548}
+{"step": 10000, "minutes": 158.26482371091842, "passes": 3.4212106709030876, "train_bits_per_piece": 5.835027705240408, "held_bits_per_word": 6.892820135471406}
+{"step": 10500, "minutes": 166.09599374135334, "passes": 3.592271204448242, "train_bits_per_piece": 5.84118363848678}
+{"step": 11000, "minutes": 173.6614250143369, "passes": 3.7633317379933966, "train_bits_per_piece": 5.814508292814344}
+{"step": 11422, "minutes": 180.0115121761958, "passes": 3.907706828305507, "train_bits_per_piece": 5.790708092447028, "held_bits_per_word": 6.825389457899856, "blimp_dev": 0.6169850746268658}
+{"step": 11500, "minutes": 183.9668626030286, "passes": 3.9343922715385506, "train_bits_per_piece": 5.7760890430876}
+{"step": 12000, "minutes": 191.57558854818345, "passes": 4.105452805083705, "train_bits_per_piece": 5.768286119308184, "held_bits_per_word": 6.797746569864857}
+{"step": 12500, "minutes": 199.3956426501274, "passes": 4.27651333862886, "train_bits_per_piece": 5.755698288765935}
+{"step": 13000, "minutes": 207.9503381808599, "passes": 4.447573872174014, "train_bits_per_piece": 5.734855258649535}
+{"step": 13500, "minutes": 216.40385890801747, "passes": 4.618634405719169, "train_bits_per_piece": 5.716895902915987}
+{"step": 14000, "minutes": 228.19511167605717, "passes": 4.789694939264323, "train_bits_per_piece": 5.69852445198547, "held_bits_per_word": 6.728156009798027}
+{"step": 14500, "minutes": 237.7175677259763, "passes": 4.960755472809478, "train_bits_per_piece": 5.681280718813885}
