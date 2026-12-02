@@ -76,7 +76,7 @@ minutes on this card to pass 61, so line 1 reads "ahead" at both points. Its 16-
 on 100M words ends above counting's best (64 or more). If so, counting wins the cheap end
 and the transformer the expensive end, and the open question is where they cross.
 
-## Amended 2026-12-02, 18:27 UTC, after the first timings on the pod, before any race run
+## Amended 2026-12-02, 18:26 UTC, after the first timings on the pod, before any race run
 
 What has run on the pod so far: the checks of the counter against fold.py (9.8M and 30M
 words, the same), two timing runs of the whole counter on 30M words (24 s and 22 s by its
