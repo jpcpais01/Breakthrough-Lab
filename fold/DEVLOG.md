@@ -1060,3 +1060,27 @@ bits are the same).
 words in 64 s by the clock on 4 cores, of which 39 s is sorting into kinds on one core each.
 Held-out text 7.3351 bits per word together (the old way: 7.3361), exam 59.94 (the old way:
 60.08; a point is noise). The old way took about 270 core-seconds for the same three.
+
+**One process, torch for everything around the sweeps (`kinds_fast.py`, 17:40 UTC).** The
+neighbour counts, the word pictures (a low-rank SVD), the first guess (k-means in torch),
+the candidate kinds and the rare-word rule are worked out once or as matrix products and
+shared by the three counters. The rare-word rule gives exactly the kinds of `kinds.py`
+(`tests/kinds_fast_rare.py`: 0 differ). 30M words, 4 cores, no card: three counters in 148 s
+by the clock (exact words 25 s, neighbours 4 s, sorting 17 + 10 + 13 s, counting with kinds
+28 + 24 + 27 s). The old way took about 540 core-seconds.
+
+**Is it the same counter? Three first guesses at 30M words.** The first guess is not
+sklearn's any more, so the sorting ends in a different local best. Exam, open half, three
+counters together: 60.77, 61.16, 60.80 (old: 61.25). Bits per word: 8.0696, 8.0782, 8.0717
+(old: 8.0685). So the fast counter is within the spread of its own first guesses of the old
+one on the text measure, and a third of a point under it on the exam on average. Tried to
+close the gap with sweep settings (64 candidates throughout, 32 sweeps, 128 candidates):
+all end at 1.639 to 1.640 bits of company. The end point comes from the first guess.
+
+**Scoring on the device (18:12 UTC).** `fast.Words`, `fast.Sums` and `fast.Kinds` keep
+their sorted blocks per level on the device, and `fast.Counter.score` reads them with
+`searchsorted`. The tables are never merged, packed or copied off the card. First draft
+was off by 6e-7 bits on one word: a Python float times an int32 tensor is float32 in torch.
+With doubles, `fast.py check` at 1M and 9.8M words: the same as fold.py to 12 places
+(largest gap 4e-15 bits). 9.8M words, three counters, 4 cores, no card: 41 s by the clock,
+exam 59.50, 7.3352 bits per word.
