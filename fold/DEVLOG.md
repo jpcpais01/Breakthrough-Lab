@@ -1888,7 +1888,7 @@ at 39.9 minutes of counting and learning. So the score of the 4-minute mark is t
 minutes are not; the passes have to be about 13 times faster. That is what `spot_card.py`
 (above) is for: on the card the kind part needs no look-ups at all.
 
-## Pod, step 2: the spotter on the race clock (written 22:51 UTC, before the run)
+## Pod, step 2: the spotter on the race clock (written 22:50 UTC, before the run)
 
 `pod/spot_race.py`: per counter, counting on the card as before, then the spotter's kind part
 on the card (`spot_card.learn`, batches of 8,192) while its word part learns on the pod's
