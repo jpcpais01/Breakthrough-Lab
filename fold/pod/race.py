@@ -21,7 +21,8 @@ PY = sys.executable
 KINDS = [400, 200, 300]                                  # the three counters, in the order fixed on 2026-12-02
 A_WORDS = int(os.environ.get("RACE_A_WORDS", "30000000"))
 B_WORDS = int(os.environ.get("RACE_B_WORDS", "0"))       # 0 = the largest of 100M, 60M that the memory holds
-BUDGETS = [float(x) for x in os.environ.get("RACE_BUDGETS", "1,4,16").split(",")]
+BUDGETS = [float(x) for x in os.environ.get("RACE_BUDGETS", "0.2,0.5,1,4,16").split(",")]
+STAGES = os.environ.get("RACE_STAGES", "all")            # "gpt" = the transformer only, "count" = counting only
 EXTRA = float(os.environ.get("RACE_EXTRA_BUDGET", "32")) # run only if counting is ahead of the longest budget
 PRICE = float(os.environ.get("RACE_PRICE", "1.38"))
 SEEDS = [int(x) for x in os.environ.get("RACE_SEEDS", "1,2").split(",") if x]     # point A again with other first guesses
@@ -258,26 +259,30 @@ def main():
         say("STOPPED: PyTorch cannot use a graphics card here. Paste this line back to Claude.")
         return 1
     text = stage_text(info)
-    res = {"A": None, "B": None, "gpt": [], "again": []}
-    report(info, text, None, None, [])
+    res = {"A": load("count_A.json"), "B": load("count_B.json"), "gpt": [], "again": []}
+    b = text["b_words"]
+    stream, words = ("pod", b) if b else ("big", None)
+    # the transformer first: its runs do not depend on the counter
+    for m in BUDGETS:
+        g = transformer(m, stream, words, info) if STAGES in ("all", "gpt") else load("gpt_%g.json" % m)
+        res["gpt"].append(g)
+        report(info, text, res["A"], res["B"], res["gpt"])
+    if STAGES == "gpt":
+        say("DONE with the transformer. Counting has not run in this call. The table is in runs/race/RESULTS.md")
+        return 0
     # the first run compiles the numba functions; that is not counting, so it happens before the clock
     if not os.path.exists(os.path.join(RUN, "warm.done")):
         run([PY, "fast.py", "run", "1000000", ",".join(str(c) for c in KINDS), "warm"], env={"FOLD_STREAM": "big"}, log="warm.txt")
         open(os.path.join(RUN, "warm.done"), "w").write("done\n")
     res["A"] = counting("A", "big", A_WORDS, info)
-    report(info, text, res["A"], None, [])
-    b = text["b_words"]
-    stream, words = ("pod", b) if b else ("big", None)
+    report(info, text, res["A"], None, res["gpt"])
     if b:
         res["B"] = counting("B", "pod", b, info)
-        report(info, text, res["A"], res["B"], [])
-    for m in BUDGETS:
-        res["gpt"].append(transformer(m, stream, words, info))
         report(info, text, res["A"], res["B"], res["gpt"])
     done = [g for g in res["gpt"] if g]
     best = max((c["exam"] for c in (res["A"], res["B"]) if c), default=0.0)
     longest = max((c["minutes"] for c in (res["A"], res["B"]) if c), default=0.0)
-    if done and EXTRA > 0 and best > max(g["exam"] for g in done) and longest > max(g["minutes"] for g in done):
+    if STAGES == "all" and done and EXTRA > 0 and best > max(g["exam"] for g in done) and longest > max(g["minutes"] for g in done):
         say("counting is ahead of the longest transformer run and took longer than it: one more run of %g minutes" % EXTRA)
         res["gpt"].append(transformer(EXTRA, stream, words, info))
     for seed in SEEDS:                                    # how much the exam moves with the sorting's first guess

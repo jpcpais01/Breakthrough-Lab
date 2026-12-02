@@ -76,6 +76,31 @@ minutes on this card to pass 61, so line 1 reads "ahead" at both points. Its 16-
 on 100M words ends above counting's best (64 or more). If so, counting wins the cheap end
 and the transformer the expensive end, and the open question is where they cross.
 
+## Amended 2026-12-02, 18:27 UTC, after the first timings on the pod, before any race run
+
+What has run on the pod so far: the checks of the counter against fold.py (9.8M and 30M
+words, the same), two timing runs of the whole counter on 30M words (24 s and 22 s by its
+clock; exam 60.95 and 61.31 with the same seed, because the first guess is not repeatable
+on a card), a breakdown of the seconds, twelve timing steps of the transformer (0.026 s per
+step of 16,384 pieces) and the building of the 100M-word text. No race run.
+
+- **The pod**: one A40 (46 GB), 7.65 processor cores, 50 GB of memory.
+- **Two short transformer runs are added: 0.2 and 0.5 minutes**, beside the 1, 4 and 16.
+  Point A will take about a third of a minute. Line 1 as written reads the transformer as
+  a coin flip before its shortest run, and at a third of a minute that flatters counting.
+  Now its score there is measured.
+- **The transformer runs first.** Its runs do not depend on the counter. While they run
+  the counter may still get faster, by changes that leave the kinds and the counts the same
+  (checked against the code before the change). Counting's points run after, with the code
+  as it then is, and the results name the commit.
+- **The two timing runs are not race points.** They are reported beside point A, as two
+  more samples of the same thing.
+
+What I expect, updated (the earlier lines stay as written): point A in under half a minute
+at 60.5 to 61.5; point B in under a minute and a half at 62 to 63. The transformer is under
+58 at 0.2 and 0.5 minutes, passes 61 between 1 and 4 minutes, and ends its 16 minutes at 64
+or more. So line 1 reads "ahead" at both points, and the crossing is between 1 and 4 minutes.
+
 ## Lines
 
 Score: open half of the exam, ties wrong, one run each. The hidden half stays untouched.
