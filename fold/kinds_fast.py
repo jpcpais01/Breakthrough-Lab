@@ -246,9 +246,9 @@ class Company:
 
 
 if __name__ == "__main__":
-    import numba
     import data as D
     import fast as FA
+    threads = FA.use_cores()
     n = int(sys.argv[1])
     Cs = [int(x) for x in sys.argv[2].split(",")]
     fsym, starts, words = D.full_stream()
@@ -259,5 +259,5 @@ if __name__ == "__main__":
     co = Company(sym, np.bincount(train, minlength=len(words)), words)
     print("who stands next to whom, pictures, endings: %.1f s (%d known words, %d pairs)" % (time.time() - t0, co.n_known, len(co.si)), flush=True)
     for C in Cs:
-        co.learn(C, numba.get_num_threads())
+        co.learn(C, threads)
     print("in all %.1f s" % (time.time() - t0))

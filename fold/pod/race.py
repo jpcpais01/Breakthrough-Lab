@@ -249,7 +249,9 @@ def report(info, text, A, B, gpts, again=()):
 
 def main():
     os.makedirs(RUN, exist_ok=True)
-    info = load("info.json") or {"card": card(), "cores": len(os.sched_getaffinity(0)), "ram_gb": ram_gb()}
+    sys.path.insert(0, HERE)
+    import fast
+    info = load("info.json") or {"card": card(), "cores": fast.cores(), "ram_gb": ram_gb()}
     save("info.json", info)
     say("pod: %s, %d cores, %.0f GB of memory" % (info["card"] or "NO graphics card", info["cores"], info["ram_gb"]))
     if not info["card"] and not os.environ.get("RACE_ALLOW_CPU"):

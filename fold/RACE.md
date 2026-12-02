@@ -45,7 +45,7 @@ transformer uses one card. The second is idle; the pod was picked for its memory
   text and cutting it into words is shared by both sides and reported apart, and so is the
   first compiling of the code on either side. Processor core-minutes are reported too.
 
-## Amended 2026-12-02, 18:00 UTC, before any run on a pod: the counter is the fast one
+## Amended 2026-12-02, 17:59 UTC, before any run on a pod: the counter is the fast one
 
 João, 17:03: no race with the processor counter. First the fastest counter that can be
 built (card, cores or both), then both sides run. Nothing above has run on a pod. What

@@ -47,6 +47,34 @@ SIGN = -(1 << 63)                                 # key ^ SIGN sorts, as a signe
 LOW31 = (1 << 31) - 1
 
 
+def cores():
+    """Processor cores this process may really use: a rented pod shows the whole machine's
+    cores but is held to a share of them."""
+    n = len(os.sched_getaffinity(0))
+    try:
+        quota, period = open("/sys/fs/cgroup/cpu.max").read().split()
+        if quota != "max":
+            n = min(n, max(1, round(int(quota) / int(period))))
+    except (OSError, ValueError):
+        try:
+            quota = int(open("/sys/fs/cgroup/cpu/cpu.cfs_quota_us").read())
+            period = int(open("/sys/fs/cgroup/cpu/cpu.cfs_period_us").read())
+            if quota > 0:
+                n = min(n, max(1, round(quota / period)))
+        except (OSError, ValueError):
+            pass
+    return n
+
+
+def use_cores():
+    """Tell numba and torch how many cores there are. Returns the number."""
+    import numba
+    n = min(cores(), numba.config.NUMBA_NUM_THREADS)
+    numba.set_num_threads(n)
+    torch.set_num_threads(n)
+    return n
+
+
 def device():
     want = os.environ.get("FAST_DEVICE", "auto")
     if want == "auto":
@@ -421,15 +449,14 @@ def run(words_n, Cs, tag, half="dev"):
     Each counter is scored as soon as it is made and then dropped, so the memory holds the
     shared exact-word table and one counter. The clock stops while a counter is scored."""
     import json
-    import numba
     fsym, starts, words = D.full_stream()
     train, held = D.split(fsym, starts, words_n)
     n = len(train)
     dev = device()
     torch.zeros(1, device=dev)
-    cores = numba.get_num_threads()
+    threads = use_cores()
     log = lambda *a: print(*a, flush=True)        # noqa: E731
-    log("%d words, counters with %s kinds, on %s and %d cores" % (n, Cs, torch.cuda.get_device_name(0) if dev.type == "cuda" else "the processor", cores))
+    log("%d words, counters with %s kinds, on %s and %d cores" % (n, Cs, torch.cuda.get_device_name(0) if dev.type == "cuda" else "the processor", threads))
     sync = (lambda: torch.cuda.synchronize()) if dev.type == "cuda" else (lambda: None)
     hs = held_spans(len(held))
     if half != "none":
@@ -450,7 +477,7 @@ def run(words_n, Cs, tag, half="dev"):
     kinfo, t_kinds, t_tables, keys, hl, el = {}, [], [], {"words": int(w.W.keys[-2]), "sums": [], "kinds": []}, [], []
     for C in Cs:
         t1 = time.time()
-        kind, end, kinfo[str(C)] = co.learn(C, cores, log=lambda *a: None)
+        kind, end, kinfo[str(C)] = co.learn(C, threads, log=lambda *a: None)
         t2 = time.time()
         tk = torch.from_numpy(kind.astype(np.int32)).to(dev)
         is_end = ends(kind, words, int(kind.max()) + 1)
@@ -475,7 +502,7 @@ def run(words_n, Cs, tag, half="dev"):
         del m, g, K
     peak = torch.cuda.max_memory_allocated() / 1e9 if dev.type == "cuda" else 0.0
     log("  all counted: %.1f s by the clock (the clock stops while a counter is scored)" % seconds)
-    res = {"tag": tag, "words": n, "counters": Cs, "device": str(dev), "cores": cores, "seed": seed, "seconds": seconds,
+    res = {"tag": tag, "words": n, "counters": Cs, "device": str(dev), "cores": threads, "seed": seed, "seconds": seconds,
            "seconds_words": t_words, "seconds_company": t_company, "seconds_kinds": t_kinds, "seconds_tables": t_tables,
            "card_gb": peak, "kinds": kinfo, "table_keys": keys}
     res["bits"] = {str(C): float(-h.mean()) for C, h in zip(Cs, hl)}
