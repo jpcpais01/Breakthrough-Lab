@@ -357,6 +357,71 @@ def gain(b, a, Nc, Nl, Nr, sl, sr, touched, nt, nww, tl, tr):
 
 
 @njit(cache=True)
+def ready(Nc, Nl, Nr):
+    """What `gain_to` reads in place of working it out. Q[b, c] holds side by side the two
+    entries a move into kind b needs at kind c, and their x log x: Nc[b, c], Nc[c, b],
+    xlogx(Nc[b, c]), xlogx(Nc[c, b]). M[b] holds the totals of b and their x log x."""
+    C = Nc.shape[0]
+    Q = np.empty((C, C, 4))
+    M = np.empty((C, 4))
+    for i in range(C):
+        M[i, 0] = Nl[i]
+        M[i, 1] = xlogx(Nl[i])
+        M[i, 2] = Nr[i]
+        M[i, 3] = xlogx(Nr[i])
+        for j in range(C):
+            v = Nc[i, j]
+            x = xlogx(v)
+            Q[i, j, 0] = v
+            Q[j, i, 1] = v
+            Q[i, j, 2] = x
+            Q[j, i, 3] = x
+    return Q, M
+
+
+@njit(cache=True)
+def keep(Nc, Q, i, j):
+    """Entry (i, j) changed: copy it into Q."""
+    v = Nc[i, j]
+    x = xlogx(v)
+    Q[i, j, 0] = v
+    Q[j, i, 1] = v
+    Q[i, j, 2] = x
+    Q[j, i, 3] = x
+
+
+@njit(cache=True)
+def gain_to(b, a, Q, M, sl, sr, touched, nt, nww, tl, tr):
+    """gain(b, ...) for a kind b that is not the word's own: the same number to the last bit.
+    The x log x of what the tables hold is read, not worked out, and all that is needed at
+    one kind lies in one place in memory."""
+    d = 0.0
+    q = Q[b]
+    for t in range(nt):
+        c = touched[t]
+        if c == b:
+            continue
+        s = sl[c]
+        if s > 0.0:
+            if c == a:
+                x = q[a, 0] - sr[b]
+                d += xlogx(x + s) - xlogx(x)
+            else:
+                d += xlogx(q[c, 0] + s) - q[c, 2]
+        s = sr[c]
+        if s > 0.0:
+            if c == a:
+                x = q[a, 1] - sl[b]
+                d += xlogx(x + s) - xlogx(x)
+            else:
+                d += xlogx(q[c, 1] + s) - q[c, 3]
+    d += xlogx(q[b, 0] + sl[b] + sr[b] + nww) - q[b, 2]
+    d -= xlogx(M[b, 0] + tl) - M[b, 1]
+    d -= xlogx(M[b, 2] + tr) - M[b, 3]
+    return d
+
+
+@njit(cache=True)
 def forget(sl, sr, touched, mark, nt, a):
     for t in range(nt):
         c = touched[t]
@@ -368,9 +433,9 @@ def forget(sl, sr, touched, mark, nt, a):
 
 
 @njit(parallel=True, cache=True)
-def propose(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, cand, lo, hi, out, T):
+def propose(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, cand, lo, hi, out, T, Q, M):
     """out[w - lo] = the best kind for word w among its candidates and its own, for words
-    lo..hi-1, on T threads. Nothing is changed."""
+    lo..hi-1, on T threads. Nothing is changed. Q, M: see `ready`."""
     K = cand.shape[1]
     for th in prange(T):
         sl = np.zeros(C)
@@ -388,7 +453,10 @@ def propose(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, cand, lo, hi, out, T):
                     b = a if q == K else cand[w, q]
                     if b == C - 1 or (q < K and b == a):
                         continue
-                    d = gain(b, a, Nc, Nl, Nr, sl, sr, touched, nt, nww, tl, tr)
+                    if b == a:
+                        d = gain(b, a, Nc, Nl, Nr, sl, sr, touched, nt, nww, tl, tr)
+                    else:
+                        d = gain_to(b, a, Q, M, sl, sr, touched, nt, nww, tl, tr)
                     if d > best + 1e-9 or (b == a and d > best - 1e-9):
                         best = d
                         bk = b
@@ -397,8 +465,9 @@ def propose(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, cand, lo, hi, out, T):
 
 
 @njit(cache=True)
-def settle(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, lo, hi, out):
-    """Make the proposed moves one at a time, each only if it still helps. Returns the number made."""
+def settle(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, lo, hi, out, Q, M):
+    """Make the proposed moves one at a time, each only if it still helps. Returns the number
+    made. Every entry a move changes is copied into Q and M (see `ready`)."""
     sl = np.zeros(C)
     sr = np.zeros(C)
     touched = np.zeros(C, dtype=np.int64)
@@ -428,6 +497,17 @@ def settle(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, lo, hi, out):
             Nr[b] += tr
             kind[w] = b
             moved += 1
+            for t in range(nt + 2):                # the rows and columns of a and b, at every kind touched and at a and b
+                c = touched[t] if t < nt else (a if t == nt else b)
+                keep(Nc, Q, a, c)
+                keep(Nc, Q, c, a)
+                keep(Nc, Q, b, c)
+                keep(Nc, Q, c, b)
+            for c in (a, b):
+                M[c, 0] = Nl[c]
+                M[c, 1] = xlogx(Nl[c])
+                M[c, 2] = Nr[c]
+                M[c, 3] = xlogx(Nr[c])
         forget(sl, sr, touched, mark, nt, a)
     return moved
 
@@ -436,12 +516,13 @@ def sweep_all(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, n_known, cand, T, hea
     """One pass on T threads. The commonest words (the first `head`) go in small groups,
     because a move among them changes much for the others; the rest in big ones."""
     out = np.zeros(big, dtype=np.int32)
+    Q, M = ready(Nc, Nl, Nr)
     moved = 0
     lo = 0
     while lo < n_known:
         hi = min(n_known, lo + (small if lo < head else big))
-        propose(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, cand, lo, hi, out, T)
-        moved += settle(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, lo, hi, out)
+        propose(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, cand, lo, hi, out, T, Q, M)
+        moved += settle(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, lo, hi, out, Q, M)
         lo = hi
     return moved
 
