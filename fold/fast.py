@@ -416,6 +416,10 @@ def mixture(lps):
 
 
 def run(words_n, Cs, tag, half="dev"):
+    """Three counters (or as many as Cs names) on the first words_n words: the seconds it takes
+    to make them, the bits per word of the held-out text and the exam, each alone and together.
+    Each counter is scored as soon as it is made and then dropped, so the memory holds the
+    shared exact-word table and one counter. The clock stops while a counter is scored."""
     import json
     import numba
     fsym, starts, words = D.full_stream()
@@ -427,6 +431,9 @@ def run(words_n, Cs, tag, half="dev"):
     log = lambda *a: print(*a, flush=True)        # noqa: E731
     log("%d words, counters with %s kinds, on %s and %d cores" % (n, Cs, torch.cuda.get_device_name(0) if dev.type == "cuda" else "the processor", cores))
     sync = (lambda: torch.cuda.synchronize()) if dev.type == "cuda" else (lambda: None)
+    hs = held_spans(len(held))
+    if half != "none":
+        names, sizes, toks, spans = exam_text(half)
     t0 = time.time()
     sym = torch.from_numpy(train.astype(np.int32)).to(dev)
     counts = np.bincount(train, minlength=len(words))
@@ -438,7 +445,8 @@ def run(words_n, Cs, tag, half="dev"):
     sync()
     t_company = time.time() - t0 - t_words
     log("  who stands next to whom, %.1f s" % t_company)
-    models, kinfo, t_kinds, t_tables = [], {}, [], []
+    seconds = time.time() - t0
+    kinfo, t_kinds, t_tables, keys, hl, el = {}, [], [], {"words": int(w.W.keys[-2]), "sums": [], "kinds": []}, [], []
     for C in Cs:
         t1 = time.time()
         kind, end, kinfo[str(C)] = co.learn(C, cores, log=lambda *a: None)
@@ -447,39 +455,36 @@ def run(words_n, Cs, tag, half="dev"):
         is_end = ends(kind, words, int(kind.max()) + 1)
         g = w.sums(tk)
         K = count_kinds(tk[sym.long()], torch.from_numpy(is_end).to(dev), 2 * (int(kind.max()) + 1))
-        models.append(counter(words, counts, kind, w.W, g, K, is_end, end))
+        m = counter(words, counts, kind, w.W, g, K, is_end, end)
         del tk
+        sync()
+        t3 = time.time()
+        seconds += t3 - t1
         t_kinds.append(t2 - t1)
-        t_tables.append(time.time() - t2)
-        log("  %d kinds: sorted in %.1f s (%.4f bits of company, %d sweeps), counted in %.1f s" % (
-            C, t2 - t1, kinfo[str(C)]["sweeps"][-1]["bits"], len(kinfo[str(C)]["sweeps"]), time.time() - t2))
-    sync()
-    seconds = time.time() - t0
+        t_tables.append(t3 - t2)
+        keys["sums"].append(int(m.gkeys[-2]))
+        keys["kinds"].append(int(m.K.keys[-2]))
+        np.save(os.path.join(D.DATA, "kinds_fast_%d_%d.npy" % (n, C)), kind)
+        hl.append(score_all(m, held, hs)[1:])
+        if half != "none":
+            el.append(score_all(m, m.ids(toks), spans))
+        log("  %d kinds: sorted in %.1f s (%.4f bits of company, %d sweeps), counted in %.1f s | alone %.4f bits per word%s" % (
+            C, t2 - t1, kinfo[str(C)]["sweeps"][-1]["bits"], len(kinfo[str(C)]["sweeps"]), t3 - t2, -hl[-1].mean(),
+            ", exam %.4f" % exam_score(el[-1], spans, names, sizes)["MEAN"] if half != "none" else ""))
+        del m, g, K
     peak = torch.cuda.max_memory_allocated() / 1e9 if dev.type == "cuda" else 0.0
-    w.levels = w.single = None
-    del sym, co
-    log("  all counted: %.1f s by the clock from the first step to the last count" % seconds)
+    log("  all counted: %.1f s by the clock (the clock stops while a counter is scored)" % seconds)
     res = {"tag": tag, "words": n, "counters": Cs, "device": str(dev), "cores": cores, "seconds": seconds,
            "seconds_words": t_words, "seconds_company": t_company, "seconds_kinds": t_kinds, "seconds_tables": t_tables,
-           "card_gb": peak, "kinds": kinfo,
-           "table_keys": {"words": int(w.W.keys[-2]), "sums": [int(m.gkeys[-2]) for m in models], "kinds": [int(m.K.keys[-2]) for m in models]}}
-    # held-out text
-    t1 = time.time()
-    hs = held_spans(len(held))
-    hl = [score_all(m, held, hs)[1:] for m in models]
+           "card_gb": peak, "kinds": kinfo, "table_keys": keys}
     res["bits"] = {str(C): float(-h.mean()) for C, h in zip(Cs, hl)}
     res["bits_together"] = [float(-mixture(hl[:k]).mean()) for k in range(1, len(Cs) + 1)]
-    log("  held-out text: %s bits per word alone, %.4f together (%.1f s)" % (
-        " ".join("%.4f" % res["bits"][str(C)] for C in Cs), res["bits_together"][-1], time.time() - t1))
+    log("  held-out text: %s bits per word alone, %.4f together" % (" ".join("%.4f" % res["bits"][str(C)] for C in Cs), res["bits_together"][-1]))
     if half != "none":
-        t1 = time.time()
-        names, sizes, toks, spans = exam_text(half)
-        el = [score_all(m, m.ids(toks), spans) for m in models]
         res["exam"] = {str(C): exam_score(e, spans, names, sizes) for C, e in zip(Cs, el)}
         res["exam_together"] = [exam_score(mixture(el[:k]), spans, names, sizes) for k in range(1, len(Cs) + 1)]
-        log("  exam, %s half: %s alone, %.4f together (%.1f s)" % (
-            "open" if half == "dev" else half, " ".join("%.4f" % res["exam"][str(C)]["MEAN"] for C in Cs),
-            res["exam_together"][-1]["MEAN"], time.time() - t1))
+        log("  exam, %s half: %s alone, %.4f together" % (
+            "open" if half == "dev" else half, " ".join("%.4f" % res["exam"][str(C)]["MEAN"] for C in Cs), res["exam_together"][-1]["MEAN"]))
     json.dump(res, open(os.path.join(HERE, "runs", "fast_%s.json" % tag), "w"), indent=1)
     return res
 
