@@ -5,3 +5,4 @@ runs/*.npy
 runs/*.npz
 __pycache__/
 *.pyc
+data_big/*

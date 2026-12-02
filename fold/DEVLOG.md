@@ -808,3 +808,172 @@ the held-out text, settings (3, 2, 0.5, 0.3, 0.3), 64 classes:
   the out-of-memory killer took it, and I ran it again alone.
 
 The tests of the night end here (13:46 UTC).
+
+## After João's question: can counting spend compute on more text? (14:56 UTC)
+
+João, 14:53: "Are you sure there's no way to use more compute on counting?" I am not. I
+wrote that counting stops turning compute into score, and what I measured is narrower: the
+seven ways I tried did not pay, all at equal text. More text was never tried past 9.8M
+words, and it is the one axis where counting did scale (53.9, 56.7, 58.5 on 1M, 3M, 9.8M).
+Counting is cheap per word, so at equal compute it can read far more text than a
+transformer can train on.
+
+**Rules of this test, written before any run.**
+- Model: kinds only, exactly as frozen for the final exam (`python fold.py --fold off`,
+  399 kinds). Nothing is tuned on the larger text.
+- Text (`FOLD_STREAM=big`): the same first 10M words, then the rest of the same Wikipedia
+  sample appended (wikipedia1 from where it was cut, wikipedia2, wikipedia3; 44.6M
+  words in all). It is all the text this machine can reach. The share of child-directed
+  speech falls from a half to about a sixth at 30M words, so "more text" here is also
+  "other text".
+- Sizes: 9.8M on the new stream (a check: word ids and the held-out tail differ, the score
+  should be 58.5 within a point), then 30M. More if memory allows.
+- Score: the open half of the exam, one look per size. These are looks 13 and 14 at that
+  half. They choose nothing, and the Fold verdict cannot change. The hidden half stays
+  untouched.
+- Line: 60.5 or more at 30M (2 points over 58.5, beyond the noise of about a point): more
+  text is a real way to spend compute on counting, and the next step is 100M words or more
+  on a pod with open internet. Under 59.5: it has levelled off. Between: still rising,
+  more slowly.
+- Reported with it: the processor time of each size, and the transformer's score at the
+  same processor time from its curve. The transformer was trained on 10M words only; a
+  fair equal-compute race would give it more text too, which this test does not do.
+
+**João, 14:58: "You have right there 3 ways. Try all of them." Rules for the other two,
+written before their runs (15:02 UTC).**
+- Many counters together (`tests/many.py`): the kinds-only model with 400, 200, 800, 100,
+  300 and 600 kinds, added in that order (fixed now, so that no subset is chosen by its
+  score). Combined two ways, both reported: the average of the guesses word by word (a
+  mixture) and the average of their logs (a product). Line: the six together at 60.5 or
+  more on the open half. Cost: the sum of their processor times.
+- Fitting by many rounds of counting: the far-vote fit as looked at (`far.py --alpha 30`,
+  12 rounds, 59.2, 5.426 bits per kind) with four times the rounds (48). Line: 60.5.
+  What I already have against it: with the weaker brake (alpha 5) held-out bits were best
+  after round 3 and got worse every round after, while bits on the counted text kept
+  falling.
+- These are more looks at the open half (each size, each set of counters, the long fit).
+  None of them picks a setting, and the hidden half stays untouched.
+
+**Result, more text (15:06 UTC).** Kinds only, frozen settings, open half of the exam:
+
+| words counted | stream | exam, open half | far-agreement probe | processor time |
+|---|---|---|---|---|
+| 1M | the 10M mix | 53.9 | | under a minute |
+| 3M | the 10M mix | 56.7 | | under a minute |
+| 9.8M | the 10M mix | 58.5 | 0.22 | 1.5 core-minutes |
+| 9.8M | new stream (check) | 58.0 | 0.19 | 1.8 core-minutes |
+| 30M | new stream | 59.9 | 0.37 | 4.0 core-minutes |
+
+- Line (60.5 at 30M) not met: 59.85. It is in the band "still rising, more slowly", and
+  against the check on the same stream (57.98) the tripling is worth 1.9 points, the same
+  as the tripling before it (1.8). Against the old 58.5 it is 1.3. With a noise of about a
+  point per run I cannot tell 1.3 from 1.9. It has not levelled off.
+- The far-agreement probe moved more than with any counting trick of the night: 0.19 to
+  0.37 (the stack: 0.41 with much worse prediction; the transformer: 0.52).
+- All 44.4M words: stopped after 10 minutes with no result. With its tables capped at the
+  size that 15 GB holds, the table of kind counts fills up. 30M is the largest point this
+  machine gives. (And 44M is only 0.36 of a tripling past 30M: about half a point at the
+  measured slope, inside the noise.)
+- Against the transformer's curve: it reaches 59.9 on the open half after about 205 of its
+  811 core-minutes (between its checkpoints at 120 and 360), so 4 core-minutes of counting
+  on 30M words stand against about 50 times that in training on 10M words. The transformer
+  was not given the extra text, so this is not an equal-text comparison and not yet a fair
+  equal-compute one either.
+
+**Result, many counters together (15:22 UTC).** Open half of the exam, 9.8M words:
+
+| counters (kinds) | exam, mixture | exam, product | bits per word (mixture) |
+|---|---|---|---|
+| 399 alone (the frozen one) | 58.5 | | 7.452 |
+| 199 alone | 59.5 | | 7.514 |
+| 299 alone | 59.4 | | 7.477 |
+| 99 alone | 58.6 | | 7.619 |
+| 599 alone | 57.8 | | 7.431 |
+| 799 alone | 57.4 | | 7.421 |
+| 400 + 200 | 59.8 | 59.3 | 7.364 |
+| + 800 | 59.5 | 58.9 | 7.291 |
+| + 100 | 59.6 | 59.4 | 7.270 |
+| + 300 | 59.9 | 59.6 | 7.263 |
+| + 600 (all six) | 59.9 | 59.4 | 7.250 |
+
+- Line (60.5 for the six) not met: 59.9. That is 1.4 over the frozen model and 0.4 over
+  the best single one. The exam is flat after the second counter (59.8, 59.5, 59.6, 59.9,
+  59.9).
+- Prediction does keep improving, by less each time: 7.452, 7.364, 7.291, 7.270, 7.263,
+  7.250 bits per word. Once more the bits move and the exam does not.
+- Here the mixture beats the product on the exam (59.9 against 59.4).
+- Cost: about 11 core-minutes for the six with their sorting (three sortings were on disk,
+  so the script's own 5.5 leaves theirs out). The transformer at 11 core-minutes is at a
+  coin flip.
+
+**One more rule, written before its run (15:24 UTC): the two ways that helped, together.**
+Counters with 400, 200, 300 and 100 kinds, each on 30M words of the new stream, mixed word
+by word, added in that order. The four with the fewest kinds, because fewer kinds were
+better for grammar all night and again today, and because the two largest are the slowest;
+that choice has seen the open half, so it is not a clean one. Line: 60.5 for the four.
+
+**Result, fitting by many rounds of counting (15:28 UTC).** `far.py --alpha 30 --rounds 48`:
+the fit stopped itself after round 11. Its rule, written last night, is to stop when the
+places it only watches (one in five, never counted) stop being guessed better, and to keep
+the best round. Bits per kind where watched: 5.487, 5.434, 5.407, 5.391, 5.380, 5.373,
+5.368, 5.365, 5.363, 5.362, 5.361, then 5.361 again and up. On the counted places the bits
+keep falling (5.476 to 4.942), which is the fit learning its own text by heart.
+- Open half of the exam: 59.5 (59.2 at look 9 with the same settings; the difference is
+  inside the noise). Line 60.5 not met. 4.3 core-minutes for the fit, 5.5 in all.
+- More rounds are not there to be spent: after about ten the text says stop. More compute
+  in this way would have to be more kinds of votes, not more rounds.
+
+**Result, the two that helped together (15:36 UTC).** Counters on 30M words of the new
+stream, open half of the exam (`final/many_big_score.txt`, `final/many_big_combine.txt`):
+
+| counters (kinds), each on 30M words | exam, mixture | exam, product | core-minutes with sorting |
+|---|---|---|---|
+| 399 alone | 59.85 | | 4.0 |
+| 199 alone | 60.63 | | 2.1 |
+| 299 alone | 60.52 | | 2.9 |
+| 99 alone | 59.04 | | 1.5 |
+| 400 + 200 | 61.02 | 61.05 | 6.1 |
+| + 300 | 61.25 | 61.26 | 9.0 |
+| + 100 (the four) | 60.82 | 61.02 | 10.5 |
+
+- Line (60.5 for the four) met: 60.8 as a mixture, 61.0 as a product. It is the first line
+  after the verdict that anything met, and it is met by little: the open half has about
+  33,500 pairs, so one score carries about 0.3 points of sampling error, and differences
+  under a point between runs were noise all night. The fourth counter (99 kinds) took 0.4
+  back; three counters stand at 61.25. Two single counters (199 and 299 kinds) pass the
+  line alone at 30M words. None passed it at 9.8M.
+- Cost: the script's own figures (3.1, 6.0, 7.5) leave out the sorting of the 400-kind
+  model, which was on disk; with it (4.0 for that model, measured at 15:06) the three cost
+  9.0 core-minutes and the four 10.5.
+- Against the transformer's curve on the open half (trained on the 9.8M words: 50.5 at 20
+  core-minutes, 58.1 at 120, 61.7 at 360, 63.8 at 811): it reaches 61.25 at about 314
+  core-minutes, read between its points on a log scale. So three counters on 30M words
+  score at 9 core-minutes what the transformer scores at about 314, a factor of about 35.
+  The transformer's end, 63.8, is still 2.6 points ahead.
+- What this comparison is not: (1) equal text. The counters read three times the words, and
+  the extra 20M are Wikipedia only. The transformer was not given them; given them at 10
+  core-minutes it would still be at a coin flip, and what they would do for it at 300 or
+  800 is not measured. (2) A clean look. The choice of the four fewest-kinds counters had
+  seen the open half; the hidden half was not touched. (3) A new method. Several class
+  n-grams with different class counts, mixed, on more text, is 1990s practice.
+- The bits per word in these two logs (8.03 to 8.33) are on the new stream's held-out tail,
+  which is Wikipedia only; they do not compare with 7.45 on the frozen stream.
+
+**The three ways, in one place.** Line 60.5 on the open half for each, written first.
+
+| way to spend more compute on counting | open half of the exam | core-minutes | line |
+|---|---|---|---|
+| the frozen counter, 9.8M words | 58.5 | 1.5 | |
+| more text: 30M words | 59.85 | 4.0 | not met |
+| many counters: six on 9.8M words | 59.9 | 11 | not met |
+| many rounds of fitting: 48 allowed, 11 used | 59.5 | 5.5 | not met |
+| more text and several counters: three on 30M words | 61.25 | 9.0 | met (four: 60.8) |
+| transformer on 9.8M words, for scale | 58.1 / 61.7 / 63.8 | 120 / 360 / 811 | |
+
+So the answer to João's question (14:53) is the opposite of what I wrote in the write-up
+at noon ("I found no way"): counting does turn more compute into score. The way is text.
+Each tripling of the words has given 1.3 to 1.9 points with no sign of levelling at 30M,
+and a second and third counter add about a point more. Rounds of fitting do not spend
+anything. What stops it here is this machine: 44.6M words are all the text it can reach,
+and the count table as built holds 30M in 15 GB (the 44.4M run filled its table and gave
+no result). Whether the slope holds at 100M words and beyond is not known.

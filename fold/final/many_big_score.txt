@@ -1,0 +1,4 @@
+399 kinds: built in 57 s of processor time (57 s by the clock) | 8.2256 bits per word | open half of the exam 0.5985
+199 kinds: built in 127 s of processor time (121 s by the clock) | 8.2811 bits per word | open half of the exam 0.6063
+299 kinds: built in 176 s of processor time (169 s by the clock) | 8.2480 bits per word | open half of the exam 0.6052
+99 kinds: built in 90 s of processor time (84 s by the clock) | 8.3333 bits per word | open half of the exam 0.5904

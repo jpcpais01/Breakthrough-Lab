@@ -1,0 +1,9 @@
+each alone:
+100                            1.5 core-minutes | exam, open half: mixture 0.5904, product 0.5904 | mixture 8.3333 bits per word
+200                            2.1 core-minutes | exam, open half: mixture 0.6063, product 0.6063 | mixture 8.2811 bits per word
+300                            2.9 core-minutes | exam, open half: mixture 0.6052, product 0.6052 | mixture 8.2480 bits per word
+400                            0.9 core-minutes | exam, open half: mixture 0.5985, product 0.5985 | mixture 8.2256 bits per word
+together, added in the order fixed beforehand (400, 200, 300, 100):
+400+200                        3.1 core-minutes | exam, open half: mixture 0.6102, product 0.6105 | mixture 8.1039 bits per word
+400+200+300                    6.0 core-minutes | exam, open half: mixture 0.6125, product 0.6126 | mixture 8.0685 bits per word
+400+200+300+100                7.5 core-minutes | exam, open half: mixture 0.6082, product 0.6102 | mixture 8.0333 bits per word

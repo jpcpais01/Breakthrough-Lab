@@ -1,6 +1,7 @@
 """Fetch the Stage A data into data/. Nothing here is kept in the repository.
 
     python get_data.py
+    python get_data.py big     # also the rest of the Wikipedia sample (fold/, FOLD_STREAM=big)
 
 AO-CHILDES and the Wikipedia sample come from the public BabyBERTa
 repository, BLiMP from its authors' repository.
@@ -26,7 +27,8 @@ def fetch(url, path):
 
 def main():
     os.makedirs(os.path.join(DATA, "blimp"), exist_ok=True)
-    for name in ("aochildes.txt", "wikipedia1.txt"):
+    more = ("wikipedia2.txt", "wikipedia3.txt") if "big" in sys.argv[1:] else ()
+    for name in ("aochildes.txt", "wikipedia1.txt") + more:
         fetch(CORPORA + name, os.path.join(DATA, name))
     names = [l.strip() for l in open(os.path.join(DATA, "blimp_names.txt")) if l.strip()]
     for n in names:

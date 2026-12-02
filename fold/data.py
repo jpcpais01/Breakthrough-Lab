@@ -18,7 +18,8 @@ sys.path.insert(0, RHYME)
 import common                                            # noqa: E402
 from common import interleave, read_lines, tokenize      # noqa: E402
 
-DATA = os.path.join(HERE, "data")
+BIG = os.environ.get("FOLD_STREAM", "") == "big"     # the same first 10M words, then the rest of the Wikipedia sample (about 46M words in all)
+DATA = os.path.join(HERE, "data_big" if BIG else "data")
 TOTAL = 10_000_000
 HELD_OUT = 200_000            # the last words of the stream: never counted, never trained on
 
@@ -38,6 +39,12 @@ def full_stream():
     a, na = read_lines(os.path.join(common.DATA, "aochildes.txt"))
     b, nb = read_lines(os.path.join(common.DATA, "wikipedia1.txt"), max_words=TOTAL - na)
     lines = interleave(a, b)
+    if BIG:
+        rest, _ = read_lines(os.path.join(common.DATA, "wikipedia1.txt"))
+        lines += rest[len(b):]
+        for name in ("wikipedia2.txt", "wikipedia3.txt"):
+            more, _ = read_lines(os.path.join(common.DATA, name))
+            lines += more
     from collections import Counter
     c = Counter()
     for toks in lines:

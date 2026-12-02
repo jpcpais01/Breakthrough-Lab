@@ -483,6 +483,7 @@ class Fold:
         self.t_rules = time.time() - t0 - self.t_kinds
         # exact words
         bits = max(18, int(np.ceil(np.log2(4.2 * n))))
+        bits = min(bits, int(os.environ.get("FOLD_BITS_CAP", "99")))     # a 15 GB machine holds 27 bits; 44M words fill that to about three quarters
         self.W = Tables(bits)
         size = 1 << bits
         self.gkeys = np.zeros(size, dtype=np.uint64)

@@ -1,0 +1,20 @@
+  27185 known words (seen 10 times or more), 1405037 distinct pairs, 1 s
+  first guess: 1.5946 bits of company per word, 12 s
+  sweep 1: 17670 words moved, 1.7793 bits, 20 s
+  sweep 2: 5368 words moved, 1.7903 bits, 28 s
+  sweep 3: 2831 words moved, 1.7934 bits, 36 s
+  sweep 4: 2155 words moved, 1.7953 bits, 44 s
+  sweep 5: 1482 words moved, 1.7962 bits, 52 s
+  sweep 6: 1253 words moved, 1.7967 bits, 60 s
+  sweep 7: 966 words moved, 1.7971 bits, 68 s
+  sweep 8: 665 words moved, 1.7973 bits, 77 s
+  kinds for all 402547 spellings, 83 s
+  counted: word table 35% full, 1 witnesses, 104 s in all
+probe 0.560 | near 0.90  adj 0.59  far 0.19 | far by noun: rare 0.18 mid 0.19 common 0.20
+held-out text: 9.017 bits per word (5.862 to name the kind) | 0 folding rules | learned in 104 s
+BLiMP dev mean 0.5798 (3 s)
+saved runs/fold_bigctl_9800k.json
+
+real	1m49.949s
+user	1m45.001s
+sys	0m2.250s

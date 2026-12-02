@@ -46,6 +46,27 @@ A seventh: `ratio2.py` runs the same chain on Fold's folded stack. Far agreement
 0.41 with prediction much worse (5.35 to 5.71 bits per kind); with the stack only voting,
 0.33 for 0.06 bits. The line (0.45 with prediction no worse) is not met.
 
+## Can counting spend more compute? Three ways, tried after the report
+
+João asked whether there is really no way to spend more compute on counting. Three ways,
+each with the line 60.5 on the open half of the exam written first (all in `DEVLOG.md`):
+
+| way | open half of the exam | core-minutes | line 60.5 |
+|---|---|---|---|
+| the frozen counter, 9.8M words | 58.5 | 1.5 | |
+| more text: 30M words | 59.85 | 4.0 | not met |
+| many counters: six sizes of kinds on 9.8M words, mixed | 59.9 | 11 | not met |
+| many rounds of fitting: 48 allowed, the fit stops itself after 11 | 59.5 | 5.5 | not met |
+| more text and several counters: 400, 200, 300 kinds on 30M words | 61.25 | 9.0 | met (with a fourth: 60.8) |
+| transformer on 9.8M words | 58.1, 61.7, 63.8 | 120, 360, 811 | |
+
+So counting does turn compute into score, through text: 1.3 to 1.9 points for each tripling
+of the words, not levelled at 30M, and about a point more for a second and third counter.
+The transformer reaches 61.25 at about 314 core-minutes. Not an equal-text race (the extra
+20M words are Wikipedia, and the transformer was not given them), the open half only, and
+several class n-grams mixed on more text is old practice. This machine stops at 30M words
+(15 GB of memory; 44.6M words are all it can reach).
+
 ## Run it
 
 ```
@@ -63,6 +84,11 @@ python tests/ratio_bits.py 2,2,0.5,0.3,0.3 1000               # chain of ratios:
 python tests/ratio_test.py 2,2,0.5,0.3,0.3 3,2,0.5,0.3,0.3,64 # chain without and with 64 classes: bits per kind and probes
 python tests/hole_counts.py                                   # is the hole in the text at all?
 python tests/stack_chain.py plain5 stack votes0.5             # the chain on plain words, on the folded stack, and with stack votes
+python ../rhyme/get_data.py big                               # the rest of the Wikipedia sample, for the next three lines
+FOLD_STREAM=big python fold.py --words 30000000 --fold off --half dev --tag big   # more text: 30M words, 10 GB of memory
+for C in 400 200 300; do FOLD_STREAM=big MANY_WORDS=30000000 MANY_TAG=big python tests/many.py score $C; done
+FOLD_STREAM=big MANY_WORDS=30000000 MANY_TAG=big MANY_ORDER=400,200,300 python tests/many.py combine 400 200 300
+python far.py --alpha 30 --rounds 48 --half dev               # many rounds of fitting (stops itself)
 python tests/alone_bits.py kinds                              # bits per word, every sentence read alone
 python tests/alone_bits.py gpt main                           # the same for the transformer
 ```
@@ -85,6 +111,7 @@ writes the table as `fold.py` reads it). Results land in `runs/*.json`.
 | `far.py`, `veto.py`, `product.py`, `rest.py` | the four explorations after the verdict |
 | `ratio.py` | the chain of ratios (no exam look) |
 | `ratio2.py` | the same chain over any reading: plain words or the folded stack |
+| `tests/many.py` | several counters with different numbers of kinds, mixed word by word |
 | `probe.py`, `tests/frames.py` | home-made probes, so that BLiMP dev is looked at rarely |
 | `tests/` | the diagnostics used during the night |
 | `final/` | frozen rules and kinds, and the logs of the final exam, the search and the transformer |

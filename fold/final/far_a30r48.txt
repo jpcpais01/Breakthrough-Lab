@@ -1,0 +1,20 @@
+  the kinds model's guesses at 1633338 places of the half it did not count; 64 s
+  round 0: bits per kind 5.4763 where counted, 5.4868 where watched (kinds alone 5.4868), held-out 5.6593; 13 s
+  round 1: bits per kind 5.3757 where counted, 5.4339 where watched (kinds alone 5.4868), held-out 5.6073; 29 s
+  round 2: bits per kind 5.3052 where counted, 5.4074 where watched (kinds alone 5.4868), held-out 5.5806; 47 s
+  round 3: bits per kind 5.2471 where counted, 5.3909 where watched (kinds alone 5.4868), held-out 5.5647; 63 s
+  round 4: bits per kind 5.1968 where counted, 5.3799 where watched (kinds alone 5.4868), held-out 5.5548; 79 s
+  round 5: bits per kind 5.1518 where counted, 5.3726 where watched (kinds alone 5.4868), held-out 5.5483; 96 s
+  round 6: bits per kind 5.1109 where counted, 5.3677 where watched (kinds alone 5.4868), held-out 5.5444; 113 s
+  round 7: bits per kind 5.0729 where counted, 5.3645 where watched (kinds alone 5.4868), held-out 5.5421; 130 s
+  round 8: bits per kind 5.0374 where counted, 5.3626 where watched (kinds alone 5.4868), held-out 5.5410; 146 s
+  round 9: bits per kind 5.0039 where counted, 5.3615 where watched (kinds alone 5.4868), held-out 5.5408; 163 s
+  round 10: bits per kind 4.9721 where counted, 5.3612 where watched (kinds alone 5.4868), held-out 5.5414; 180 s
+  round 11: bits per kind 4.9417 where counted, 5.3614 where watched (kinds alone 5.4868), held-out 5.5424; 196 s
+probe 0.609 | near 0.91  adj 0.65  far 0.27 | far by noun: rare 0.27 mid 0.26 common 0.28
+held-out text: 7.394 bits per word; bits per kind 5.4269 (kinds alone 5.4866); far tables learned in 260 s
+BLiMP dev mean 0.5949 (23 s)
+
+real	5m31.489s
+user	5m15.763s
+sys	0m14.329s
