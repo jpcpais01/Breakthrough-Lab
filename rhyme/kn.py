@@ -29,13 +29,30 @@ def gram_key(sym, i, n):
 
 @njit(cache=True)
 def find(keys, key):
-    mask = np.uint64(keys.shape[0] - 1)
-    s = key & mask
-    while True:
-        k = keys[s]
-        if k == key or k == ZERO:
-            return np.int64(s)
-        s = (s + ONE) & mask
+    """Where `key` is, or a slot that holds ZERO if it is not there.
+
+    A table whose length is a power of two is a hash table (the next free slot after the
+    key's own). Any other length is a table sorted by key (fold/fast.py): slot 0 holds ZERO,
+    the keys follow in order, then an index of where each pattern of the leading bits starts,
+    then the number of keys and the number of leading bits.
+    """
+    size = keys.shape[0]
+    if size & (size - 1) == 0:
+        mask = np.uint64(size - 1)
+        s = key & mask
+        while True:
+            k = keys[s]
+            if k == key or k == ZERO:
+                return np.int64(s)
+            s = (s + ONE) & mask
+    j = np.int64(keys[size - 2]) + 1 + np.int64(key >> (np.uint64(64) - keys[size - 1]))
+    for t in range(np.int64(keys[j]), np.int64(keys[j + 1])):
+        k = keys[t]
+        if k == key:
+            return np.int64(t)
+        if k > key:
+            break
+    return np.int64(0)
 
 
 @njit(cache=True)

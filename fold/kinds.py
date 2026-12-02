@@ -162,6 +162,124 @@ def sweep(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, order, frozen):
     return moved
 
 
+def candidates(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, K):
+    """For every known word, the K kinds it most likely belongs to, by a cheap first look.
+
+    Moving word w into kind b changes the likelihood, to first order, by
+        sum_c after[w, c] * log N[b, c] + sum_c before[w, c] * log N[c, b]
+        - after[w] * log N[b, .] - before[w] * log N[., b]
+    which for all words and kinds at once is two matrix products. The exact change (the
+    sweep's own rule) is then worked out only for these K kinds and the word's own.
+    """
+    from scipy.sparse import csr_matrix
+    n = len(kind)
+    A = csr_matrix((sc.astype(np.float32), kind[si], sp), shape=(n, C)).toarray()      # kinds after each word
+    B = csr_matrix((pc.astype(np.float32), kind[pi], pp), shape=(n, C)).toarray()      # kinds before each word
+    L = np.log(Nc + 1.0).astype(np.float32)
+    S = A @ L.T
+    S += B @ L
+    S -= np.outer(A.sum(1), np.log(Nl + 1.0).astype(np.float32))
+    S -= np.outer(B.sum(1), np.log(Nr + 1.0).astype(np.float32))
+    S[:, C - 1] = -np.inf                                 # the bucket of rare words takes no known word
+    return np.argpartition(-S, K - 1, axis=1)[:, :K].astype(np.int32)
+
+
+@njit(cache=True)
+def sweep_few(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, order, frozen, cand):
+    """The exchange sweep, with the exact change worked out only for each word's candidate
+    kinds (cand[w]) and its own kind. Returns the number of words moved."""
+    sl = np.zeros(C)
+    sr = np.zeros(C)
+    touched = np.zeros(C, dtype=np.int64)
+    mark = np.zeros(C, dtype=np.bool_)
+    K = cand.shape[1]
+    moved = 0
+    for oi in range(len(order)):
+        w = order[oi]
+        if frozen[w]:
+            continue
+        a = kind[w]
+        nt = 0
+        nww = 0.0
+        tl = 0.0
+        tr = 0.0
+        for j in range(sp[w], sp[w + 1]):
+            v = si[j]
+            c = kind[v]
+            if v == w:
+                nww = sc[j]
+            sl[c] += sc[j]
+            tl += sc[j]
+            if not mark[c]:
+                mark[c] = True
+                touched[nt] = c
+                nt += 1
+        for j in range(pp[w], pp[w + 1]):
+            v = pi[j]
+            c = kind[v]
+            sr[c] += pc[j]
+            tr += pc[j]
+            if not mark[c]:
+                mark[c] = True
+                touched[nt] = c
+                nt += 1
+        if tl + tr == 0.0:
+            continue
+        for t in range(nt):
+            c = touched[t]
+            Nc[a, c] -= sl[c]
+            Nc[c, a] -= sr[c]
+        Nc[a, a] += nww
+        Nl[a] -= tl
+        Nr[a] -= tr
+        sl[a] -= nww
+        sr[a] -= nww
+        best = -1e300
+        bk = a
+        for q in range(K + 1):
+            b = a if q == K else cand[w, q]
+            if b == C - 1 or (q < K and b == a):
+                continue
+            d = 0.0
+            for t in range(nt):
+                c = touched[t]
+                if c == b:
+                    continue
+                if sl[c] > 0.0:
+                    x = Nc[b, c]
+                    d += xlogx(x + sl[c]) - xlogx(x)
+                if sr[c] > 0.0:
+                    x = Nc[c, b]
+                    d += xlogx(x + sr[c]) - xlogx(x)
+            x = Nc[b, b]
+            d += xlogx(x + sl[b] + sr[b] + nww) - xlogx(x)
+            d -= xlogx(Nl[b] + tl) - xlogx(Nl[b])
+            d -= xlogx(Nr[b] + tr) - xlogx(Nr[b])
+            if d > best + 1e-9 or (b == a and d > best - 1e-9):
+                best = d
+                bk = b
+        b = bk
+        for t in range(nt):
+            c = touched[t]
+            if c != b:
+                Nc[b, c] += sl[c]
+                Nc[c, b] += sr[c]
+        Nc[b, b] += sl[b] + sr[b] + nww
+        Nl[b] += tl
+        Nr[b] += tr
+        kind[w] = b
+        if b != a:
+            moved += 1
+        for t in range(nt):
+            c = touched[t]
+            sl[c] = 0.0
+            sr[c] = 0.0
+            mark[c] = False
+        sl[a] = 0.0
+        sr[a] = 0.0
+    return moved
+
+
 # ---------------------------------------------------------------- first guess
 
 def first_guess(m, n_known, C, singles, sp, si, sc, pp, pi, pc, seed=0):
@@ -236,8 +354,10 @@ class Endings:
 
 # ---------------------------------------------------------------- the whole thing
 
-def learn(train, words, C=400, minc=10, singles=None, sweeps=8, seed=0, log=print):
-    """Returns kind (one per spelling in `words`), and a dict of what was measured."""
+def learn(train, words, C=400, minc=10, singles=None, sweeps=8, seed=0, log=print, few=0):
+    """Returns kind (one per spelling in `words`), and a dict of what was measured.
+
+    few > 0: each sweep tries only the `few` likeliest kinds for a word (see candidates)."""
     t0 = time.time()
     V = len(words)
     if singles is None:
@@ -263,7 +383,11 @@ def learn(train, words, C=400, minc=10, singles=None, sweeps=8, seed=0, log=prin
     info = {"known": n_known, "sweeps": []}
     log("  first guess: %.4f bits of company per word, %.0f s" % ((objective(Nc) + xlogx(N)) / N / np.log(2), time.time() - t0))
     for s in range(sweeps):
-        moved = sweep(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, order, frozen)
+        if few > 0:
+            cand = candidates(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, few)
+            moved = sweep_few(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, order, frozen, cand)
+        else:
+            moved = sweep(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, order, frozen)
         mi = (objective(Nc) + xlogx(N)) / N / np.log(2)
         info["sweeps"].append({"moved": int(moved), "bits": float(mi)})
         log("  sweep %d: %d words moved, %.4f bits, %.0f s" % (s + 1, moved, mi, time.time() - t0))
