@@ -149,9 +149,10 @@ class MemAttn(nn.Module):
         self.o = nn.Linear(H * c.mem_dv, c.d, bias=False)
         self.log_tau = nn.Parameter(torch.full((H,), math.log(10.0)))
         self.gain = nn.Parameter(torch.ones(()))
+        self.f = nn.Linear(4 * H, c.d, bias=False)      # match-quality features
 
     def forward(self, x, ctx):
-        tok, kwin, knext, mem, m, topk, emb_w = ctx
+        tok, kwin, knext, mem, m, topk, emb_w, ptr = ctx
         c = self.c
         B, T, _ = x.shape
         H = c.mem_heads
@@ -182,11 +183,18 @@ class MemAttn(nn.Module):
             hist.scatter_add_(-1, tok[:, None, None, :].expand(B, H, T, T), a[..., :T])
             if tr is not None:
                 hist.scatter_add_(-1, tr[:, None].expand(B, H, T, kk), a[..., T:])
+            # how many matches (a soft count), how good the best one is, how
+            # peaked the answer is, and how much of it came from the far past
+            t = tau[None, :, None]
+            feats = torch.stack([torch.logsumexp(s, -1) - t, s.amax(-1) / t, hist.amax(-1),
+                                 a[..., T:].sum(-1)], -1)
+            feats = feats.permute(0, 2, 1, 3).reshape(B, T, 4 * H)
+        ptr.append(hist)
         vt = self.v(emb_w).view(c.vocab, H, c.mem_dv)
         out = torch.einsum("bhtv,vhd->bthd", hist.to(vt.dtype), vt)
         # plus a direct path: the average embedding of the symbols that were found
         direct = torch.matmul(hist.mean(1).to(emb_w.dtype), emb_w)
-        return self.o(out.reshape(B, T, H * c.mem_dv)) + self.gain * direct
+        return self.o(out.reshape(B, T, H * c.mem_dv)) + self.gain * direct + self.f(feats.to(direct.dtype))
 
 
 class Block(nn.Module):
@@ -214,15 +222,28 @@ class Model(nn.Module):
         self.cfg = c
         self.emb = nn.Embedding(c.vocab, c.d)
         # key network: symbols before a position -> the key of that position
+        # Each head has its own slice of it. At the start, each head listens
+        # mostly to the nearest symbols, one head to very few and the last to
+        # many, so the heads begin as matchers of short to long contexts.
         self.kemb = nn.Embedding(c.vocab, c.mem_de)
-        self.kc = nn.Conv1d(c.mem_de, c.mem_hk, c.mem_n)
-        self.kl = nn.Linear(c.mem_hk, c.mem_heads * c.mem_dk)
+        hh = c.mem_hk // c.mem_heads
+        self.kc = nn.Conv1d(c.mem_de, c.mem_heads * hh, c.mem_n)
+        self.kl = nn.Conv1d(c.mem_heads * hh, c.mem_heads * c.mem_dk, 1, groups=c.mem_heads)
         self.blocks = nn.ModuleList([Block(c, i in c.mem_at) for i in range(c.n_layer)])
         self.nf = nn.LayerNorm(c.d)
+        self.mix = nn.Linear(c.d, 1 + len(c.mem_at) * c.mem_heads)
         self.apply(self._init)
         nn.init.normal_(self.kemb.weight, std=1.0)
-        nn.init.kaiming_uniform_(self.kc.weight, a=math.sqrt(5))
-        nn.init.xavier_uniform_(self.kl.weight)
+        nn.init.normal_(self.kc.weight, std=1.0 / math.sqrt(c.mem_de))
+        nn.init.zeros_(self.kc.bias)
+        nn.init.normal_(self.kl.weight, std=1.0 / math.sqrt(hh))
+        nn.init.zeros_(self.kl.bias)
+        with torch.no_grad():
+            H, n = c.mem_heads, c.mem_n
+            dist = torch.arange(n - 1, -1, -1).float()              # 0 for the nearest symbol
+            for h in range(H):
+                lam = 0.35 + 0.55 * (h / (H - 1) if H > 1 else 1.0)
+                self.kc.weight[h * hh:(h + 1) * hh] *= (lam ** dist)[None, None, :]
         for n, p in self.named_parameters():
             if n.endswith("o.weight") or n.endswith("mlp.2.weight"):
                 nn.init.normal_(p, std=0.02 / math.sqrt(2 * c.n_layer))
@@ -242,7 +263,7 @@ class Model(nn.Module):
         made from positions j-n .. j-1 only, and is unit length per head."""
         c = self.cfg
         x = F.pad(e.transpose(1, 2), (c.mem_n, 0))[:, :, :-1]
-        k = self.kl(F.gelu(self.kc(x)).transpose(1, 2))
+        k = self.kl(torch.tanh(self.kc(x))).transpose(1, 2)
         B, L, _ = k.shape
         return F.normalize(k.float().view(B, L, c.mem_heads, c.mem_dk), dim=-1).view(B, L, -1)
 
@@ -290,12 +311,25 @@ class Model(nn.Module):
             et = torch.zeros(B, n, c.mem_de, device=tok.device, dtype=ek.dtype)
         ks = self.keys(torch.cat([et, ek, torch.zeros_like(ek[:, :1])], 1))
         kwin, knext = ks[:, n:n + T], ks[:, n + 1:n + T + 1]
-        ctx = (tok, kwin, knext, mem, m, topk, self.emb.weight)
+        ptr = []
+        ctx = (tok, kwin, knext, mem, m, topk, self.emb.weight, ptr)
         x = self.emb(tok)
         for b in self.blocks:
             x = b(x, cos, sin, ctx)
-        return self.nf(x)
+        return self.nf(x), ptr
 
-    def logits(self, h, allowed=None):
+    def nll(self, out, target, allowed=None):
+        """Cost in nats of each target symbol. The prediction is a learned
+        mixture, in probability space, of the network's own guess and of what
+        each memory head found (the symbols that followed similar contexts).
+        target holds positions in `allowed` when that is given, else symbols."""
+        h, ptr = out
         w = self.emb.weight if allowed is None else self.emb.weight[allowed]
-        return F.linear(h, w)
+        own = F.log_softmax(F.linear(h, w).float(), -1).gather(-1, target[..., None])[..., 0]    # [B,T]
+        tid = target if allowed is None else allowed[target]
+        hist = torch.cat(ptr, 1)                                                                # [B,C,T,V]
+        B, C, T, _ = hist.shape
+        found = hist.gather(-1, tid[:, None, :, None].expand(B, C, T, 1))[..., 0]               # [B,C,T]
+        comp = torch.cat([own[:, None], torch.log(found.clamp_min(1e-12))], 1)                  # [B,1+C,T]
+        gate = F.log_softmax(self.mix(h).float(), -1).permute(0, 2, 1)
+        return -torch.logsumexp(comp + gate, 1)

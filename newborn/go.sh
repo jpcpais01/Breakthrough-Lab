@@ -6,6 +6,13 @@ cd "$(dirname "$0")/.."
 RUN=newborn/runs/first_look
 mkdir -p "$RUN"
 export HF_HOME="${HF_HOME:-$PWD/.hf}"
+if [ "${1:-}" = "fresh" ]; then   # new code: stop, keep the downloaded text and the baselines, redo the rest
+  shift
+  pkill -f "newborn/race.py"; pkill -f "newborn/baselines.py"; sleep 3
+  rm -f "$RUN"/*.pt "$RUN"/newborn.json "$RUN"/knower.json "$RUN"/streams.json "$RUN"/pflm.json "$RUN"/results.json "$RUN"/RESULTS.md
+  [ -f "$RUN/log.txt" ] && mv "$RUN/log.txt" "$RUN/log_before_$(date +%H%M%S).txt"
+  echo "Cleared the earlier models and scores. The downloaded text is kept."
+fi
 if pgrep -f "newborn/race.py" > /dev/null; then
   echo "The race is already running."
 else

@@ -41,7 +41,9 @@ counting baselines, and shuffled real text as the source of the learner.
   earlier in the life. The memory is the text itself: each position has a key made by a
   small network from the 16 bytes before it, and its value is the byte found there. A
   memory layer asks for contexts like the current one, gets the 64 best matches from an
-  exact search over the whole past, and reads back which bytes followed.
+  exact search over the whole past, and reads back which bytes followed. The final
+  prediction is a learned mixture of the network's own guess and of what each memory
+  head found.
   The Knower has 256 extra, never-trained input symbols; nothing else differs.
 - **Training:** same lives, same number of steps, same optimiser for both. A life is 49k
   to 131k bytes of one language, read window by window. Budget 2.5 hours per model on
@@ -101,6 +103,8 @@ the kill lines.
 - The design of the memory changed once during small tests in the cloud, before any real
   run: the first version stored network activations, and a toy test showed the Newborn
   learning each life with its weights instead of its memory. The version above makes
-  that impossible, because symbols are reshuffled at every step.
+  that impossible, because symbols are reshuffled at every step. The mixture read-out
+  was added after the same toy tests showed that the network could not turn counts of
+  what it found into calibrated probabilities.
 - Kneser-Ney is my own implementation. Its probabilities are checked to sum to one;
   it has not been compared against SRILM or KenLM.

@@ -132,9 +132,8 @@ def train(mode, a, dev, total=None):
         Mc = int(m.max())
         mem = model.index(maps.gather(1, raw[:, :Mc].long()), m) if Mc else None
         with autocast(dev):
-            h = model(x[:, :-1], mem, tail=True)
-            lg = model.logits(h)
-        lt = F.cross_entropy(lg.float().reshape(-1, cfg.vocab), x[:, 1:].reshape(-1), reduction="none").view(B, T)
+            out = model(x[:, :-1], mem, tail=True)
+        lt = model.nll(out, x[:, 1:])
         loss = lt.mean()
         opt.zero_grad(set_to_none=True)
         loss.backward()
@@ -209,13 +208,11 @@ def read_stream(model, s, allowed, dev, want_bits=True):
     bits = torch.zeros(n, device=dev)
     if not want_bits:
         return mem, bits
-    w = model.emb.weight[allowed]
-    for p in range(0, n, T):
-        with autocast(dev):
-            h = model(allowed[s[p:p + T]][None], mem, m=torch.tensor([p], device=dev), tail=True)
+    for p in range(0, n - 1, T):
         y = s[p + 1:p + T + 1]
-        if len(y):
-            bits[p + 1:p + 1 + len(y)] = F.cross_entropy(F.linear(h[0, :len(y)], w).float(), y, reduction="none") / LN2
+        with autocast(dev):
+            out = model(allowed[s[p:p + len(y)]][None], mem, m=torch.tensor([p], device=dev), tail=True)
+        bits[p + 1:p + 1 + len(y)] = model.nll(out, y[None], allowed)[0] / LN2
     return mem, bits
 
 
@@ -223,14 +220,12 @@ def read_stream(model, s, allowed, dev, want_bits=True):
 def score(model, W, allowed, dev, bank=None, N=0, topk=None, g=10, per_window=False):
     """Mean bits per byte over bytes 1..L-1 of each window in W [n, L]."""
     tot, cnt, each = 0.0, 0, []
-    w = model.emb.weight[allowed]
     for i in range(0, len(W), g):
         ww = W[i:i + g]
         m = torch.full((len(ww),), N, device=dev) if bank is not None else None
         with autocast(dev):
-            h = model(allowed[ww[:, :-1]], bank, m=m, tail=False, topk=topk)
-        lg = F.linear(h, w).float()
-        ce = F.cross_entropy(lg.reshape(-1, 256), ww[:, 1:].reshape(-1), reduction="none").view(len(ww), -1) / LN2
+            out = model(allowed[ww[:, :-1]], bank, m=m, tail=False, topk=topk)
+        ce = model.nll(out, ww[:, 1:], allowed) / LN2
         each += ce.mean(1).tolist()
         tot += ce.sum().item()
         cnt += ww[:, 1:].numel()
@@ -308,9 +303,8 @@ def finetune(model, state, S, Vw, allowed, dev, what, lr, seed, a):
         off = torch.randint(0, N - L + 1, (a.ft_batch,), generator=gen).to(dev)
         ww = S[off[:, None] + ar]
         with autocast(dev):
-            h = model(w_idx[ww[:, :-1]])
-            lg = F.linear(h, model.emb.weight[w_idx])
-        loss = F.cross_entropy(lg.float().reshape(-1, 256), ww[:, 1:].reshape(-1))
+            out = model(w_idx[ww[:, :-1]])
+        loss = model.nll(out, ww[:, 1:], w_idx).mean()
         opt.zero_grad(set_to_none=True)
         loss.backward()
         torch.nn.utils.clip_grad_norm_([p for p in model.parameters() if p.requires_grad], 1.0)
