@@ -1100,3 +1100,34 @@ and at 30M words (code of 17:59, before the scoring moved to the device): ALL TH
 fold.py at both. On the card: exact words 1.6 s and 4.2 s, one counter's own counts 0.6 s
 and 1.7 s (here on 4 cores: 8.4 s and 25 s, 3.9 s and about 27 s). Card memory at its
 highest: 3.1 GB and 8.6 GB.
+
+**The whole counter on the A40 (18:22 UTC).** `fast.py run 30000000 400,200,300`, twice:
+23.9 s and 21.9 s by its clock, exam 60.95 and 61.31, 8.0724 and 8.0726 bits per word, card
+memory 9.6 GB at its highest. Where the 21.9 s go (`tests/where_fast.py`): the search for
+each word's best kind on the cores 11.5 s, rare words 2.9 s, neighbours 1.4 s, first guess
+1.3 s, kinds after kinds 1.2 s, making the moves 1.0 s, likeliest kinds 0.7 s, exact words
+0.6 s, sums 0.4 s. So the card's part is about 5 s and the processor's part about 17 s.
+The 100M-word text was built on the pod in 37 s (one Wikipedia file, 94,506 articles).
+
+**A fault in the transformer's tokenizer, found on the pod (18:33 UTC).** See `RACE.md`,
+"18:35 UTC". On a text with thousands of rare characters the vocabulary filled with single
+characters and the transformer read letter by letter. Three runs void, fixed, restarted.
+What I should have checked before any run on new text: the pieces per word (4.3 was plain
+to see in the first line of its log) and the size of the vocabulary.
+
+**The search reads what it used to work out (18:34 UTC, `kinds.ready`, `kinds.gain_to`).**
+The gain of moving a word into kind b needed, at every kind c the word touches, x log x of
+two table entries before and after. The "before" values depend only on the table, so they
+are kept in a table of their own, side by side with the entries (Q[b, c] = the two entries
+and their x log x), made once per sweep and kept true by every move. Half the logarithms
+and one place in memory in place of two. The gains are the same to the last bit, and the
+kinds at 9.8M words (400, 200, 300 kinds) are exactly those of the code before. Here on 4
+cores the search went from 6.3 s to about 5 s for the three counters; the upkeep costs the
+moves 0.2 to 0.4 s. The endings part of the rare-word rule moved to the device as well
+(same kinds, `tests/kinds_fast_rare.py`: 0 differ).
+
+Not done, on purpose: fewer sweeps. At 30M words and 400 kinds, sweeps 9 to 16 raise the
+measure from 1.6384 to 1.6393 and cost 2.3 s of 6 s; that gain is a third of the spread
+between first guesses, which itself does not show on the exam. It would be a fair trade,
+but it changes the kinds, and the rule written at 18:26 allows only changes that leave
+them the same while the transformer's side is running.

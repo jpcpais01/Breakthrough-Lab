@@ -116,7 +116,7 @@ The runs were stopped at 18:35 (the 4-minute run was at 3.6 minutes, not scored)
 again from the first. The void logs are kept on the pod under `runs/race/void_letters`.
 Nothing else changed: same model, same settings, same budgets. Counting had not run.
 
-The tokenizers of the 10M text (2,116 single characters, 5,884 pieces of words) and of
+The tokenizers of the 10M text (2,116 single characters, about 5,900 pieces of words) and of
 the 44.6M text were made before the fix. The overnight transformer numbers (10M text) are
 not touched by it and stand as they were.
 
