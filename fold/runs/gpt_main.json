@@ -1,0 +1,53 @@
+{
+ "args": {
+  "mode": "train",
+  "words": null,
+  "hours": 6.5,
+  "d": 256,
+  "layers": 4,
+  "heads": 4,
+  "ctx": 128,
+  "batch": 32,
+  "lr": 0.0008,
+  "drop": 0.1,
+  "wd": 0.1,
+  "threads": 2,
+  "steps": 0,
+  "tag": "main",
+  "exam_at": [
+   10.0,
+   60.0,
+   180.0
+  ]
+ },
+ "parameters": 5240320,
+ "planned_steps": 25119,
+ "points": [
+  {
+   "step": 500,
+   "minutes": 7.821936535835266,
+   "passes": 0.17106053354515438,
+   "train_bits_per_piece": 9.140876887603737
+  },
+  {
+   "step": 644,
+   "minutes": 10.000184480349223,
+   "passes": 0.22032596720615885,
+   "train_bits_per_piece": 7.760369462032816,
+   "held_bits_per_word": 8.98402251921456,
+   "blimp_dev": 0.504955223880597
+  },
+  {
+   "step": 1000,
+   "minutes": 18.08106567064921,
+   "passes": 0.34212106709030876,
+   "train_bits_per_piece": 7.400181550920552
+  },
+  {
+   "step": 1500,
+   "minutes": 25.635109476248424,
+   "passes": 0.5131816006354631,
+   "train_bits_per_piece": 7.045154002305123
+  }
+ ]
+}

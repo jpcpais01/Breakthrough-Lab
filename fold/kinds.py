@@ -236,10 +236,12 @@ class Endings:
 
 # ---------------------------------------------------------------- the whole thing
 
-def learn(train, words, C=400, minc=10, singles=150, sweeps=8, seed=0, log=print):
+def learn(train, words, C=400, minc=10, singles=None, sweeps=8, seed=0, log=print):
     """Returns kind (one per spelling in `words`), and a dict of what was measured."""
     t0 = time.time()
     V = len(words)
+    if singles is None:
+        singles = (3 * C) // 8
     counts = np.bincount(train, minlength=V).astype(np.int64)
     order_by_count = np.argsort(-counts, kind="stable")
     n_known = int((counts >= minc).sum())
@@ -333,3 +335,61 @@ if __name__ == "__main__":
             print("%-12s seen %6d times, kind %d" % (w, counts[i], kind[i]))
         else:
             print("%-12s never seen, kind by ending %d" % (w, int(np.argmax(end.logp(w)))))
+
+
+# ---------------------------------------------------------------- coarse kinds
+# For an item far back in the context a fine kind is too sharp a key: the
+# counts get thin. Kinds are therefore also grouped into fewer, coarser
+# kinds, by what they say about the words after them (same exchange
+# algorithm, one-sided).
+
+@njit(cache=True)
+def coarse_sweep(grp, S, F, M, Mt):
+    """F[a, :] = what follows kind a (counts); M[s, :] = sum over group s; Mt[s] = its total."""
+    C, W = F.shape
+    moved = 0
+    for a in range(C):
+        na = F[a].sum()
+        if na == 0.0:
+            continue
+        s0 = grp[a]
+        for b in range(W):
+            M[s0, b] -= F[a, b]
+        Mt[s0] -= na
+        best = -1e300
+        bs = s0
+        for s in range(S):
+            d = 0.0
+            for b in range(W):
+                f = F[a, b]
+                if f > 0.0:
+                    x = M[s, b]
+                    d += xlogx(x + f) - xlogx(x)
+            d -= xlogx(Mt[s] + na) - xlogx(Mt[s])
+            if d > best + 1e-9 or (s == s0 and d > best - 1e-9):
+                best = d
+                bs = s
+        for b in range(W):
+            M[bs, b] += F[a, b]
+        Mt[bs] += na
+        grp[a] = bs
+        if bs != s0:
+            moved += 1
+    return moved
+
+
+def coarsen(ks, C, S, seed=0, sweeps=30):
+    """Group the C kinds into S coarse kinds by what follows them 1 and 2 words later."""
+    from sklearn.cluster import KMeans
+    F = np.zeros((C, 2 * C))
+    np.add.at(F, (ks[:-1], ks[1:]), 1.0)
+    np.add.at(F, (ks[:-2], C + ks[2:]), 1.0)
+    P = np.sqrt(F / np.maximum(F.sum(1, keepdims=True), 1.0))
+    grp = KMeans(S, random_state=seed, n_init=4).fit_predict(P).astype(np.int32)
+    M = np.zeros((S, 2 * C))
+    np.add.at(M, grp, F)
+    Mt = M.sum(1).copy()
+    for s in range(sweeps):
+        if coarse_sweep(grp, S, F, M, Mt) == 0:
+            break
+    return grp
