@@ -1887,3 +1887,22 @@ Against the race: the transformer has 64.28 at 4.27 minutes and 66.19 at 17.03. 
 at 39.9 minutes of counting and learning. So the score of the 4-minute mark is there and its
 minutes are not; the passes have to be about 13 times faster. That is what `spot_card.py`
 (above) is for: on the card the kind part needs no look-ups at all.
+
+## Pod, step 2: the spotter on the race clock (written 22:51 UTC, before the run)
+
+`pod/spot_race.py`: per counter, counting on the card as before, then the spotter's kind part
+on the card (`spot_card.learn`, batches of 8,192) while its word part learns on the pod's
+cores from the tables handed to the host. Clock as in RACE.md: from the text going on the
+card to the end of the last pass, scoring off the clock, a first go on 2M words untimed (it
+compiles). Run here on 3M words on the processor: runs end to end.
+
+Two runs, 100M words, counters of 400, 200 and 300 kinds, every 4th word:
+1. Both parts. The model of step 1 (64.47), now on the clock.
+2. Kind part only (`SPOT_PARTS=2`): nothing has to go to the host before the pass.
+
+Line: **64.3 or more on the open half at 4.27 minutes or less is "ahead at the 4-minute
+mark"** (the transformer: 64.28 at 4.27). Expected for run 1: 64.3 to 64.6, and the time
+over the line, about 5 to 6 minutes: counting 45 s, tables 29 s, and per counter the longer
+of the card's pass (not known; 30 to 60 s is my guess) and the word part on 7.65 cores
+(about 90 s, from step 1's processor seconds). If so, run 2 says what the kind part alone
+is worth in less time, and the word part is the next thing to speed up or thin out.
