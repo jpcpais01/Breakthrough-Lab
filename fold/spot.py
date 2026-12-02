@@ -393,12 +393,16 @@ def kinds_all(keys, cnt, tot, n1, n2, n3, nk, x, off, gran, gmap, lens, C, out, 
 
 @njit(cache=True, nogil=True)
 def run_kinds(keys, cnt, tot, n1, n2, n3, nk, X, off, gran, gmap, lens, C, sym, ks, sent,
-              Wk, acc, coarse, lr, D, see, maxw, start, end, step, out, stats, loo):
-    """The same one level up: the spotter's log2 P(kind | sentence so far), and its learning step."""
+              Wk, acc, coarse, og, lr, D, see, maxw, start, end, step, out, stats, loo):
+    """The same one level up: the spotter's log2 P(kind | sentence so far), and its learning step.
+    Columns of Wk past C are weights shared by a group of kinds (og[q, c] = the column of kind c's
+    group at grain q): what is learned about one kind of a group reaches the others."""
     mask = np.uint64(Wk.shape[0] - 1)
+    CW = Wk.shape[1]
     pk = np.zeros(C)
     f = np.zeros(C)
-    g = np.zeros(C)
+    fs = np.zeros(CW)
+    g = np.zeros(CW)
     cold = np.zeros(8, dtype=np.int64)
     aff = np.zeros(8, dtype=np.bool_)
     rows = np.zeros(MAXF, dtype=np.int64)
@@ -407,12 +411,17 @@ def run_kinds(keys, cnt, tot, n1, n2, n3, nk, X, off, gran, gmap, lens, C, sym, 
         k = ks[i]
         kinds_all(keys, cnt, tot, n1, n2, n3, nk, X[i], off, gran, gmap, lens, C, pk, k if loo else -1, cold, aff)
         nf = features(sym, ks, sent[i], i, 0, D, mask, rows, see, maxw, coarse)
-        for c in range(C):
-            f[c] = 0.0
+        for c in range(CW):
+            fs[c] = 0.0
         for r in range(nf):
             row = Wk[rows[r]]
-            for c in range(C):
-                f[c] += row[c]
+            for c in range(CW):
+                fs[c] += row[c]
+        for c in range(C):
+            v = fs[c]
+            for q in range(og.shape[0]):
+                v += fs[og[q, c]]
+            f[c] = v
         z = 0.0
         for c in range(C):
             g[c] = pk[c] * math.exp(min(max(f[c], -30.0), 30.0))
@@ -425,17 +434,310 @@ def run_kinds(keys, cnt, tot, n1, n2, n3, nk, X, off, gran, gmap, lens, C, sym, 
             out[(i - start) // step] = math.log2(max(after, 1e-300))
         if lr > 0.0:
             gg = 0.0
+            for c in range(C, CW):
+                g[c] = 0.0
             for c in range(C):
                 g[c] = g[c] / z - (1.0 if c == k else 0.0)
                 gg += g[c] * g[c]
+                for q in range(og.shape[0]):
+                    g[og[q, c]] += g[c]
             if gg > 1e-12:
                 for r in range(nf):
                     row = Wk[rows[r]]
                     arow = acc[rows[r]]
-                    for c in range(C):
+                    for c in range(CW):
                         a = arow[c] + g[c] * g[c]
                         arow[c] = a
                         row[c] -= lr * g[c] / math.sqrt(a + 1e-12)
+
+
+# ---------------------------------------------------------------- the chain's guess for all kinds, fast
+# kinds_all asks the chain's table 2,000 times per word. The same numbers come much faster from the
+# counts laid out for it once: every kind after nothing, after one kind and after two kinds as plain
+# arrays, and after three and four kinds as a short list of the kinds that did follow.
+
+@njit(cache=True, nogil=True)
+def ctx_key(lev, items):
+    """chain.view_key of the plain reading: `items` are the lev kinds before, farthest first."""
+    h = np.uint64(lev + 1) * M2
+    for q in range(lev):
+        h = (h ^ (np.uint64(items[q]) + M1)) * M2
+        h ^= h >> S33
+    if lev > 0 and h == ZERO:
+        h = ONE
+    return h
+
+
+@njit(cache=True)
+def lay_dense(keys, cnt, tot, n1, n2, n3, C, c0, c1, s1, c2, s2):
+    """Counts after nothing (c0), after one item (c1[a], stats s1[a] = total, seen once, twice, more)
+    and after two items (c2[a * (C + 1) + b], a the farther one). Item C stands for "no word there"."""
+    items = np.zeros(2, dtype=np.int64)
+    k0 = np.uint64(1) * M2
+    for k in range(C):
+        key = CH.with_kind(k0, k)
+        sl = kn.find(keys, key)
+        c0[k] = cnt[sl] if keys[sl] == key else 0
+    for a in range(C + 1):
+        items[0] = a if a < C else 2 * C
+        ck = ctx_key(1, items)
+        sl = kn.find(keys, ck)
+        if keys[sl] != ck or tot[sl] == 0:
+            continue
+        s1[a, 0], s1[a, 1], s1[a, 2], s1[a, 3] = tot[sl], n1[sl], n2[sl], n3[sl]
+        for k in range(C):
+            key = CH.with_kind(ck, k)
+            sl = kn.find(keys, key)
+            c1[a, k] = cnt[sl] if keys[sl] == key else 0
+    for a in range(C + 1):
+        items[0] = a if a < C else 2 * C
+        for b in range(C + 1):
+            items[1] = b if b < C else 2 * C
+            ck = ctx_key(2, items)
+            sl = kn.find(keys, ck)
+            if keys[sl] != ck or tot[sl] == 0:
+                continue
+            j = a * (C + 1) + b
+            s2[j, 0], s2[j, 1], s2[j, 2], s2[j, 3] = tot[sl], n1[sl], n2[sl], n3[sl]
+            for k in range(C):
+                key = CH.with_kind(ck, k)
+                sl = kn.find(keys, key)
+                c2[j, k] = cnt[sl] if keys[sl] == key else 0
+
+
+@njit(cache=True)
+def far_keys(X, lev, RW, out):
+    items = np.zeros(4, dtype=np.int64)
+    for i in range(X.shape[0]):
+        for q in range(lev):
+            items[q] = X[i, RW + lev - q]
+        out[i] = ctx_key(lev, items)
+
+
+@njit(cache=True)
+def lay_lists(keys, cnt, tot, n1, n2, n3, C, ukeys, pair, off, fk, fc, st):
+    """For each context in ukeys: its total and how many followers were seen once, twice, more (st),
+    and the kinds that followed it with their counts (fk, fc from off[u] to off[u + 1]).
+    pair: the (context, kind) pairs of the text, in order, as context * C + kind."""
+    for u in range(len(ukeys)):
+        sl = kn.find(keys, ukeys[u])
+        if keys[sl] == ukeys[u]:
+            st[u, 0], st[u, 1], st[u, 2], st[u, 3] = tot[sl], n1[sl], n2[sl], n3[sl]
+    off[:] = 0
+    for j in range(len(pair)):
+        u = pair[j] // C
+        k = pair[j] % C
+        off[u + 1] += 1
+        fk[j] = k
+        key = CH.with_kind(ukeys[u], k)
+        sl = kn.find(keys, key)
+        fc[j] = cnt[sl] if keys[sl] == key else 0
+    for u in range(len(ukeys)):
+        off[u + 1] += off[u]
+
+
+@njit(cache=True, nogil=True)
+def followed(off, fk, fc, u, k):
+    """How often kind k followed context u (the kinds of a context stand in order)."""
+    lo = off[u]
+    hi = off[u + 1]
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if fk[mid] < k:
+            lo = mid + 1
+        else:
+            hi = mid
+    if lo < off[u + 1] and fk[lo] == k:
+        return fc[lo]
+    return 0
+
+
+@njit(cache=True, nogil=True)
+def kinds_all_fast(nk, c0, c1, s1, c2, s2, id3, off3, fk3, fc3, st3, id4, off4, fk4, fc4, st4,
+                   x, i, RW, C, out, ktrue, cold, aff):
+    """kinds_all for word i of the text the lists were laid out for: the same numbers."""
+    a1i = x[RW + 1] if x[RW + 1] < C else C
+    a2i = x[RW + 2] if x[RW + 2] < C else C
+    j2 = a2i * (C + 1) + a1i
+    u3 = id3[i]
+    u4 = id4[i]
+    if ktrue >= 0:
+        a = True
+        for lev in range(4, -1, -1):
+            if lev == 4:
+                c = followed(off4, fk4, fc4, u4, ktrue)
+            elif lev == 3:
+                c = followed(off3, fk3, fc3, u3, ktrue)
+            elif lev == 2:
+                c = c2[j2, ktrue]
+            elif lev == 1:
+                c = c1[a1i, ktrue]
+            else:
+                c = c0[ktrue]
+            cold[lev] = c
+            aff[lev] = a
+            a = a and c == 1
+    for k in range(C):
+        out[k] = 1.0 / C
+    for lev in range(5):
+        if lev == 0:
+            t = float(nk[0, 0])
+            b1, b2, b3 = nk[0, 1], nk[0, 2], nk[0, 3]
+        elif lev == 1:
+            t = float(s1[a1i, 0])
+            b1, b2, b3 = s1[a1i, 1], s1[a1i, 2], s1[a1i, 3]
+        elif lev == 2:
+            t = float(s2[j2, 0])
+            b1, b2, b3 = s2[j2, 1], s2[j2, 2], s2[j2, 3]
+        elif lev == 3:
+            t = float(st3[u3, 0])
+            b1, b2, b3 = st3[u3, 1], st3[u3, 2], st3[u3, 3]
+        else:
+            t = float(st4[u4, 0])
+            b1, b2, b3 = st4[u4, 1], st4[u4, 2], st4[u4, 3]
+        if t == 0.0:
+            break
+        loo = ktrue >= 0 and aff[lev]
+        if loo:
+            t -= 1.0
+            if cold[lev] == 1:
+                b1 -= 1
+            elif cold[lev] == 2:
+                b2 -= 1
+                b1 += 1
+            elif cold[lev] == 3:
+                b3 -= 1
+                b2 += 1
+            if t <= 0.0:
+                break
+        d1, d2, d3 = kn._discounts(nk, lev + 1)
+        gamma = d1 * b1 + d2 * b2 + d3 * b3
+        if lev <= 2:
+            row = c0 if lev == 0 else (c1[a1i] if lev == 1 else c2[j2])
+            for k in range(C):
+                c = row[k]
+                if loo and k == ktrue:
+                    c -= 1
+                disc = 0.0 if c == 0 else (d1 if c == 1 else (d2 if c == 2 else d3))
+                out[k] = (max(c - disc, 0.0) + gamma * out[k]) / t
+        else:
+            g = gamma / t
+            for k in range(C):
+                out[k] *= g
+            if lev == 3:
+                lo, hi = off3[u3], off3[u3 + 1]
+            else:
+                lo, hi = off4[u4], off4[u4 + 1]
+            for j in range(lo, hi):
+                if lev == 3:
+                    k = fk3[j]
+                    c = fc3[j]
+                else:
+                    k = fk4[j]
+                    c = fc4[j]
+                if loo and k == ktrue:
+                    c -= 1
+                disc = 0.0 if c == 0 else (d1 if c == 1 else (d2 if c == 2 else d3))
+                out[k] += max(c - disc, 0.0) / t
+
+
+@njit(cache=True, nogil=True)
+def run_kinds_fast(nk, c0, c1, s1, c2, s2, id3, off3, fk3, fc3, st3, id4, off4, fk4, fc4, st4, RW,
+                   X, C, sym, ks, sent, Wk, acc, coarse, og, lr, D, see, maxw, small, start, end, step, stats):
+    """run_kinds for the text the lists were laid out for, learning only (loo): the chain's guess from
+    the lists, and a weight is only stepped where the push on its kind is larger than `small`."""
+    mask = np.uint64(Wk.shape[0] - 1)
+    CW = Wk.shape[1]
+    pk = np.zeros(C)
+    f = np.zeros(C)
+    fs = np.zeros(CW)
+    g = np.zeros(CW)
+    act = np.zeros(CW, dtype=np.int64)
+    cold = np.zeros(8, dtype=np.int64)
+    aff = np.zeros(8, dtype=np.bool_)
+    rows = np.zeros(MAXF, dtype=np.int64)
+    for i in range(start, end, step):
+        k = ks[i]
+        kinds_all_fast(nk, c0, c1, s1, c2, s2, id3, off3, fk3, fc3, st3, id4, off4, fk4, fc4, st4,
+                       X[i], i, RW, C, pk, k, cold, aff)
+        nf = features(sym, ks, sent[i], i, 0, D, mask, rows, see, maxw, coarse)
+        for c in range(CW):
+            fs[c] = 0.0
+        for r in range(nf):
+            row = Wk[rows[r]]
+            for c in range(CW):
+                fs[c] += row[c]
+        for c in range(C):
+            v = fs[c]
+            for q in range(og.shape[0]):
+                v += fs[og[q, c]]
+            f[c] = v
+        z = 0.0
+        for c in range(C):
+            g[c] = pk[c] * math.exp(min(max(f[c], -30.0), 30.0))
+            z += g[c]
+        after = g[k] / z
+        stats[0] += 1
+        stats[1] -= math.log2(max(pk[k], 1e-300))
+        stats[2] -= math.log2(max(after, 1e-300))
+        na = 0
+        for c in range(C, CW):
+            g[c] = 0.0
+        for c in range(C):
+            g[c] = g[c] / z - (1.0 if c == k else 0.0)
+            for q in range(og.shape[0]):
+                g[og[q, c]] += g[c]
+            if g[c] > small or g[c] < -small:
+                act[na] = c
+                na += 1
+        for c in range(C, CW):
+            if g[c] > small or g[c] < -small:
+                act[na] = c
+                na += 1
+        for r in range(nf):
+            row = Wk[rows[r]]
+            arow = acc[rows[r]]
+            for q in range(na):
+                c = act[q]
+                a = arow[c] + g[c] * g[c]
+                arow[c] = a
+                row[c] -= lr * g[c] / math.sqrt(a + 1e-12)
+
+
+class Lists:
+    """The chain's counts laid out for kinds_all_fast, for one text (the one the chain counted)."""
+
+    def __init__(self, m, X, ks):
+        t0 = time.process_time()
+        C = m.C
+        K = m.K
+        kt = (K.keys, K.cnt, K.tot, K.n1, K.n2, K.n3)
+        self.c0 = np.zeros(C, dtype=np.int32)
+        self.c1 = np.zeros((C + 1, C), dtype=np.int32)
+        self.s1 = np.zeros((C + 1, 4), dtype=np.int64)
+        self.c2 = np.zeros(((C + 1) * (C + 1), C), dtype=np.int32)
+        self.s2 = np.zeros(((C + 1) * (C + 1), 4), dtype=np.int64)
+        lay_dense(*kt, C, self.c0, self.c1, self.s1, self.c2, self.s2)
+        self.far = []
+        N = X.shape[0]
+        for lev in (3, 4):
+            key = np.empty(N, dtype=np.uint64)
+            far_keys(X, lev, F.RW, key)
+            ukeys, ids = np.unique(key, return_inverse=True)
+            del key
+            ids = ids.astype(np.int64)
+            pair = np.unique(ids * C + ks.astype(np.int64))
+            off = np.zeros(len(ukeys) + 1, dtype=np.int64)
+            fk = np.zeros(len(pair), dtype=np.int32)
+            fc = np.zeros(len(pair), dtype=np.int32)
+            st = np.zeros((len(ukeys), 4), dtype=np.int64)
+            lay_lists(*kt, C, ukeys, pair, off, fk, fc, st)
+            self.far.append((ids.astype(np.int32), off, fk, fc, st))
+        self.nk = m.knk[0]
+        self.seconds = time.process_time() - t0
+
+    def t(self):
+        return (self.nk, self.c0, self.c1, self.s1, self.c2, self.s2, *self.far[0], *self.far[1], F.RW)
 
 
 def sentence_starts(sym, is_end, line_starts=None):
@@ -451,13 +753,19 @@ def sentence_starts(sym, is_end, line_starts=None):
 
 
 class Spotter:
-    def __init__(self, model, T=64, D=8, bits=22, see=15, minc=5, kbits=20, maxw=30000, parts=3, ksee=None, a0=1.0):
+    def __init__(self, model, T=64, D=8, bits=22, see=15, minc=5, kbits=20, maxw=30000, parts=3, ksee=None, a0=1.0, fast=True, small=0.0, tie=0):
         self.m = model
         self.D, self.see, self.maxw, self.parts = D, see, maxw, parts
         self.ksee = see if ksee is None else ksee
+        self.fast, self.small, self.lists, self.seconds_lists = fast, small, None, 0.0
         self.coarse = np.ascontiguousarray(model.gmap[1, :model.C]).astype(np.int32)
         C = model.C
-        self.Wk = np.zeros((1 << kbits if parts & 2 else 1, C), dtype=np.float32)
+        # tie: weights shared by a group of kinds, at 1 grain (64 groups) or 2 (64 and 16)
+        sizes = [int(model.gmap[q + 1, :C].max()) + 1 for q in range(tie)]
+        self.og = np.zeros((tie, C), dtype=np.int32)
+        for q in range(tie):
+            self.og[q] = C + sum(sizes[:q]) + model.gmap[q + 1, :C]
+        self.Wk = np.zeros((1 << kbits if parts & 2 else 1, C + sum(sizes)), dtype=np.float32)
         self.acck = np.full(self.Wk.shape, a0, dtype=np.float32)
         self.top = np.zeros((C, T), dtype=np.int32)
         self.ntop = np.zeros(C, dtype=np.int32)
@@ -485,7 +793,7 @@ class Spotter:
     def _kargs(self, X, sym, ks, sent):
         m = self.m
         return (m.K.keys, m.K.cnt, m.K.tot, m.K.n1, m.K.n2, m.K.n3, m.knk[0], X, m.off[0], m.gran[0], m.gmap,
-                m.lens[0, :m.nlev[0]], m.C, sym, ks, sent, self.Wk, self.acck, self.coarse)
+                m.lens[0, :m.nlev[0]], m.C, sym, ks, sent, self.Wk, self.acck, self.coarse, self.og)
 
     def learn(self, train, line_starts, lr=0.1, klr=0.1, step=1, threads=4, start=0, end=None):
         """One pass. Returns (positions, counter's bits, spotter's bits as it went) for the word inside
@@ -500,11 +808,17 @@ class Spotter:
         kstats = [np.zeros(3) for _ in range(threads)]
         none = np.zeros(0)
         X = self.m.stack(ks) if self.parts & 2 else None
+        if self.parts & 2 and self.fast and self.lists is None:
+            self.lists = Lists(self.m, X, ks)
+            self.seconds_lists = self.lists.seconds
 
         def work(j):
             if self.parts & 1:
                 run(*self._args(train, ks, sent), lr, self.D, self.see, cuts[j], cuts[j + 1], step, none, stats[j], True)
-            if self.parts & 2:
+            if self.parts & 2 and self.fast:
+                run_kinds_fast(*self.lists.t(), X, self.m.C, train, ks, sent, self.Wk, self.acck, self.coarse, self.og, klr, self.D, self.ksee,
+                               self.maxw, self.small, cuts[j], cuts[j + 1], step, kstats[j])
+            elif self.parts & 2:
                 run_kinds(*self._kargs(X, train, ks, sent), klr, self.D, self.ksee, self.maxw, cuts[j], cuts[j + 1], step, none, kstats[j], True)
         with ThreadPoolExecutor(threads) as ex:
             list(ex.map(work, range(threads)))
@@ -592,6 +906,9 @@ def main():
     ap.add_argument("--maxw", type=int, default=30000)
     ap.add_argument("--ksee", type=int, default=None)
     ap.add_argument("--a0", type=float, default=1.0)
+    ap.add_argument("--fast", type=int, default=1)
+    ap.add_argument("--small", type=float, default=0.0)
+    ap.add_argument("--tie", type=int, default=0, help="weights shared by groups of kinds: 0 none, 1 = 64 groups, 2 = 64 and 16")
     ap.add_argument("--parts", type=int, default=3, help="1 = the word inside its kind, 2 = the kind, 3 = both")
     ap.add_argument("--lr", type=float, default=0.1)
     ap.add_argument("--klr", type=float, default=0.1)
@@ -605,7 +922,7 @@ def main():
     t0 = time.process_time()
     model = F.Fold(train, words, C=a.kinds, rules=None, log=lambda *x: None)
     t_count = time.process_time() - t0
-    sp = Spotter(model, T=a.T, D=a.D, bits=a.bits, see=a.see, kbits=a.kbits, maxw=a.maxw, parts=a.parts, ksee=a.ksee, a0=a.a0)
+    sp = Spotter(model, T=a.T, D=a.D, bits=a.bits, see=a.see, kbits=a.kbits, maxw=a.maxw, parts=a.parts, ksee=a.ksee, a0=a.a0, fast=bool(a.fast), small=a.small, tie=a.tie)
     print("counter: %d kinds, %.0f s of processor time | spotter may re-weigh %d words (%.1f%% of the text)" % (
         model.C, t_count, int((sp.slot >= 0).sum()), 100.0 * model.counts[:model.V][sp.slot >= 0].sum() / model.counts.sum()), flush=True)
     res = {"args": vars(a), "kinds": model.C, "count_seconds": t_count, "passes": []}

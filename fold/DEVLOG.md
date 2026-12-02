@@ -1735,3 +1735,155 @@ grew from 8,562 to 12,508 (a `break` that cut the list at the first rare word be
 that list, so its +0.30 is the second pass alone; the rest is one or the other.
 Reading: a second pass is worth about +0.3 to +0.5 for twice the time. On the pod the
 same time buys a second counter or more words, so one pass stays the setting there.
+
+## The spotter's learning, faster (22:02 UTC)
+
+Where the time of the kind part went, per word on one core: the chain's guess for all 399
+kinds 38.9 millionths of a second (2,000 look-ups in its table), the weights 45, the rest 0.2.
+Two changes in `spot.py`:
+- The chain's counts are laid out once per counter so that the guess for all kinds needs no
+  look-ups: plain arrays after 0, 1 and 2 kinds, a short list of the kinds that did follow
+  after 3 and 4 (`Lists`, `kinds_all_fast`). Same numbers as before: largest gap 2.2e-16
+  over 20,300 places, with and without the sighting left out. Laying out: 17 s at 9.8M words.
+- A weight is only stepped where the push on its kind is larger than `small`.
+
+A quarter of the text, kind part only, 4 cores, processor seconds for the pass (laying out
+included) and held-out bits per word (counter alone 7.4523):
+
+| | seconds | held-out bits |
+|---|---|---|
+| as before | 172 | 7.3079 |
+| laid out, every weight stepped | 127 | 7.3092 |
+| small 0.0001 | 90 | 7.3113 |
+| small 0.001 | 69 | 7.3135 |
+| small 0.01 | 51 | 7.3840 |
+
+The two first differ only by the order in which four threads write. With small 0.001 the pass
+costs 21 millionths of a second per word instead of 70, for 0.004 of the 0.143 bits gained.
+On the pod (7.65 cores) that is still about 4 minutes for three counters at every 4th word of
+100M, so for the 4-minute mark the kind part has to go on the card; the word part (5 millionths
+per word) can stay on the cores and run at the same time.
+
+## Why agreement across an adjective does not move, and weights shared by groups of kinds (written 22:07 UTC, before any number)
+
+The four families "this/these ADJECTIVE noun" stand at 58 to 64 on one counter (the
+transformer: 72 to 84), while without the adjective they are at 86 to 92. Checked today: the
+kinds are clean about number (the kind of a plural exam noun is 94 to 99% words in -s, of a
+singular one 1 to 6%), and the nouns are not that rare (median 145 sightings). So the kinds
+are not the problem. The chain is: "this, adjective kind, noun kind" is a thin cell (about 30
+adjective kinds times 60 noun kinds), so it falls back to "adjective kind, noun kind", which
+knows nothing about number. The spotter has the row that should fix it ("this" two back, and
+the pair rows tried at 20:55 had "this two back with the group of the word one back"), but
+each row holds one weight per kind, and the push on one plural-noun kind is its probability,
+about 0.005: with the step floor a row needs thousands of sightings to move it. There are
+some 60 plural-noun kinds and each has to be pushed down alone.
+
+Change: next to its weight per kind, every row gets a weight per group of kinds (the 64 and
+the 16 groups the counter already has, grouped by what follows them), added to the score of
+every kind of the group. The push on a group is the sum over its kinds, so "after this, no
+plural noun" is learned from tens of sightings, for all plural kinds at once. Cost: 80
+weights more per row next to 399.
+
+Lines, one counter of 399 kinds:
+1. A quarter of the text, kind part only, held-out bits: 7.3092 now. **Kept for the full
+   run if 7.299 or lower** (0.01 bits).
+2. Full pass, both parts, open half: 60.80 now. **61.3 or more is a gain; under 61.0 it is
+   not kept.** The four adjective families (61.0, 58.4, 63.8, 59.6; mean 60.7) should gain 5
+   points on average if the diagnosis is right.
+3. If 1 holds, the pair rows get a second try on held-out bits (they failed at 20:55 with
+   weights per kind only).
+Expected: 7.29, 61.4, adjective families +6.
+
+**Result (22:20 UTC): not kept.** A quarter of the text, kind part only, held-out bits per word:
+
+| rows | weights | held-out bits |
+|---|---|---|
+| single (as raced) | per kind | 7.3092 |
+| single | + 64 groups | 7.3092 |
+| single | + 64 and 16 groups | 7.3277 |
+| + pairs | per kind | 7.3106 |
+| + pairs | + 64 groups | 7.3207 |
+
+Line 1 asked for 7.299. None is under 7.3092, so no full run and no exam look.
+What the kind part says after "this/these + adjective" (exam contexts, kinds of the exam's
+nouns; one full pass), next to what the 9.8M words themselves show at such places:
+
+| | singular to plural after "this ADJ" | plural to singular after "these ADJ" |
+|---|---|---|
+| the text (4,070 and 557 places) | 24.6 to 1 | 21 to 1 |
+| chain | 4.3 to 1 | 5.4 to 1 |
+| spotter, single rows | 5.1 to 1 | 8.2 to 1 |
+| spotter, pairs and groups | 5.6 to 1 | 7.7 to 1 |
+
+So the first half of the diagnosis holds (the chain leaks: in the thin cell "this, adjective
+kind" a quarter of the mass falls back to "adjective kind", which is a fifth plural), and the
+fix does not: the spotter moves it by a tenth of what is missing. Reason, as far as I can
+see: about 25 rows speak at every word and share each correction, so the step has to be
+small, and a correction that only one row (the pair) can make gets a twenty-fifth of a step
+per sighting, with 557 sightings of "these ADJ" in the whole text. A hidden layer learns
+"plural determiner two back, adjective one back" once for all determiners; this layer cannot.
+Left as it is: 4 of 67 families, about one point on the mean if they reached the transformer.
+
+## The spotter's kind part on the card (22:23 UTC)
+
+`spot_card.py`: the same model and the same rows as `spot.py`, for thousands of words at
+once in torch (the card on the pod, the processor here). The chain's guess for all kinds
+comes from counts laid out on the device from `fast.Kinds`; the weights are stepped once per
+batch (each weight gets the sum of the batch's pushes, its step history the sum of their
+squares). Checked here by `tests/card_same.py` on 9.8M words, 399 kinds: the chain's guess at
+4,000 words with and without the sighting left out, largest gap 0.00 (float64); the rows of
+4,000 words, none differ (25.1 rows per word). Counting the kinds 3.8 s, laying out 8.4 s, on
+4 cores. A quarter pass (2.45M words) on 4 cores: 58 s by the clock. As it learned: 5.1638
+bits per kind in batches of 8,192 and 5.1567 in batches of 2,048, against 5.1548 word by word.
+
+## A hidden layer (written 22:31 UTC, before any number)
+
+The last section ended on what one layer of rows cannot learn. So: next to the rows' weights,
+each row also gets a short vector (128 numbers); the vectors of the rows present are summed,
+cut at zero, and a second table turns that into a push on every kind:
+
+    P(kind | sentence so far) = chain's guess x exp(rows' weights + U relu(sum of rows' vectors)), rescaled
+
+This is a small feed-forward net on top of the counter: no attention, a fixed window of 8
+places plus "anywhere earlier in the sentence", learned by gradient steps in batches
+(`tests/deep.py`; Adam for the new parts, the rows' weights as before). It is not weightless
+and not new as an idea (count-based and neural models have been combined before); what would be
+worth having is the cost, if the counter's 40 seconds leave so little for the net to learn
+that minutes are enough. Kind part only, one counter of 399 kinds, 9.8M words.
+
+Lines:
+1. A quarter of the text, one pass, held-out bits per word: the rows alone give 7.309.
+   **7.295 or lower to go on.** If not, up to 4 passes over the quarter; **7.28 by then or
+   it is dropped.**
+2. Then the whole text and the open half with the kind part only: the rows alone give 59.87.
+   **60.6 or more is a gain**, and the four "adjective" families should gain 5 points on
+   average. Seconds by the clock reported.
+Expected: 7.29 after one pass, 7.27 after four; 60.5 on the open half. I am less sure of this
+one than of most.
+
+**Pod, step 1, result (run 21:51 to 22:36 UTC on the A40; written 22:41): 64.47 on the open
+half with the spotters, 62.57 without. The line of 64.3 is met, by 0.17 (expected 64.5).
+The time is not: 45 minutes by the clock.** One run, command as written, nothing changed.
+
+| counters | without | with the spotter | held-out bits, without / with |
+|---|---|---|---|
+| 399 kinds | 62.50 | 64.03 | 8.3048 / 7.9864 |
+| 199 kinds | 61.63 | 63.79 | 8.3621 / 8.0372 |
+| 299 kinds | 62.51 | 63.93 | 8.3295 / 8.0112 |
+| 399 + 199 | 62.14 | 64.24 | 8.1836 / 7.8593 |
+| all three | 62.57 | 64.47 | 8.1457 / 7.8199 |
+
+The spotter is worth +1.90 at 100M words (from every 4th word), against +2.33 at 9.8M (from
+every word). 46 families up, 19 down. Up most: anaphor number 48.4 to 80.8, "only" as
+licensor 54.0 to 82.6. Down most: adjunct island 67.4 to 60.0, "only" scope 54.4 to 47.2.
+
+Seconds by the clock: counting on the card 44.9, tables to the host 29.0, the spotters'
+passes 1,033 + 580 + 705 = 2,318 (277 core-minutes on 7.65 cores), scoring 309. The pass
+cost 297 millionths of a second per word and core against 94 here: the tables of 100M words
+no longer fit any cache, and the kind part asks them 2,000 times per word. Host peak 25.7 GiB
+of 46.6, card peak 36.9 GB of 46.1. Numbers as reported from the pod: `runs/spot_pod_a40.json`.
+
+Against the race: the transformer has 64.28 at 4.27 minutes and 66.19 at 17.03. This is 64.47
+at 39.9 minutes of counting and learning. So the score of the 4-minute mark is there and its
+minutes are not; the passes have to be about 13 times faster. That is what `spot_card.py`
+(above) is for: on the card the kind part needs no look-ups at all.
