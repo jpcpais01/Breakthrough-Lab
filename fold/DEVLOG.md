@@ -1725,3 +1725,13 @@ two passes over the 9.8M words instead of one (same step, the step sizes carry o
 the first pass). Twice the processor time. Line: **+0.5 or more over 60.80 on the open
 half is worth the second pass; under +0.25 it is not.** Held-out bits per word reported
 (7.2028 after one pass). Expected: +0.3.
+
+**Two passes (21:47 UTC): 61.30 on the open half, +0.50 over one pass, at the line.** Kind
+part alone 60.17 (59.87 after one pass), word part alone 59.59 (59.38). Held-out text
+7.1901 bits per word (7.2028). Processor time 1,755 s against 875.
+Not a clean comparison: between the two runs the list of words the spotter may re-weigh
+grew from 8,562 to 12,508 (a `break` that cut the list at the first rare word became a
+`continue`, for the pod), which touches the word part. The kind part does not depend on
+that list, so its +0.30 is the second pass alone; the rest is one or the other.
+Reading: a second pass is worth about +0.3 to +0.5 for twice the time. On the pod the
+same time buys a second counter or more words, so one pass stays the setting there.
