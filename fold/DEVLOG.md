@@ -1923,7 +1923,7 @@ together, had 7.203 after its pass. On 4 cores a quarter takes 82 s with the row
 without. Two runs of the grid (512 units; a larger step) were lost to the memory limit when
 I ran a second job beside them; they are run again after the exam look.
 
-**Hidden layer, line 2 (23:13 UTC; one look at the open half): 61.18 with the kind part
+**Hidden layer, line 2 (23:12 UTC; one look at the open half): 61.18 with the kind part
 alone, against 59.87 for the rows alone and 58.51 for the counter. The line was 60.6.**
 One counter of 399 kinds, 9.8M words, 128 hidden units next to the rows, two passes
 (289 s and 293 s by the clock on 4 cores). For scale: the spotter of this evening with
@@ -1942,3 +1942,33 @@ both its parts had 60.80 on this counter.
   words are of one kind), "only" as licensor.
 Numbers: `runs/deep_128_1_2.json`. Next: the same on the card on 100M words, with the word
 part beside it.
+
+**Pod, step 2, result (runs 22:51 to 23:13 UTC; written 23:21): the line is not met.** Both
+runs clean, commands as written. Open half, counters added one after another:
+
+| | on the race clock | without | with the spotter |
+|---|---|---|---|
+| run 1 (both parts), 399 kinds | 2.59 min | 61.28 | 63.39 |
+| run 1, + 199 kinds | 4.81 min | 62.63 | 64.47 |
+| run 1, + 299 kinds | 7.37 min | 62.24 | 64.19 |
+| run 2 (kind part only), 399 kinds | 1.52 min | 61.98 | 62.35 |
+| run 2, + 199 | 2.63 min | 62.17 | 62.52 |
+| run 2, + 299 | 3.88 min | 62.21 | 62.60 |
+
+The transformer: 64.28 at 4.27 minutes. Run 1 has 63.39 inside the mark and 64.47 half a
+minute after it. What the runs say:
+- **At 100M words the exam points are in the word part.** The kind part alone adds 0.39
+  (three counters) where both parts add 1.95, though it carries most of the gain in bits
+  per word (0.265 of 0.339). At 9.8M words the kind part alone added 1.36 on one counter.
+  I had put the evening's work on the kind part (the card, the hidden layer) on the
+  strength of the 9.8M numbers; for the exam at this size that was the smaller half.
+- **The word part is the slow side**: 117 to 137 s per counter on 7.65 cores (I had said
+  90), the kind part on the card 56 to 70 s alone and 72 to 85 s beside the word part. The
+  card is 43 to 64% busy: one thread feeds it and is the limit, not the card.
+- **The third counter no longer pays**: 64.47 with two, 64.19 with three.
+- **The same counters do not score the same from run to run** (same seed and text): a
+  single counter by up to 1.2 points, three together by about 0.5 (62.11, 62.57, 62.24,
+  62.21 over four runs). The sorting into kinds on the card is not repeatable. So step 1's
+  0.17 over its line was inside the noise, and "ahead" needs a margin of half a point or
+  several runs.
+Numbers as reported: `runs/spot_race_a40r.json`, `runs/spot_race_a40k.json`.

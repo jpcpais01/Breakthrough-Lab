@@ -1,0 +1,125 @@
+{
+ "note": "As reported from the pod (it cannot push). Per-counter numbers as written by pod/spot_race.py; families of the last counter left out here (they are in DEVLOG where they matter).",
+ "tag": "a40k",
+ "words": 99999995,
+ "counters": [
+  400,
+  200,
+  300
+ ],
+ "step": 4,
+ "cores": 8,
+ "device": "cuda",
+ "lr": 0.05,
+ "a0": 1.0,
+ "parts": 2,
+ "batch": 8192,
+ "hidden": 0,
+ "passes": 1,
+ "seconds_shared": 6.533018589019775,
+ "seconds_word_table_to_host": 5.509928226470947,
+ "minutes": 3.8804508090019225,
+ "wall_seconds": 528,
+ "host_peak_gib": 19.5,
+ "card_peak_mib": 40311,
+ "card_utilisation_during_passes": [
+  64,
+  54,
+  60
+ ],
+ "per": {
+  "400": {
+   "kinds": 399,
+   "seconds_count": 13.53487753868103,
+   "seconds_tables_to_host": 7.8821892738342285,
+   "tables_on_the_clock": false,
+   "seconds_layout": 1.5784926414489746,
+   "seconds_card": 70.85416793823242,
+   "seconds_spotter": 70.85416841506958,
+   "words_learned_from": 24999999,
+   "kind_bits": [
+    5.203434986604196,
+    4.989586723274876
+   ],
+   "alone": [
+    61.982089552238804,
+    62.34925373134329
+   ],
+   "together": [
+    61.982089552238804,
+    62.34925373134329
+   ],
+   "held_alone": [
+    8.305589434567166,
+    8.040286517004665
+   ],
+   "held_together": [
+    8.305589434567166,
+    8.040286517004665
+   ],
+   "clock_so_far": 90.92206454277039
+  },
+  "200": {
+   "kinds": 199,
+   "seconds_count": 9.432594299316406,
+   "seconds_tables_to_host": 6.685356378555298,
+   "tables_on_the_clock": false,
+   "seconds_layout": 1.3688750267028809,
+   "seconds_card": 57.15003848075867,
+   "seconds_spotter": 57.150039196014404,
+   "words_learned_from": 24999999,
+   "kind_bits": [
+    4.797191310007769,
+    4.577861855521701
+   ],
+   "alone": [
+    61.66268656716418,
+    62.065671641791056
+   ],
+   "together": [
+    62.1731343283582,
+    62.519402985074635
+   ],
+   "held_alone": [
+    8.35719533739658,
+    8.092638801485556
+   ],
+   "held_together": [
+    8.18103076525956,
+    7.915564792949687
+   ],
+   "clock_so_far": 157.5046980381012
+  },
+  "300": {
+   "kinds": 299,
+   "seconds_count": 10.898868799209595,
+   "seconds_tables_to_host": 7.639536619186401,
+   "tables_on_the_clock": false,
+   "seconds_layout": 1.4647574424743652,
+   "seconds_card": 64.42348122596741,
+   "seconds_spotter": 64.42348170280457,
+   "words_learned_from": 24999999,
+   "kind_bits": [
+    5.04194874039377,
+    4.8261338730795345
+   ],
+   "alone": [
+    61.779104477611945,
+    62.39701492537313
+   ],
+   "together": [
+    62.2089552238806,
+    62.60298507462687
+   ],
+   "held_alone": [
+    8.324059925786603,
+    8.061388000625046
+   ],
+   "held_together": [
+    8.141648866454837,
+    7.876242988656419
+   ],
+   "clock_so_far": 232.82704854011536
+  }
+ }
+}
