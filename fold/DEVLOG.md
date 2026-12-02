@@ -17,6 +17,12 @@ Numbers are on 9,800,024 words of training text, 399 kinds, unless said otherwis
 | 6 | C800 | folding off, 799 kinds | 57.37 | 7.42 |
 | 7 | C200 | folding off, 199 kinds | 59.48 | 7.51 |
 | 8 | final control | folding off, 399 kinds, the code as frozen | 58.51 | 7.45 |
+| 9 | far vote | after the verdict: kinds only, far kinds vote by scaling rounds (`far.py`) | 59.21 | |
+| 10 | rest r2 | after the verdict: kinds only plus a trained correction, 1 layer, 5 minutes (`rest.py`) | 59.86 | 7.32 |
+| 11 | rest r5 | the same, 2 layers, 15 minutes | 60.19 | 7.29 |
+| 12 | product | after the verdict: kinds only, falling back on a product, no training (`product.py`) | 58.99 | 7.39 |
+
+All 12 looks are used. Nothing after look 12 has seen the exam.
 
 Look 2 and look 8 are the same idea (kinds only, 399 kinds, the same kinds file) and differ
 by 0.8 points: between them the counting of kinds moved from the plain 5-gram code to the
@@ -407,3 +413,47 @@ first with their own counts. No training: three pair tables, counted in seconds.
 first on held-out bits per kind and on my probes, without the exam. If the probes move
 clearly (adjective 0.75 or more) and the bits are no worse than 5.55, the last look at BLiMP
 dev goes to it. The line stays the one of the other explorations: 60.5 on dev, or dropped.
+
+**Exploration 3, what the probes say (`tests/product_test.py`, runs/product1 to 7).**
+Kinds only: 5.4866 bits per kind on the held-out half, adjective probe 0.62, far agreement
+0.22, holes 0.49.
+
+| version | bits per kind | adjective | far | holes |
+|---|---|---|---|---|
+| plain pairs, two back only, full vote (w 1) | 5.515 | 0.75 | 0.11 | |
+| plain pairs, up to four back, w 1 | 5.622 | 0.72 | 0.17 | |
+| vote measured against the group of the nearest kind (16 groups), four back, w 1 | 5.542 | 0.71 | 0.32 | 0.49 |
+| the same, up to eight back (beyond four the kinds only vote), w 1, far 0.5 | 5.556 | 0.71 | 0.33 | 0.49 |
+| the same, w 0.8, far 0.4 | 5.484 | 0.70 | 0.30 | 0.49 |
+| the same, w 0.5, far 0.25 | 5.427 | 0.69 | 0.27 | 0.49 |
+| the same, w 0.4, far 0.3 (best prediction) | 5.421 | 0.67 | 0.26 | 0.50 |
+| the voter is the far kind with the group of its left neighbour, w 0.5, far 0.25 | 5.423 | 0.66 | 0.25 | 0.51 |
+
+What it shows. (1) A plain pair vote counts the same evidence twice ("the" two back votes
+for "is" again after "the cabinet") and far agreement falls; measuring the vote against the
+group of the nearest kind repairs that. (2) With no training at all, prediction improves by
+0.066 bits per kind, as much as the fitted far vote (0.06, after minutes of scaling rounds),
+and the agreement probes move, which the fitted far vote, the veto and the network never
+did: adjective +5 to +9 points, far agreement +4 to +11. (3) Full votes are better for
+grammar and worse for prediction, half votes the reverse: the tail again. (4) Holes do not
+move, even when "know that" and "the bone that" vote apart: a hole needs three things at
+once (the verb before, the "what", the missing object), and a product of pair votes has no
+term for three.
+
+My gate for the last look was adjective 0.75 or more with bits no worse than 5.55. Not met:
+0.67 to 0.71. I spend the look anyway, because it is the last candidate of the night and
+the look would otherwise go unused, and I say so here before the result. The setting is
+chosen by prediction on held-out text, not by the probes: a 2, w 0.4, far 0.3, eight back.
+The line is unchanged: 60.5 on BLiMP dev or dropped. Cost: the kinds model plus seven pair
+tables counted in about a second.
+
+**Exploration 3, result (look 12, 11:51 UTC).** Held-out 5.4206 bits per kind (kinds only
+5.4866), 7.386 bits per word (7.452). BLiMP dev 58.99: +0.5 over kinds only, 1.5 under the
+line. **Line not met.** The four families that test a determiner and a noun across an
+adjective move by +0.01 to +0.06 (now 0.57 to 0.63), far less than my adjective probe
+suggested; the largest changes are +0.06 (two island families) and -0.09 (one). As a
+measurement: 2.4 seconds of counting on top of the kinds model buy 0.066 bits and half a
+point, about what the fitted far vote bought in minutes. Across the four follow-ups the exam
+has moved with prediction at a steady rate, about 10 points per bit per kind
+(-0.06 bits: +0.7, -0.135: +1.35, -0.164: +1.7, -0.066: +0.5): nothing tried tonight moved
+grammar apart from prediction.
