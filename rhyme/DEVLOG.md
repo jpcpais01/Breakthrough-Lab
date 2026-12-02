@@ -165,3 +165,81 @@ give it.
 Housekeeping: the corpora and the per-word score arrays had been committed
 by mistake (the ignore file had the wrong paths). They are no longer
 tracked; `get_data.py` fetches the data.
+
+## v5 (2026-12-02): kinds
+
+Every word follows its best stand-in (one that earned 0.5 bits per
+sighting on each side and is more common than the word), and that word
+its own, up to a root. The root names the word's kind. The pooled memory
+keeps two more counts: which kind followed each run of words, and which
+word followed each run of kinds. Two new votes use them: the kind these
+words expect, times the word's share of its kind; and what followed the
+kinds of the last words. The kinds are drawn again at widening intervals
+(each 1.25 times later than the last), and each time the tape is gone
+over again so the two counts match the kinds as they now stand. A first
+build without that second look gave nothing: the kinds kept changing
+their root and their counts were scattered.
+
+The kinds are real. The largest at 10M words, by their most common words:
+made found led gave published (921 words); book car ball box chair (659);
+europe england germany france india (614); 2010 2011 2008 (501); 1 2 3 5 4
+(412); roman british french english (381); john thomas joseph david (317);
+the your his their its (262); get make take tell give (255). Where a rare
+word sits in a clean kind the vote is strong: at 3M words "protons" after
+"these" gets 23 times the pooled memory's probability, after "this" 0.8
+times.
+
+| | bits/word at 10k | 100k | 1M | 10M | BLiMP dev | binding | told once |
+|---|---|---|---|---|---|---|---|
+| Rhyme v5 | 4.38 | 7.73 | 7.17 | 6.79 | 55.4 | 100 | 100 |
+| Rhyme v4 | 4.38 | 7.73 | 7.18 | 6.81 | 55.0 | 100 | 100 |
+| Rhyme v3 | 4.38 | 7.72 | 7.18 | 6.83 | 55.3 | 100 | 100 |
+| 5-gram | 4.65 | 7.86 | 7.41 | 7.03 | 53.6 | 0 | 100 |
+
+Number probe at 10M words (determiner pairs / verb pairs): rare nouns
+70 / 79, mid 82 / 89, common 99 / 98.
+
+**Verdict: the best version on every measure, and BLiMP has not moved.**
+Three versions in a row made the kin cleaner, the prediction better and my
+own probe better, and BLiMP dev stayed between 55.0 and 55.4. The design
+is frozen here.
+
+## Stage A result (2026-12-02), on the BLiMP test half
+
+Frozen v5, the full Stage A stream (10M words), numbers from the test half
+(pairs 500 to 999), which no version had seen.
+
+| | bits/word at 10k | 100k | 1M | 10M | BLiMP test | binding | told once | seconds |
+|---|---|---|---|---|---|---|---|---|
+| Rhyme | 4.38 | 7.73 | 7.17 | 6.79 | 55.2 | 100 | 100 | 459 |
+| Rhyme, sameness off | 4.40 | 7.77 | 7.26 | 6.90 | 53.7 | 25 | 100 | 68 |
+| 5-gram | 4.65 | 7.86 | 7.41 | 7.03 | 53.5 | 0 | 100 | 12 |
+
+Against the lines of `PREREG.md`:
+
+- Rhyme is 1.7 BLiMP points above the 5-gram. The kill line is "less than
+  5". **Met.** The gain is real (up in 44 of 67 paradigms, down in 23,
+  1.7 +- 0.5 over paradigms) and small.
+- Sameness off costs 1.5 BLiMP points. The kill line is "less than 2".
+  **Met.**
+
+So Stage A meets both kill lines after 6 of the 12 versions allowed. By
+the rules, this is reported and no pod is rented. The transformer
+contestants were not run.
+
+What held up:
+
+- Prediction. 3.5% fewer bits per word than the 5-gram at 10M words, and
+  ahead at every checkpoint from 10k words on. About half of that comes
+  from recall without sameness, half from sameness.
+- Binding in context. 100% against 0% for the 5-gram and 25% with sameness
+  off, on made-up names never seen before.
+- Kinds of words grow from earned stand-ins alone, online, with no
+  clustering step.
+
+What did not: grammar it was never shown. A word's kind, earned from 5 to
+30 sightings, follows meaning more than grammar (the best stand-in of
+"systems" is "system", of "schools" is "school"), the votes that use kinds get small shares because
+they help on few words, and most of BLiMP at this size turns on things
+that kinds of single words do not carry (what a verb needs after it, a
+gap far back in the sentence, which name a pronoun can point to).

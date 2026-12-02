@@ -8,9 +8,16 @@ A word may stand in another word's seat if it has earned it. Every word
 keeps a short list of stand-ins on trial. At each sighting of the word,
 each of them is tested on both sides: would the stand-in have fitted what
 came before, and does what follows the stand-in fit what came after? The
-ones that keep fitting are the word's kin. Kin are used three ways: a
-rhyme may align two kin, a word is expected where its kin are expected,
-and what usually follows a word's kin is expected after the word.
+ones that keep fitting on both sides are the word's kin. Kin are used
+three ways: a rhyme may align two kin, a word is expected where its kin
+are expected, and what usually follows a word's kin is expected after the
+word.
+
+Kinds grow from kin. Every word follows its best stand-in, and that word
+its own, up to a root, which names the word's kind. The pooled memory
+also counts which kind followed each run of words and which word followed
+each run of kinds. When the kinds are drawn again, the tape is gone over
+again so that these counts match the kinds as they now stand.
 
 Votes are mixed by shares that are running averages of who was right.
 Nothing here is trained by gradient descent: every number is a count or a
@@ -33,24 +40,26 @@ R_SEAT = NCLS + 3    # 10    the seat rule (binding)
 R_WAIT = NCLS + 4    # 11    postponed expectations
 R_KIN1 = NCLS + 5    # 12    what follows the kin of the last word
 R_KIN2 = NCLS + 6    # 13    what follows the kin of the word before it
-NR = NCLS + 7
+R_KIND = NCLS + 7    # 14    the kind of word these words expect, then the word's share of its kind
+R_KCTX = NCLS + 8    # 15    what followed the kinds of the last words
+NR = NCLS + 9
 ROUTES = ["next word, 1 word matched", "next word, 2 matched", "next word, 3 matched", "next word, 4 matched",
           "next word, 5+ matched", "next word, stand-in now", "next word, stand-in earlier",
           "pooled, stand-in now", "pooled, stand-in earlier", "same-kind words", "seat", "wait",
-          "kin of the last word", "kin of the word before"]
+          "kin of the last word", "kin of the word before", "the kind expected here", "what follows these kinds"]
 
 (P_CTX, P_REC, P_JUMP, P_INH, P_SKIP, P_RESUME, P_PATIENCE, P_S0, P_ALPHA, P_TAU,
  P_WMIN, P_USE_SAME, P_USE_SEAT, P_USE_WAIT, P_USE_INH, P_LAMCAP, P_AMAX, P_NREC,
  P_NINH, P_BACK, P_WND, P_MINE, P_NBMIN, P_USE_SOFT, P_USE_JUMP, P_USE_POOL,
  P_USE_LEVELS, P_DOUBT, P_RARER, P_SUB, P_NBTRY, P_CLIP, P_NPROP, P_USE_KIN, P_SELF,
- P_RETRO, P_KINKIN, P_CAP, P_SOFTALL) = range(39)
-NPARAM = 39
+ P_RETRO, P_KINKIN, P_CAP, P_SOFTALL, P_USE_KIND, P_USE_KCTX, P_REKIND, P_DEPTH, P_KINDALL, P_LEADMIN, P_REGROW) = range(46)
+NPARAM = 46
 NLEV = ORDER             # how many of the last words the pooled memory knows as a context: 0..4
 NAMES = ["ctx", "rec", "jump", "inh", "skip", "resume", "patience", "s0", "alpha", "tau",
          "wmin", "use_same", "use_seat", "use_wait", "use_inh", "lamcap", "amax", "nrec",
          "ninh", "back", "wnd", "mine", "nbmin", "use_soft", "use_jump", "use_pool",
          "use_levels", "doubt", "rarer", "sub", "nbtry", "clip", "nprop", "use_kin", "self",
-         "retro", "kinkin", "cap", "softall"]
+         "retro", "kinkin", "cap", "softall", "use_kind", "use_kctx", "rekind", "depth", "kindall", "leadmin", "regrow"]
 
 
 def default_params():
@@ -94,6 +103,13 @@ def default_params():
     p[P_KINKIN] = 1.0     # also put the kin of the word's best kin on trial
     p[P_CAP] = 4.0        # most bits one side of one sighting can add
     p[P_SOFTALL] = 1.0    # the same-kind route takes its share from everything, not only from the doubt
+    p[P_USE_KIND] = 1.0
+    p[P_USE_KCTX] = 1.0
+    p[P_REKIND] = 2000    # words read before the kinds are first drawn
+    p[P_REGROW] = 1.25    # each later drawing waits this many times longer
+    p[P_LEADMIN] = 0.5    # bits per sighting, on each side, a stand-in must earn to be followed
+    p[P_DEPTH] = 8        # how far a word follows best stand-ins to find its kind
+    p[P_KINDALL] = 0.0    # the kind route takes its share from everything (1) or from the doubt (0)
     return p
 
 
@@ -225,6 +241,77 @@ def relive(keys, cnt, tot, n1, n2, n3, nk, sym, prev_occ, Nb, NbL, NbR, CsL, CsR
 
 
 @njit(cache=True)
+def best_lead(Nb, NbL, NbR, uni, a, leadmin):
+    """The word a follows: its best stand-in among those that are more common than it."""
+    best = a
+    bs = 0.0
+    for k in range(Nb.shape[1]):
+        b = Nb[a, k]
+        if b >= 0 and (uni[b] > uni[a] or (uni[b] == uni[a] and b < a)):
+            m = NbL[a, k] if NbL[a, k] < NbR[a, k] else NbR[a, k]
+            if m >= leadmin and m > bs:
+                bs = m
+                best = b
+    return best
+
+
+@njit(cache=True)
+def redraw_kinds(Nb, NbL, NbR, uni, kind, U, nmem, lead, depth, leadmin):
+    """Every word follows its best stand-in, and that word its own, up to a
+    root: the root names the word's kind. U[k] is how often the words of
+    kind k have been seen, so a word's share of its kind is uni / U."""
+    V = Nb.shape[0]
+    for a in range(V):
+        lead[a] = best_lead(Nb, NbL, NbR, uni, a, leadmin)
+    for a in range(V):
+        r = a
+        for d in range(depth):
+            r2 = lead[r]
+            if r2 == r:
+                break
+            r = r2
+        kind[a] = r
+    for a in range(V):
+        U[a] = 0.0
+        nmem[a] = 0
+    for a in range(V):
+        U[kind[a]] += uni[a]
+        if kind[a] != a:
+            nmem[kind[a]] += 1
+
+
+@njit(cache=True)
+def recount(sym, n, kind, k2keys, k2cnt, k2tot, k2n1, k2n2, k2n3, k2nk, k3keys, k3cnt, k3tot, k3n1, k3n2, k3n3, k3nk):
+    """Go over the tape again with the kinds as they are now: count which kind
+    followed each run of words, and which word followed each run of kinds."""
+    k2keys[:] = 0
+    k2cnt[:] = 0
+    k2tot[:] = 0
+    k2n1[:] = 0
+    k2n2[:] = 0
+    k2n3[:] = 0
+    k2nk[:, :] = 0
+    k3keys[:] = 0
+    k3cnt[:] = 0
+    k3tot[:] = 0
+    k3n1[:] = 0
+    k3n2[:] = 0
+    k3n3[:] = 0
+    k3nk[:, :] = 0
+    wb = np.zeros(8, dtype=np.int32)
+    kb = np.zeros(8, dtype=np.int32)
+    for i in range(n):
+        avail = 4 if i > 4 else i
+        for d in range(avail):
+            wb[3 - d] = sym[i - 1 - d]
+            kb[3 - d] = kind[sym[i - 1 - d]]
+        wb[4] = kind[sym[i]]
+        kb[4] = sym[i]
+        kn_update(k2keys, k2cnt, k2tot, k2n1, k2n2, k2n3, k2nk, wb, 4, 4 - avail)
+        kn_update(k3keys, k3cnt, k3tot, k3n1, k3n2, k3n3, k3nk, kb, 4, 4 - avail)
+
+
+@njit(cache=True)
 def clipped_log2(v, down, up):
     if v <= 0.0:
         return -down
@@ -268,7 +355,9 @@ def cand_add(ck, cs, cr, ce, co, used, nused, pos, score, run, ex, org):
 @njit(cache=True)
 def run(sym, keys, cnt, tot, n1, n2, n3, nk, where,
         Rp, Rw, Rr, Re, Rc, Rn, prev_occ, last_occ, aligned,
-        Nb, NbL, NbR, CsL, CsR, Cn, W, uni, lamA, lamB, lamN, par, sc, isc,
+        Nb, NbL, NbR, CsL, CsR, Cn, W, uni,
+        kind, U, nmem, k2keys, k2cnt, k2tot, k2n1, k2n2, k2n3, k2nk, k3keys, k3cnt, k3tot, k3n1, k3n2, k3n3, k3nk,
+        lamA, lamB, lamN, par, sc, isc,
         wp, ww, wa, wr, stats, undo_k, undo_i, undo_v,
         start, end, learn, fresh, out):
     """Read sym[start:end]. Writes log2 P(word) into out, each predicted
@@ -300,6 +389,15 @@ def run(sym, keys, cnt, tot, n1, n2, n3, nk, where,
     retro = int(par[P_RETRO])
     kinkin = par[P_KINKIN] > 0.5
     softall = par[P_SOFTALL] > 0.5
+    use_kind = use_same and par[P_USE_KIND] > 0.5
+    use_kctx = use_same and par[P_USE_KCTX] > 0.5
+    kinds_on = use_kind or use_kctx
+    kindall = par[P_KINDALL] > 0.5
+    depth = int(par[P_DEPTH])
+    leadmin = par[P_LEADMIN]
+    wb = np.zeros(8, dtype=np.int32)      # the last words, then the kind of the word to come
+    kb = np.zeros(8, dtype=np.int32)      # the kinds of the last words, then the word to come
+    lead = np.zeros(vt if (learn and kinds_on) else 1, dtype=np.int32)
     vb2 = np.zeros(8, dtype=np.int32)
     nprop = int(par[P_NPROP])
     tau = par[P_TAU]
@@ -438,6 +536,20 @@ def run(sym, keys, cnt, tot, n1, n2, n3, nk, where,
                     if ksum > 0.0:
                         mass[R_KIN2] = 1.0
                         q[R_KIN2] = kq / ksum
+            if kinds_on:
+                for d in range(avail):
+                    wb[3 - d] = sym[t - 1 - d]
+                    kb[3 - d] = kind[sym[t - 1 - d]]
+                if use_kind and ntok > 0:
+                    # the kind these words expect, then this word's share of its kind
+                    mass[R_KIND] = 1.0
+                    c = kind[x]
+                    if uni[x] > 0.0 and U[c] > 0.0:
+                        q[R_KIND] = kn_prob(k2keys, k2cnt, k2tot, k2n1, k2n2, k2n3, k2nk, wb, 4, 4 - avail, c, vt) \
+                            * uni[x] / (U[c] * (1.0 + 1e-9))
+                if use_kctx and avail >= 1:
+                    mass[R_KCTX] = 1.0
+                    q[R_KCTX] = kn_prob(k3keys, k3cnt, k3tot, k3n1, k3n2, k3n3, k3nk, kb, 4, 4 - avail, x, vt)
             if use_wait and nw > 0:
                 tw = 0.0
                 for k in range(nw):
@@ -467,13 +579,16 @@ def run(sym, keys, cnt, tot, n1, n2, n3, nk, where,
             if softall:
                 Gs = 1.0
                 pref = base
+            pe = 0.0
             for r in range(NR):
                 if mass[r] > 0.0:
                     if r == R_SOFT:
                         ps = scale * lam[r] * (q[r] - pref)
+                    elif r == R_KIND and kindall:
+                        pe = scale * lam[r] * (q[r] - base)
                     else:
                         pm += scale * lam[r] * (q[r] - mass[r] * low)
-            P = base + gam * pm + Gs * ps
+            P = base + gam * pm + Gs * ps + pe
             out[t - start] = np.log2(P)
 
             # ------------ 2. settle the bets
@@ -495,6 +610,10 @@ def run(sym, keys, cnt, tot, n1, n2, n3, nk, where,
                             post = Gs * scale * lam[r] * q[r] / P
                             lamA[lev, r] = rho * lamA[lev, r] + post
                             lamB[lev, r] = rho * lamB[lev, r] + Gs * (pref + ps) / P
+                        elif r == R_KIND and kindall:
+                            post = scale * lam[r] * q[r] / P
+                            lamA[lev, r] = rho * lamA[lev, r] + post
+                            lamB[lev, r] = rho * lamB[lev, r] + (base + pe) / P
                         else:
                             post = gam * scale * lam[r] * (q[r] + (1.0 - mass[r]) * low) / P
                             lamA[lev, r] = rho * lamA[lev, r] + post
@@ -563,8 +682,31 @@ def run(sym, keys, cnt, tot, n1, n2, n3, nk, where,
                                            par, vb2, x, kk, last_occ[x], t, lo, ntok, ntyp, vt, retro)
                 if uni[x] == 0.0:
                     sc[1] += 1.0
+                if kinds_on and kind[x] == x and nmem[x] == 0 and uni[x] > 0.0:
+                    # a word still on its own joins the kind of its best stand-in
+                    b = best_lead(Nb, NbL, NbR, uni, x, leadmin)
+                    if b != x:
+                        c = kind[b]
+                        kind[x] = c
+                        nmem[c] += 1
+                        U[c] += uni[x]
+                        U[x] = 0.0
                 uni[x] += 1.0
                 sc[0] += 1.0
+                if kinds_on:
+                    # count which kind followed these words, and which word followed these kinds
+                    U[kind[x]] += 1.0
+                    wb[4] = kind[x]
+                    kn_update(k2keys, k2cnt, k2tot, k2n1, k2n2, k2n3, k2nk, wb, 4, 4 - avail)
+                    kb[4] = x
+                    kn_update(k3keys, k3cnt, k3tot, k3n1, k3n2, k3n3, k3nk, kb, 4, 4 - avail)
+                    if sc[0] >= sc[3]:
+                        # now and then, less and less often: draw the kinds again from the
+                        # kin as they stand, and go over the tape again with the new kinds
+                        redraw_kinds(Nb, NbL, NbR, uni, kind, U, nmem, lead, depth, leadmin)
+                        recount(sym, t + 1, kind, k2keys, k2cnt, k2tot, k2n1, k2n2, k2n3, k2nk,
+                                k3keys, k3cnt, k3tot, k3n1, k3n2, k3n3, k3nk)
+                        sc[3] = sc[3] * par[P_REGROW] if sc[3] * par[P_REGROW] > sc[3] + 1000.0 else sc[3] + 1000.0
                 W[x] += selfw
                 for k in range(NB):
                     b = Nb[x, k]
@@ -826,10 +968,19 @@ class Rhyme:
         self.Cn = np.zeros((vocab, NB), dtype=np.float32)
         self.W = np.zeros(vocab)
         self.uni = np.zeros(vocab)
+        self.kind = np.arange(vocab, dtype=np.int32)
+        self.U = np.zeros(vocab)
+        self.nmem = np.zeros(vocab, dtype=np.int32)
+        for p in ("k2", "k3"):               # which kind followed these words; which word followed these kinds
+            setattr(self, p + "keys", np.zeros(size, dtype=np.uint64))
+            for a in ("cnt", "tot", "n1", "n2", "n3"):
+                setattr(self, p + a, np.zeros(size, dtype=np.int32))
+            setattr(self, p + "nk", np.zeros((ORDER + 1, 6), dtype=np.int64))
         self.lamA = np.zeros((NLEV, NR))
         self.lamB = np.zeros((NLEV, NR))
         self.lamN = np.zeros((NLEV, NR))
         self.sc = np.zeros(4)
+        self.sc[3] = self.par[P_REKIND]
         self.isc = np.zeros(4, dtype=np.int64)   # waiting count, sameness pairs
         WN = 32
         self.wp = np.zeros(WN, dtype=np.int64)
@@ -846,6 +997,8 @@ class Rhyme:
         return (self.sym, self.keys, self.cnt, self.tot, self.n1, self.n2, self.n3, self.nk, self.where,
                 self.Rp, self.Rw, self.Rr, self.Re, self.Rc, self.Rn, self.prev_occ, self.last_occ,
                 self.aligned, self.Nb, self.NbL, self.NbR, self.CsL, self.CsR, self.Cn, self.W, self.uni,
+                self.kind, self.U, self.nmem, self.k2keys, self.k2cnt, self.k2tot, self.k2n1, self.k2n2, self.k2n3, self.k2nk,
+                self.k3keys, self.k3cnt, self.k3tot, self.k3n1, self.k3n2, self.k3n3, self.k3nk,
                 self.lamA, self.lamB, self.lamN, self.par, self.sc, self.isc, self.wp, self.ww, self.wa, self.wr,
                 self.stats, self.undo_k, self.undo_i, self.undo_v)
 
@@ -882,6 +1035,16 @@ class Rhyme:
                 if b >= 0 and ((l > 0 and side != "R") or (r > 0 and side != "L"))]
         return sorted(rows, key=lambda z: -(z[1] + z[2]))
 
+    def kinds(self, itos, top=25, show=12):
+        """The largest kinds: (root word, words in it, times seen, its most common words)."""
+        seen = np.nonzero(self.uni > 0)[0]
+        members = {}
+        for w in seen:
+            members.setdefault(int(self.kind[w]), []).append(int(w))
+        big = sorted(members, key=lambda r: -len(members[r]))[:top]
+        return [(itos[r], len(members[r]), int(self.U[r]),
+                 " ".join(itos[m] for m in sorted(members[r], key=lambda m: -self.uni[m])[:show])) for r in big]
+
     def report(self, itos, words=("he", "dog", "dogs", "big", "ran", "two", "is", "london", "happy", "eat", "on", "this")):
         n = max(self.stats[NR + 1], 1.0)
         lam = (self.lamA + 0.25) / (self.lamB + 5.0)
@@ -893,6 +1056,8 @@ class Rhyme:
                "words_with_kin_after": int(((self.NbR > 0).sum(1) > 0).sum()),
                "kin_pairs_before": int((self.NbL > 0).sum()),
                "kin_pairs_after": int((self.NbR > 0).sum()),
+               "words_in_a_kind_not_their_own": int(((self.kind != np.arange(len(self.kind))) & (self.uni > 0)).sum()),
+               "kinds": self.kinds(itos),
                "kin": {w: self.kin(itos, w) for w in words if w in itos}}
         return rep
 

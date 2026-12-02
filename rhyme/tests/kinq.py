@@ -36,3 +36,8 @@ for r in (mod.R_POOL, mod.R_SOFT, mod.R_KIN1, mod.R_KIN2):
     print("  share %-28s %s" % (mod.ROUTES[r], np.round(lam[:, r], 3)))
 r = exam.number_probe(m, stream, itos, stoi)
 print("number probe %.3f | " % r["MEAN"] + " | ".join("%s: det %.2f verb %.2f" % (k, v["det"], v["verb"]) for k, v in r.items() if k != "MEAN"))
+if hasattr(m, "kinds"):
+    for r in (mod.R_KIND, mod.R_KCTX):
+        print("  share %-28s %s" % (mod.ROUTES[r], np.round(lam[:, r], 3)))
+    for row in m.kinds(itos, 14, 10):
+        print("  kind %-10s %5d words %7d seen | %s" % row)

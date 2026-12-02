@@ -1,0 +1,707 @@
+{
+ "model": "rhyme",
+ "tag": "v5",
+ "stage": "A",
+ "words": 10000675,
+ "set": {},
+ "read_seconds": 484.28428292274475,
+ "curve": {
+  "10000": 4.378422310378711,
+  "100000": 7.728667828564004,
+  "1000000": 7.166786020729464,
+  "10000000": 6.786207919786841,
+  "all": 6.786166011508273
+ },
+ "report": {
+  "shares": {
+   "next word, 1 word matched": [
+    0.05,
+    0.074,
+    0.112,
+    0.149,
+    0.151
+   ],
+   "next word, 2 matched": [
+    0.05,
+    0.05,
+    0.016,
+    0.082,
+    0.131
+   ],
+   "next word, 3 matched": [
+    0.05,
+    0.05,
+    0.05,
+    0.003,
+    0.056
+   ],
+   "next word, 4 matched": [
+    0.05,
+    0.05,
+    0.05,
+    0.05,
+    0.002
+   ],
+   "next word, 5+ matched": [
+    0.05,
+    0.05,
+    0.05,
+    0.05,
+    0.06
+   ],
+   "next word, stand-in now": [
+    0.462,
+    0.059,
+    0.048,
+    0.034,
+    0.021
+   ],
+   "next word, stand-in earlier": [
+    0.05,
+    0.292,
+    0.166,
+    0.163,
+    0.157
+   ],
+   "pooled, stand-in now": [
+    0.206,
+    0.013,
+    0.003,
+    0.004,
+    0.004
+   ],
+   "pooled, stand-in earlier": [
+    0.05,
+    0.01,
+    0.052,
+    0.037,
+    0.034
+   ],
+   "same-kind words": [
+    0.001,
+    0.1,
+    0.171,
+    0.183,
+    0.184
+   ],
+   "seat": [
+    0.097,
+    0.02,
+    0.023,
+    0.03,
+    0.035
+   ],
+   "wait": [
+    0.131,
+    0.044,
+    0.024,
+    0.018,
+    0.016
+   ],
+   "kin of the last word": [
+    0.05,
+    0.38,
+    0.176,
+    0.093,
+    0.057
+   ],
+   "kin of the word before": [
+    0.013,
+    0.003,
+    0.194,
+    0.118,
+    0.065
+   ],
+   "the kind expected here": [
+    0.001,
+    0.027,
+    0.045,
+    0.059,
+    0.052
+   ],
+   "what follows these kinds": [
+    0.004,
+    0.263,
+    0.168,
+    0.142,
+    0.123
+   ]
+  },
+  "credit": {
+   "next word, 1 word matched": 0.0984,
+   "next word, 2 matched": 0.0339,
+   "next word, 3 matched": 0.0085,
+   "next word, 4 matched": 0.0017,
+   "next word, 5+ matched": 0.0095,
+   "next word, stand-in now": 0.023,
+   "next word, stand-in earlier": 0.0513,
+   "pooled, stand-in now": 0.0075,
+   "pooled, stand-in earlier": 0.0119,
+   "same-kind words": 0.132,
+   "seat": 0.0078,
+   "wait": 0.0166,
+   "kin of the last word": 0.0498,
+   "kin of the word before": 0.0269,
+   "the kind expected here": 0.0368,
+   "what follows these kinds": 0.0859
+  },
+  "credit_pooled_memory": 0.3985,
+  "stand_ins_on_trial": 480327,
+  "words_with_kin_before": 23009,
+  "words_with_kin_after": 23009,
+  "kin_pairs_before": 142571,
+  "kin_pairs_after": 142571,
+  "words_in_a_kind_not_their_own": 17331,
+  "kinds": [
+   [
+    "<unk>",
+    2458,
+    302168,
+    "<unk> r o al l royal washington imperial apollo tour smith universal"
+   ],
+   [
+    "made",
+    921,
+    126173,
+    "made found led gave published developed played held produced written established built"
+   ],
+   [
+    "book",
+    659,
+    172061,
+    "book car ball box chair cat story picture table hat train truck"
+   ],
+   [
+    "europe",
+    614,
+    46779,
+    "europe england germany france india america london china africa canada italy britain"
+   ],
+   [
+    "2010",
+    501,
+    45952,
+    "2010 2011 2008 2007 2009 2006 2012 2016 2014 2013 2000 2017"
+   ],
+   [
+    "1",
+    412,
+    56330,
+    "1 2 3 5 4 10 6 8 7 0 9 12"
+   ],
+   [
+    "roman",
+    381,
+    50893,
+    "roman british french english german local greek natural particular spanish chinese latin"
+   ],
+   [
+    "john",
+    317,
+    25330,
+    "john thomas joseph david george charles james henry michael robert richard alexander"
+   ],
+   [
+    "support",
+    263,
+    27289,
+    "support position structure character view origin status property relationship campaign powers relations"
+   ],
+   [
+    "the",
+    262,
+    550967,
+    "the your his their its any our yer healthy god's nina's grandma's"
+   ],
+   [
+    "get",
+    255,
+    112762,
+    "get make take tell give read show help find try wait bring"
+   ],
+   [
+    "state",
+    215,
+    30878,
+    "state government population development center community influence capital territory blockquote centre county"
+   ],
+   [
+    "military",
+    206,
+    31325,
+    "military political human economic social civil physical historical anti cultural personal legal"
+   ],
+   [
+    "people",
+    186,
+    23477,
+    "people children countries men cases jack jews artists christians writers peoples branches"
+   ],
+   [
+    "group",
+    184,
+    22970,
+    "group result groups member town rights cities latter collection buildings port environment"
+   ],
+   [
+    "used",
+    177,
+    34653,
+    "used known seen described available allowed referred defined required added subject needed"
+   ],
+   [
+    "events",
+    169,
+    13342,
+    "events characters activities protection institutions figures parents actions bodies affairs organizations violence"
+   ],
+   [
+    "books",
+    161,
+    27911,
+    "books toys animals ones blocks pictures pieces letters flowers colors birds crayons"
+   ],
+   [
+    "okay",
+    160,
+    157354,
+    "okay yeah yes hm why aha mhm alright mm boy ah wow"
+   ],
+   [
+    "power",
+    158,
+    20043,
+    "power energy level engine minister speed levels authority independence administration ability freedom"
+   ],
+   [
+    "design",
+    133,
+    15177,
+    "design islands effects election temperature release definition elections formation choice equation publication"
+   ],
+   [
+    "games",
+    132,
+    13715,
+    "games version elements sources scholars objects edition versions historians particles components authors"
+   ],
+   [
+    "history",
+    131,
+    14645,
+    "history art culture tradition philosophy literature arts texts instruments architecture mathematics usage"
+   ],
+   [
+    "system",
+    129,
+    16522,
+    "system systems process network list treaty presence commission convention conference academy device"
+   ],
+   [
+    "land",
+    124,
+    13673,
+    "land production industry products product sector resources vote distribution compounds output atoms"
+   ]
+  ],
+  "kin": {
+   "he": [],
+   "dog": [
+    [
+     "house",
+     0.87,
+     1.12,
+     10
+    ],
+    [
+     "doggie",
+     0.96,
+     0.62,
+     2193
+    ],
+    [
+     "baby",
+     0.87,
+     0.44,
+     2203
+    ],
+    [
+     "car",
+     0.74,
+     0.5,
+     2206
+    ],
+    [
+     "book",
+     0.5,
+     0.62,
+     275
+    ],
+    [
+     "cat",
+     0.61,
+     0.49,
+     1139
+    ],
+    [
+     "train",
+     0.66,
+     0.39,
+     1172
+    ],
+    [
+     "bear",
+     0.5,
+     0.47,
+     954
+    ],
+    [
+     "duck",
+     0.47,
+     0.49,
+     2175
+    ],
+    [
+     "bird",
+     0.49,
+     0.46,
+     929
+    ],
+    [
+     "ball",
+     0.5,
+     0.43,
+     2030
+    ],
+    [
+     "man",
+     0.55,
+     0.36,
+     1453
+    ],
+    [
+     "bunny",
+     0.49,
+     0.32,
+     2002
+    ],
+    [
+     "cow",
+     0.44,
+     0.32,
+     2160
+    ],
+    [
+     "name",
+     0.38,
+     0.38,
+     41
+    ]
+   ],
+   "dogs": [
+    [
+     "meat",
+     0.48,
+     0.48,
+     37
+    ]
+   ],
+   "big": [
+    [
+     "little",
+     0.89,
+     0.89,
+     9004
+    ]
+   ],
+   "ran": [
+    [
+     "went",
+     0.79,
+     1.63,
+     530
+    ],
+    [
+     "turned",
+     0.56,
+     1.35,
+     559
+    ],
+    [
+     "came",
+     0.85,
+     0.76,
+     478
+    ],
+    [
+     "fell",
+     1.05,
+     0.52,
+     322
+    ],
+    [
+     "took",
+     1.04,
+     0.33,
+     390
+    ],
+    [
+     "moved",
+     0.34,
+     0.92,
+     559
+    ],
+    [
+     "broke",
+     0.5,
+     0.75,
+     159
+    ],
+    [
+     "brought",
+     0.53,
+     0.62,
+     472
+    ]
+   ],
+   "two": [],
+   "is": [],
+   "london": [
+    [
+     "paris",
+     1.13,
+     0.85,
+     813
+    ],
+    [
+     "amsterdam",
+     1.07,
+     0.56,
+     790
+    ],
+    [
+     "china",
+     0.96,
+     0.67,
+     834
+    ],
+    [
+     "england",
+     0.8,
+     0.83,
+     822
+    ],
+    [
+     "berlin",
+     0.95,
+     0.65,
+     733
+    ],
+    [
+     "india",
+     0.84,
+     0.73,
+     817
+    ],
+    [
+     "france",
+     0.76,
+     0.8,
+     835
+    ],
+    [
+     "italy",
+     0.78,
+     0.77,
+     838
+    ],
+    [
+     "rome",
+     0.83,
+     0.7,
+     786
+    ],
+    [
+     "russia",
+     0.76,
+     0.75,
+     831
+    ],
+    [
+     "germany",
+     0.69,
+     0.78,
+     838
+    ],
+    [
+     "canada",
+     0.73,
+     0.73,
+     482
+    ],
+    [
+     "<unk>",
+     0.55,
+     0.83,
+     723
+    ],
+    [
+     "europe",
+     0.38,
+     0.83,
+     220
+    ],
+    [
+     "angola",
+     0.59,
+     0.56,
+     836
+    ],
+    [
+     "english",
+     0.57,
+     0.37,
+     776
+    ]
+   ],
+   "happy": [],
+   "eat": [
+    [
+     "get",
+     1.9,
+     0.31,
+     6608
+    ],
+    [
+     "make",
+     1.84,
+     0.34,
+     6606
+    ],
+    [
+     "read",
+     1.05,
+     0.5,
+     6338
+    ],
+    [
+     "know",
+     0.37,
+     0.7,
+     23
+    ]
+   ],
+   "on": [],
+   "this": [
+    [
+     "that",
+     0.51,
+     1.43,
+     54109
+    ]
+   ]
+  }
+ },
+ "number": {
+  "rare (5 to 30)": {
+   "n": 150,
+   "mean": 0.7475,
+   "det": 0.7033333333333334,
+   "verb": 0.7916666666666666
+  },
+  "mid (30 to 300)": {
+   "n": 150,
+   "mean": 0.855,
+   "det": 0.8233333333333333,
+   "verb": 0.8866666666666667
+  },
+  "common (300+)": {
+   "n": 55,
+   "mean": 0.9863636363636363,
+   "det": 0.990909090909091,
+   "verb": 0.9818181818181818
+  },
+  "MEAN": 0.8629545454545454
+ },
+ "binding": {
+  "mean": 1.0,
+  "by_template": [
+   1.0,
+   1.0,
+   1.0,
+   1.0
+  ]
+ },
+ "told_once": 1.0,
+ "blimp_dev": {
+  "adjunct_island": 0.576,
+  "anaphor_gender_agreement": 0.362,
+  "anaphor_number_agreement": 0.462,
+  "animate_subject_passive": 0.394,
+  "animate_subject_trans": 0.796,
+  "causative": 0.596,
+  "complex_NP_island": 0.482,
+  "coordinate_structure_constraint_complex_left_branch": 0.16,
+  "coordinate_structure_constraint_object_extraction": 0.398,
+  "determiner_noun_agreement_1": 0.724,
+  "determiner_noun_agreement_2": 0.672,
+  "determiner_noun_agreement_irregular_1": 0.716,
+  "determiner_noun_agreement_irregular_2": 0.722,
+  "determiner_noun_agreement_with_adj_2": 0.518,
+  "determiner_noun_agreement_with_adj_irregular_1": 0.538,
+  "determiner_noun_agreement_with_adj_irregular_2": 0.532,
+  "determiner_noun_agreement_with_adjective_1": 0.492,
+  "distractor_agreement_relational_noun": 0.382,
+  "distractor_agreement_relative_clause": 0.416,
+  "drop_argument": 0.726,
+  "ellipsis_n_bar_1": 0.3,
+  "ellipsis_n_bar_2": 0.512,
+  "existential_there_object_raising": 0.484,
+  "existential_there_quantifiers_1": 0.972,
+  "existential_there_quantifiers_2": 0.432,
+  "existential_there_subject_raising": 0.506,
+  "expletive_it_object_raising": 0.584,
+  "inchoative": 0.548,
+  "intransitive": 0.658,
+  "irregular_past_participle_adjectives": 0.674,
+  "irregular_past_participle_verbs": 0.668,
+  "irregular_plural_subject_verb_agreement_1": 0.586,
+  "irregular_plural_subject_verb_agreement_2": 0.718,
+  "left_branch_island_echo_question": 0.666,
+  "left_branch_island_simple_question": 0.3,
+  "matrix_question_npi_licensor_present": 0.064,
+  "npi_present_1": 0.452,
+  "npi_present_2": 0.432,
+  "only_npi_licensor_present": 0.81,
+  "only_npi_scope": 0.41,
+  "passive_1": 0.598,
+  "passive_2": 0.532,
+  "principle_A_c_command": 0.55,
+  "principle_A_case_1": 1.0,
+  "principle_A_case_2": 0.42,
+  "principle_A_domain_1": 0.988,
+  "principle_A_domain_2": 0.554,
+  "principle_A_domain_3": 0.492,
+  "principle_A_reconstruction": 0.252,
+  "regular_plural_subject_verb_agreement_1": 0.592,
+  "regular_plural_subject_verb_agreement_2": 0.558,
+  "sentential_negation_npi_licensor_present": 0.932,
+  "sentential_negation_npi_scope": 0.228,
+  "sentential_subject_island": 0.462,
+  "superlative_quantifiers_1": 0.452,
+  "superlative_quantifiers_2": 0.742,
+  "tough_vs_raising_1": 0.442,
+  "tough_vs_raising_2": 0.578,
+  "transitive": 0.456,
+  "wh_island": 0.522,
+  "wh_questions_object_gap": 0.594,
+  "wh_questions_subject_gap": 0.858,
+  "wh_questions_subject_gap_long_distance": 0.854,
+  "wh_vs_that_no_gap": 0.912,
+  "wh_vs_that_no_gap_long_distance": 0.9,
+  "wh_vs_that_with_gap": 0.088,
+  "wh_vs_that_with_gap_long_distance": 0.088,
+  "MEAN": 0.5534925373134327
+ },
+ "blimp_seconds": 8.366889715194702
+}

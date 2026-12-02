@@ -39,7 +39,7 @@ def main():
     ap.add_argument("model")
     ap.add_argument("--stage", default="A")
     ap.add_argument("--words", type=int, default=1_000_000)
-    ap.add_argument("--half", default="dev", choices=("dev", "test", "none"))
+    ap.add_argument("--half", default="dev", choices=("dev", "test", "both", "none"))
     ap.add_argument("--limit", type=int, default=None, help="pairs per BLiMP paradigm")
     ap.add_argument("--set", nargs="*", default=[], help="name=value settings of the contestant")
     ap.add_argument("--tag", default="")
@@ -82,12 +82,12 @@ def main():
         res["told_once"] = exam.told_once(model, stoi)
         print("binding %.3f %s | told once %.3f | %.0f s" % (res["binding"]["mean"], res["binding"]["by_template"],
                                                            res["told_once"], time.time() - t0), flush=True)
-    if a.half != "none":
+    for half in {"dev": ("dev",), "test": ("test",), "both": ("dev", "test"), "none": ()}[a.half]:
         t0 = time.time()
-        b = exam.blimp(model, stoi, a.half, a.limit)
-        res["blimp_" + a.half] = b
+        b = exam.blimp(model, stoi, half, a.limit)
+        res["blimp_" + half] = b
         res["blimp_seconds"] = time.time() - t0
-        print("BLiMP %s mean %.4f (%.0f s)" % (a.half, b["MEAN"], time.time() - t0), flush=True)
+        print("BLiMP %s mean %.4f (%.0f s)" % (half, b["MEAN"], time.time() - t0), flush=True)
 
     os.makedirs(os.path.join(HERE, "runs"), exist_ok=True)
     json.dump(res, open(os.path.join(HERE, "runs", name + ".json"), "w"), indent=1)
