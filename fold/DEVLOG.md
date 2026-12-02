@@ -1702,7 +1702,7 @@ was 3 to 5 (and 35 on this machine for the plain three counters at 30M words).
 Looks at the open half for the spotter so far: 3 for the first build, 1 each for the
 second and third, 2 for the other counters, 1 four-family look for pairs.
 
-## The spotter on the pod, step 1: 100M words (written 21:39 UTC, before any number)
+## The spotter on the pod, step 1: 100M words (written 21:38 UTC, before any number)
 
 João chose the A40 again (card, 21:33). `pod/spot_pod.py` makes the three race counters on
 the card with `fast.py` as in the race, hands each one's tables to the host, and learns
@@ -1717,3 +1717,11 @@ Then the 4-minute mark is a matter of moving the pass onto the card. **Under 63.
 than +1.0) the spotter is worth less with more text than here (+2.33 on 9.8M words) and
 the plan changes. In between I say so. Expected: 64.5.
 Settings are the ones picked here on held-out text (step 0.05, floor 1, one pass).
+
+## A second pass of the spotter (written 21:41 UTC, before any number)
+
+While the pod waits for João's approval: the same spotter on one counter of 399 kinds,
+two passes over the 9.8M words instead of one (same step, the step sizes carry on from
+the first pass). Twice the processor time. Line: **+0.5 or more over 60.80 on the open
+half is worth the second pass; under +0.25 it is not.** Held-out bits per word reported
+(7.2028 after one pass). Expected: +0.3.
