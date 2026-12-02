@@ -1084,3 +1084,19 @@ was off by 6e-7 bits on one word: a Python float times an int32 tensor is float3
 With doubles, `fast.py check` at 1M and 9.8M words: the same as fold.py to 12 places
 (largest gap 4e-15 bits). 9.8M words, three counters, 4 cores, no card: 41 s by the clock,
 exam 59.50, 7.3352 bits per word.
+
+**Does a better first guess end better? No (18:20 UTC).** Eight first guesses at 30M words,
+400 kinds. The first guess's own bits of company ran from 1.407 to 1.423, the end from
+1.6391 to 1.6419, and the two do not go together (the best start ended at 1.6397, the best
+end came from the second-worst start). Nor does the end measure order the exam: of the
+three first guesses scored with all three counters, the one whose 400-kind sorting ended
+lowest (1.6391) gave the best exam (61.16), the one that ended highest (1.6419) gave 60.80.
+So picking the best of several first guesses buys
+nothing, and the spread of about 0.4 points on the exam between first guesses is noise the
+race has to report, not something to tune.
+
+**First run on the pod's card (A40, 7.65 cores, 50 GB; 18:17 UTC).** `fast.py check` at 9.8M
+and at 30M words (code of 17:59, before the scoring moved to the device): ALL THE SAME as
+fold.py at both. On the card: exact words 1.6 s and 4.2 s, one counter's own counts 0.6 s
+and 1.7 s (here on 4 cores: 8.4 s and 25 s, 3.9 s and about 27 s). Card memory at its
+highest: 3.1 GB and 8.6 GB.
