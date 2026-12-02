@@ -252,3 +252,111 @@ def learn(lay, sym, sent, places, lr=0.05, a0=1.0, kbits=20, batch=8192, warm=25
         if log is not None and nb % 200 == 0:
             log("   %d words, %.0f s: kind %.4f to %.4f bits" % (int(st[0]), time.time() - t0, float(st[1] / st[0]), float(st[2] / st[0])))
     return W, A, (int(st[0]), float(st[1] / st[0]), float(st[2] / st[0]))
+
+
+# ---------------------------------------------------------------- a hidden layer next to the rows
+
+class Net:
+    """The rows' weights (W, as above) and next to them a hidden layer: every row also has a short
+    vector (E); the vectors of the rows present are summed, cut at zero, and U turns the result into
+    a push on every kind.  P(kind) = chain's guess x exp(rows' weights + U relu(sum of vectors)), rescaled."""
+
+    def __init__(self, C, hidden, dev, kbits=20, ebits=20, a0=1.0, lr2=0.002, linear=True, real=torch.float32, seed=0):
+        torch.manual_seed(seed)
+        self.C, self.hidden, self.dev, self.real, self.linear = C, hidden, dev, real, linear
+        self.mask, self.emask = (1 << kbits) - 1, (1 << ebits) - 1
+        self.W = torch.zeros((1 << kbits, C), dtype=real, device=dev) if linear else None
+        self.A = torch.full((1 << kbits, C), a0, dtype=real, device=dev) if linear else None
+        self.E = torch.nn.EmbeddingBag(1 << ebits, hidden, mode="sum", sparse=True).to(dev)
+        torch.nn.init.normal_(self.E.weight, std=0.05)
+        self.b1 = torch.zeros(hidden, dtype=real, device=dev, requires_grad=True)
+        self.U = torch.zeros((C, hidden), dtype=real, device=dev, requires_grad=True)
+        self.opt_e = torch.optim.SparseAdam(list(self.E.parameters()), lr=lr2)
+        self.opt_u = torch.optim.Adam([self.U, self.b1], lr=lr2)
+
+    def log_guess(self, p, flat, per):
+        """log of the rescaled guess for every kind, for words whose chain's guess is p and rows flat/per."""
+        offs = torch.cumsum(per, 0) - per
+        f = TF.relu(self.E(flat & self.emask, offs) + self.b1) @ self.U.T
+        if self.linear:
+            f = f + TF.embedding_bag(flat, self.W, offs, mode="sum")
+        return torch.log_softmax(torch.log(p.clamp(min=1e-30)) + f.clamp(-30.0, 30.0), 1)
+
+    def to_host(self):
+        """The same net on the processor, for scoring."""
+        net = object.__new__(Net)
+        net.__dict__.update(self.__dict__)
+        net.dev = torch.device("cpu")
+        net.W = self.W.cpu() if self.linear else None
+        net.A = None
+        net.E = torch.nn.EmbeddingBag.from_pretrained(self.E.weight.detach().cpu(), mode="sum")
+        net.b1, net.U = self.b1.detach().cpu(), self.U.detach().cpu()
+        net.opt_e = net.opt_u = None
+        return net
+
+
+def learn_deep(lay, sym, sent, places, hidden=128, lr=0.05, lr2=0.002, a0=1.0, batch=2048, D=8, see=15, maxw=30000, net=None, linear=True):
+    """One pass of the kind part with a hidden layer (see Net). The rows' weights are stepped as in
+    learn; the vectors and U by Adam on the mean of the batch."""
+    dev = lay.dev
+    if net is None:
+        net = Net(lay.C, hidden, dev, a0=a0, lr2=lr2, linear=linear, real=lay.real)
+    sym = sym.long()
+    sent = sent.long()
+    st = torch.zeros(3, dtype=torch.float64, device=dev)
+    for at in range(0, len(places), batch):
+        idx = places[at:at + batch]
+        B = len(idx)
+        ar = torch.arange(B, device=dev)
+        k = lay.ks[idx]
+        p = lay.base(idx, True)
+        flat, per = rows(sym, lay.ks, sent, idx, net.mask, D, see, maxw)
+        lq = net.log_guess(p, flat, per)
+        loss = -lq[ar, k].sum()
+        net.opt_e.zero_grad()
+        net.opt_u.zero_grad()
+        (loss / B).backward()
+        net.opt_e.step()
+        net.opt_u.step()
+        with torch.no_grad():
+            st[0] += B
+            st[1] -= torch.log2(p[ar, k].clamp(min=1e-30)).sum()
+            st[2] += loss.detach() / math.log(2)
+            if net.linear:
+                q = torch.exp(lq.detach())
+                q[ar, k] -= 1.0
+                uniq, inv = torch.unique(flat, return_inverse=True)
+                M = torch.sparse_coo_tensor(torch.stack([inv, torch.repeat_interleave(ar, per)]), torch.ones(len(flat), dtype=lay.real, device=dev),
+                                            (len(uniq), B)).coalesce()
+                a = net.A[uniq] + torch.sparse.mm(M, q * q)
+                net.A[uniq] = a
+                net.W[uniq] -= lr * torch.sparse.mm(M, q) / torch.sqrt(a + 1e-12)
+    return net, (int(st[0]), float(st[1] / st[0]), float(st[2] / st[0]))
+
+
+from numba import njit                             # noqa: E402
+
+
+@njit(cache=True, nogil=True)
+def chain_all(keys, cnt, tot, n1, n2, n3, nk, X, off, gran, gmap, lens, C, out):
+    """The chain's guess for every kind at every word but the first of a text (nothing left out)."""
+    cold = np.zeros(8, dtype=np.int64)
+    aff = np.zeros(8, dtype=np.bool_)
+    for i in range(1, X.shape[0]):
+        S.kinds_all(keys, cnt, tot, n1, n2, n3, nk, X[i], off, gran, gmap, lens, C, out[i - 1], -1, cold, aff)
+
+
+def kinds_deep(net, sp, sym, sent):
+    """log2 P(kind | sentence so far) for sym[1:] by a Net on the processor: what spot.Spotter.kinds
+    gives for the rows alone. sp: the spot.Spotter around the counter (its chain and its settings)."""
+    m = sp.m
+    sym = np.asarray(sym, dtype=np.int32)
+    k = m.kind[sym].astype(np.int32)
+    pk = np.zeros((len(sym) - 1, m.C))
+    chain_all(m.K.keys, m.K.cnt, m.K.tot, m.K.n1, m.K.n2, m.K.n3, m.knk[0], m.stack(k), m.off[0], m.gran[0], m.gmap, m.lens[0, :m.nlev[0]], m.C, pk)
+    idx = torch.arange(1, len(sym))
+    kt = torch.from_numpy(k).long()
+    with torch.no_grad():
+        flat, per = rows(torch.from_numpy(sym).long(), kt, torch.from_numpy(np.asarray(sent, dtype=np.int64)), idx, net.mask, sp.D, sp.ksee, sp.maxw)
+        lq = net.log_guess(torch.from_numpy(pk).to(net.real), flat, per)
+        return (lq[torch.arange(len(idx)), kt[1:]] / math.log(2)).double().numpy()

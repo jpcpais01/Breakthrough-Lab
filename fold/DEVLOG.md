@@ -1861,7 +1861,7 @@ Lines:
 Expected: 7.29 after one pass, 7.27 after four; 60.5 on the open half. I am less sure of this
 one than of most.
 
-**Pod, step 1, result (run 21:51 to 22:36 UTC on the A40; written 22:41): 64.47 on the open
+**Pod, step 1, result (run 21:51 to 22:36 UTC on the A40; written 22:39): 64.47 on the open
 half with the spotters, 62.57 without. The line of 64.3 is met, by 0.17 (expected 64.5).
 The time is not: 45 minutes by the clock.** One run, command as written, nothing changed.
 
