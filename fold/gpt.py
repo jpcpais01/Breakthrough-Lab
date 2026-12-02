@@ -37,11 +37,14 @@ def bpe(words, counts):
     tok.pre_tokenizer = pre_tokenizers.WhitespaceSplit()
     tr = trainers.BpeTrainer(vocab_size=BPE_VOCAB, special_tokens=["<unk>"], end_of_word_suffix="</w>")
 
+    capped = np.minimum(np.asarray(counts, dtype=np.float64), 20000.0)
+    scale = min(1.0, 1.5e7 / max(capped.sum(), 1.0))       # large texts: fewer copies, the same proportions
+
     def it():
         # each spelling as often as it occurs (capped: BPE only needs relative weights)
-        for w, c in zip(words, counts):
+        for w, c in zip(words, capped):
             if c > 0:
-                for _ in range(int(min(c, 20000))):
+                for _ in range(max(1, int(round(c * scale)))):
                     yield w
     tok.train_from_iterator(it(), tr)
     tok.save(path)
@@ -154,9 +157,10 @@ class Scorer:
                 owner.append(i)
         ids = ids[-self.model.ctx:]
         owner = owner[-self.model.ctx:]
-        x = torch.tensor([ids[:-1]], dtype=torch.long)
-        lp = F.log_softmax(self.model(x)[0], dim=-1)
-        got = lp[torch.arange(len(ids) - 1), torch.tensor(ids[1:])].numpy() / math.log(2)
+        dev = next(self.model.parameters()).device
+        x = torch.tensor([ids[:-1]], dtype=torch.long, device=dev)
+        lp = F.log_softmax(self.model(x)[0].float(), dim=-1)
+        got = lp[torch.arange(len(ids) - 1, device=dev), torch.tensor(ids[1:], device=dev)].cpu().numpy() / math.log(2)
         out = np.zeros(len(words))
         for j, o in enumerate(owner[1:]):
             out[o] += got[j]
@@ -170,12 +174,13 @@ def held_bits(model, toks, first, batch=32):
     T = model.ctx
     half = T // 2
     total, n = 0.0, 0
+    dev = next(model.parameters()).device
     starts = list(range(0, len(toks) - T - 1, half))
     for s in range(0, len(starts), batch):
         idx = np.stack([toks[a:a + T + 1] for a in starts[s:s + batch]])
-        x = torch.from_numpy(idx[:, :-1].astype(np.int64))
-        y = torch.from_numpy(idx[:, 1:].astype(np.int64))
-        lp = F.log_softmax(model(x), dim=-1).gather(2, y[:, :, None])[:, :, 0]
+        x = torch.from_numpy(idx[:, :-1].astype(np.int64)).to(dev)
+        y = torch.from_numpy(idx[:, 1:].astype(np.int64)).to(dev)
+        lp = F.log_softmax(model(x).float(), dim=-1).gather(2, y[:, :, None])[:, :, 0]
         # count only the second half of each window: every piece there has at least T/2 pieces of context
         total -= float(lp[:, half:].sum()) / math.log(2)
         for a in starts[s:s + batch]:
@@ -192,6 +197,57 @@ def blimp(scorer, half):
             b = scorer.score_words(["."] + bad).sum()
             ok += g > b
         res[name] = ok / len(pairs)
+    res["MEAN"] = float(np.mean(list(res.values())))
+    return res
+
+
+@torch.no_grad()
+def blimp_fast(model, tok, half, batch=512):
+    """The same exam as blimp(), many sentences at a time (what a graphics card needs).
+
+    A sentence's score is the log P of every piece after the opening full stop.
+    """
+    dev = next(model.parameters()).device
+    cache = {}
+
+    def enc(words):
+        ids = []
+        for w in words:
+            p = cache.get(w)
+            if p is None:
+                p = tok.encode(w).ids
+                cache[w] = p
+            ids.extend(p)
+        return ids[-model.ctx:]
+
+    skip = len(enc(["."]))
+    pairs = D.blimp_pairs(half)
+    sents = []
+    for name, ps in pairs.items():
+        for good, bad in ps:
+            sents.append(enc(["."] + good))
+            sents.append(enc(["."] + bad))
+    order = np.argsort([len(x) for x in sents], kind="stable")
+    total = np.zeros(len(sents))
+    for s in range(0, len(order), batch):
+        sel = order[s:s + batch]
+        L = max(len(sents[j]) for j in sel)
+        ids = np.zeros((len(sel), L), dtype=np.int64)
+        keep = np.zeros((len(sel), L - 1), dtype=bool)
+        for r, j in enumerate(sel):
+            ids[r, :len(sents[j])] = sents[j]
+            keep[r, skip - 1:len(sents[j]) - 1] = True
+        x = torch.from_numpy(ids[:, :-1]).to(dev)
+        y = torch.from_numpy(ids[:, 1:]).to(dev)
+        lp = F.log_softmax(model(x).float(), dim=-1).gather(2, y[:, :, None])[:, :, 0].double()
+        total[sel] = (lp * torch.from_numpy(keep).to(dev)).sum(1).cpu().numpy()
+    res, k = {}, 0
+    for name, ps in pairs.items():
+        ok = 0
+        for _ in ps:
+            ok += total[k] > total[k + 1]
+            k += 2
+        res[name] = ok / len(ps)
     res["MEAN"] = float(np.mean(list(res.values())))
     return res
 
@@ -214,6 +270,8 @@ def main():
     ap.add_argument("mode", choices=("time", "train"))
     ap.add_argument("--words", type=int, default=None)
     ap.add_argument("--hours", type=float, default=3.0)
+    ap.add_argument("--minutes", type=float, default=0.0, help="instead of --hours")
+    ap.add_argument("--device", default="auto", help="auto = the graphics card when there is one")
     ap.add_argument("--d", type=int, default=256)
     ap.add_argument("--layers", type=int, default=4)
     ap.add_argument("--heads", type=int, default=4)
@@ -230,10 +288,18 @@ def main():
     torch.set_num_threads(a.threads)
     torch.manual_seed(0)
     np.random.seed(0)
+    dev = ("cuda" if torch.cuda.is_available() else "cpu") if a.device == "auto" else a.device
+    card = dev.startswith("cuda")
+    if card:
+        torch.backends.cuda.matmul.allow_tf32 = True
+        torch.backends.cudnn.allow_tf32 = True
+        print("graphics card: %s" % torch.cuda.get_device_name(0), flush=True)
+    if a.minutes > 0:
+        a.hours = a.minutes / 60.0
 
     tok, ttok, htok, hfirst = load(a.words)
     V = tok.get_vocab_size()
-    model = GPT(V, a.d, a.layers, a.heads, a.ctx, a.drop)
+    model = GPT(V, a.d, a.layers, a.heads, a.ctx, a.drop).to(dev)
     nparam = sum(p.numel() for p in model.parameters())
     print("pieces: train %d, held out %d, vocab %d | parameters %.2fM" % (len(ttok), len(htok), V, nparam / 1e6), flush=True)
     decay = [p for n, p in model.named_parameters() if p.dim() >= 2]
@@ -243,7 +309,18 @@ def main():
     rng = np.random.RandomState(0)
     T, B = a.ctx, a.batch
 
+    ontensor = card or bool(os.environ.get("GPT_TENSOR_TEXT"))     # the second: to test this path without a card
+    if ontensor:                                  # the text lives on the card, so a step waits for nothing
+        gtok = torch.from_numpy(ttok).to(dev)
+        span = torch.arange(T + 1, device=dev)
+        gen = torch.Generator(device=dev)
+        gen.manual_seed(0)
+
     def batch():
+        if ontensor:
+            s = torch.randint(0, len(ttok) - T - 1, (B,), device=dev, generator=gen)
+            idx = gtok[s[:, None] + span].long()
+            return idx[:, :-1], idx[:, 1:]
         s = rng.randint(0, len(ttok) - T - 1, B)
         idx = np.stack([ttok[i:i + T + 1] for i in s]).astype(np.int64)
         return torch.from_numpy(idx[:, :-1]), torch.from_numpy(idx[:, 1:])
@@ -252,7 +329,8 @@ def main():
         for g in opt.param_groups:
             g["lr"] = lr
         x, y = batch()
-        loss = F.cross_entropy(model(x).view(-1, V), y.reshape(-1))
+        with torch.autocast(device_type="cuda" if card else "cpu", dtype=torch.bfloat16, enabled=card):
+            loss = F.cross_entropy(model(x).view(-1, V).float(), y.reshape(-1))
         opt.zero_grad(set_to_none=True)
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
@@ -285,15 +363,20 @@ def main():
     log = {"args": vars(a), "parameters": nparam, "planned_steps": total, "points": []}
     name = "gpt_%s" % a.tag
     exam_at = sorted(a.exam_at)
-    scorer = Scorer(model, tok)
     run_loss, k = 0.0, 0
+    paused = 0.0                                  # seconds spent on exams and on saving: not training time
+    t0 = time.time()                              # the clock starts with the first planned step
     for i in range(total):
         lr = a.lr * (i + 1) / warm if i < warm else 0.5 * a.lr * (1 + math.cos(math.pi * (i - warm) / max(1, total - warm)))
         run_loss += step(lr)
         k += 1
-        el = time.time() - t0
+        el = time.time() - t0 - paused
         due = exam_at and el >= exam_at[0] * 60
         if (i + 1) % 500 == 0 or i + 1 == total or due:
+            if card:
+                torch.cuda.synchronize()
+                el = time.time() - t0 - paused
+            tp = time.time()
             pt = {"step": i + 1, "minutes": el / 60, "passes": (i + 1) * B * T / len(ttok),
                   "train_bits_per_piece": run_loss / k / math.log(2)}
             run_loss, k = 0.0, 0
@@ -303,15 +386,17 @@ def main():
             if due:
                 exam_at.pop(0)
                 model.eval()
-                pt["blimp_dev"] = blimp(scorer, "dev")["MEAN"]
+                pt["blimp_dev"] = blimp_fast(model, tok, "dev")["MEAN"]
             model.train()
             log["points"].append(pt)
             print(json.dumps(pt), flush=True)
             json.dump(log, open(os.path.join(HERE, "runs", name + ".json"), "w"), indent=1)
+            paused += time.time() - tp
     model.eval()
-    log["minutes"] = (time.time() - t0) / 60
+    log["minutes"] = (time.time() - t0 - paused) / 60
+    log["device"] = dev
     log["held_bits_per_word"] = held_bits(model, htok, hfirst)
-    log["blimp_dev"] = blimp(scorer, "dev")
+    log["blimp_dev"] = blimp_fast(model, tok, "dev")
     print("final: held-out %.3f bits/word, BLiMP dev %.4f" % (log["held_bits_per_word"], log["blimp_dev"]["MEAN"]), flush=True)
     json.dump(log, open(os.path.join(HERE, "runs", name + ".json"), "w"), indent=1)
     torch.save(model.state_dict(), os.path.join(HERE, "runs", name + ".pt"))

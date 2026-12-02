@@ -67,9 +67,27 @@ def combine(Cs, quiet=False):
     return float(np.mean(mix_ok)), float(np.mean(prod_ok)), float(bits), cpu
 
 
+def summary(Cs):
+    """The same numbers as a file, for pod/race.py: each counter alone and the counters together."""
+    import json
+    order = [c for c in ORDER if c in Cs]
+    out = {"order": order, "alone": {}, "together": []}
+    for c in order:
+        r = pickle.load(open(os.path.join(RUNS, "many_%s%d.pkl" % (TAG, c)), "rb"))
+        m, p, bits, cpu = combine([c], quiet=True)
+        out["alone"][str(c)] = {"exam": m, "bits": bits, "cpu_seconds": cpu, "wall_seconds": r["wall_seconds"]}
+    for k in range(2, len(order) + 1):
+        m, p, bits, cpu = combine(order[:k], quiet=True)
+        out["together"].append({"counters": order[:k], "mixture": m, "product": p, "bits": bits, "cpu_seconds": cpu})
+    json.dump(out, open(os.path.join(RUNS, "many_%ssummary.json" % TAG), "w"), indent=1)
+    print(json.dumps(out["together"][-1] if out["together"] else out["alone"]), flush=True)
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "score":
         score(int(sys.argv[2]))
+    elif sys.argv[1] == "summary":
+        summary([int(x) for x in sys.argv[2:]])
     else:
         Cs = [int(x) for x in sys.argv[2:]]
         print("each alone:")

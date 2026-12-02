@@ -978,3 +978,31 @@ add about a point more. Rounds of fitting do not spend
 anything. What stops it here is this machine: 44.6M words are all the text it can reach,
 and the count table as built holds 30M in 15 GB (the 44.4M run filled its table and gave
 no result). Whether the slope holds at 100M words and beyond is not known.
+
+## The race on one pod: judged by total cost (set up 16:03 to 16:30 UTC, not yet run)
+
+João, 16:03: "why are you trying so much to skip this idea? ... why do you consider 'reading
+the same amount of tokens' as the fair comparison point, instead of 'taking the same amount
+of compute'?" He is right, and I had it wrong twice: an old method is not a reason to drop
+it if it wins on cost, and text is nearly free while compute is not. At 16:13 he settled the
+unit: "obviously the fair unit is total cost".
+
+That cuts both ways. My "35 times" is in processor core-minutes, where a transformer is at
+its slowest, and my counting code does not use a graphics card. So the next test is the
+same pod for both sides, cost = price times minutes. Rules, lines and what I expect are in
+`RACE.md`, written at 16:12 and amended at 16:21, before any run. I expect counting to be
+behind there.
+
+Built for it:
+- `gpt.py` trains on a graphics card (the text sits on the card, mixed precision), the clock
+  stops during exams, and the exam is scored in batches (`blimp_fast`). On last night's
+  saved weights the batched exam gives 0.6381, the logged score, with no family differing.
+- `data.py`, `FOLD_STREAM=pod`: the 44.6M words in the same order, then English Wikipedia
+  (dump 20231101 from its second file on), built word by word. Checked on a made-up file of
+  the dump's shape: the first 44.6M words and line starts are identical to the big stream.
+- `fold.py`: the kinds' own table now grows with the text. It was 75% full at 30M words and
+  would have overflowed at 100M. The 30M score is unchanged by this (0.5985, 8.2256 bits).
+  One counter on 100M words needs about 42 GB.
+- `pod/race.py`, `pod/go.sh`, `pod/status.sh`: both sides, every stage kept, one table with
+  cost. Run end to end here at toy size (3M words, a fraction of a minute of training on
+  the processor). What could not be tested here: the graphics card and the download.

@@ -6,3 +6,5 @@ runs/*.npz
 __pycache__/
 *.pyc
 data_big/*
+data_pod*/
+.hf/

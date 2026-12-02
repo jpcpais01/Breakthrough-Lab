@@ -504,6 +504,8 @@ class Fold:
             if self.Ts is not None:
                 witnesses = READINGS[:1] + tuple(depth_reading(l) for l in range(len(self.Ts)))
                 self.mode = 1
+        # the kinds' own table: about 1.7 entries per word at 30M words with 400 kinds, so it grows with the text
+        bits_k = max(bits_k, int(np.ceil(np.log2(2.6 * n))))
         self.set_witnesses(witnesses, ks, min(bits_k, bits) + (1 if len(witnesses) > 2 else 0))
         if mode == 5 and len(witnesses) == 2:
             self.lam = np.array([1.0 - trust, trust])

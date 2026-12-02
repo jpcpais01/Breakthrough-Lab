@@ -18,8 +18,12 @@ sys.path.insert(0, RHYME)
 import common                                            # noqa: E402
 from common import interleave, read_lines, tokenize      # noqa: E402
 
-BIG = os.environ.get("FOLD_STREAM", "") == "big"     # the same first 10M words, then the rest of the Wikipedia sample (about 46M words in all)
-DATA = os.path.join(HERE, "data_big" if BIG else "data")
+STREAM = os.environ.get("FOLD_STREAM", "")
+BIG = STREAM == "big"     # the same first 10M words, then the rest of the Wikipedia sample (44.6M words in all)
+POD = STREAM == "pod"     # the big stream, then English Wikipedia from the open internet (see pod_stream)
+POD_WORDS = int(os.environ.get("FOLD_POD_WORDS", "100000000"))      # words to count on in the pod stream
+DATA = os.path.join(HERE, {"big": "data_big", "pod": "data_pod%d" % (POD_WORDS // 1_000_000)}.get(STREAM, "data"))
+WIKI = ("wikimedia/wikipedia", "20231101.en")
 TOTAL = 10_000_000
 HELD_OUT = 200_000            # the last words of the stream: never counted, never trained on
 
@@ -36,6 +40,12 @@ def full_stream():
     if os.path.exists(cache) and os.path.exists(vfile):
         z = np.load(cache)
         return z["fsym"], z["starts"], json.load(open(vfile))
+    if POD:
+        fsym, starts, words = pod_stream()
+        np.savez(cache + ".part.npz", fsym=fsym, starts=starts)
+        json.dump(words, open(vfile, "w"))
+        os.replace(cache + ".part.npz", cache)
+        return fsym, starts, words
     a, na = read_lines(os.path.join(common.DATA, "aochildes.txt"))
     b, nb = read_lines(os.path.join(common.DATA, "wikipedia1.txt"), max_words=TOTAL - na)
     lines = interleave(a, b)
@@ -63,6 +73,106 @@ def full_stream():
     np.savez(cache, fsym=fsym, starts=starts)
     json.dump(words, open(vfile, "w"))
     return fsym, starts, words
+
+
+_SENT = None
+
+
+def wiki_sentences(text):
+    """An article of the dump as sentences: lines that end like a sentence, cut after . ! ?
+
+    Headings, lists and tables do not end like a sentence and are left out.
+    """
+    global _SENT
+    if _SENT is None:
+        import re
+        _SENT = re.compile(r"(?<=[.!?])[\"')\]]*\s+(?=[A-Z\"'(\[])")
+    for line in text.split("\n"):
+        line = line.strip()
+        if len(line) < 40 or line[-1] not in ".!?\"')":
+            continue
+        for sent in _SENT.split(line):
+            toks = tokenize(sent)
+            if len(toks) >= 3:
+                yield toks
+
+
+def wiki_articles(skip_files=1):
+    """Texts of English Wikipedia articles, from the second file of the dump on.
+
+    The first file holds the oldest articles, which the BabyBERTa sample that the stream
+    already contains was drawn from; skipping it keeps the same text from being read twice.
+    FOLD_WIKI_DIR = a folder of the dump's parquet files, when they are already on disk.
+    """
+    import glob
+    import pyarrow.parquet as pq
+    local = os.environ.get("FOLD_WIKI_DIR")
+    if local:
+        paths = sorted(glob.glob(os.path.join(local, "*.parquet")))
+        get = lambda p: p
+    else:
+        from huggingface_hub import list_repo_files, hf_hub_download
+        repo, sub = WIKI
+        every = [f for f in list_repo_files(repo, repo_type="dataset") if f.endswith(".parquet")]
+        paths = sorted(f for f in every if f.split("/")[0] == sub)
+        if not paths:                                   # the dump was renamed: take the newest English one
+            dirs = sorted({f.split("/")[0] for f in every if f.split("/")[0].endswith(".en")})
+            assert dirs, "no English Wikipedia in %s" % repo
+            paths = sorted(f for f in every if f.split("/")[0] == dirs[-1])
+        paths = paths[skip_files:] if len(paths) > skip_files else paths
+        get = lambda f: hf_hub_download(repo, f, repo_type="dataset", local_dir=os.path.join(DATA, "wiki"))
+    assert paths, "no Wikipedia files found"
+    for f in paths:
+        path = get(f)
+        print("  reading %s" % os.path.basename(path), flush=True)
+        for batch in pq.ParquetFile(path).iter_batches(batch_size=256, columns=["text"]):
+            for text in batch.column(0).to_pylist():
+                if text:
+                    yield text
+
+
+def pod_stream():
+    """The big stream (the same 44.6M words, in the same order), then Wikipedia until POD_WORDS
+    words can be counted and a held-out tail is left. Built word by word, so that the text is
+    never held as Python lists; ids end in order of falling frequency as everywhere."""
+    import subprocess
+    import time
+    from array import array
+    t0 = time.time()
+    bdir = os.path.join(HERE, "data_big")
+    if not (os.path.exists(os.path.join(bdir, "full.npz")) and os.path.exists(os.path.join(bdir, "full_words.json"))):
+        subprocess.run([sys.executable, os.path.abspath(__file__)], env=dict(os.environ, FOLD_STREAM="big"), check=True)
+    z = np.load(os.path.join(bdir, "full.npz"))
+    bsym, bstarts = z["fsym"], z["starts"]
+    stoi = {w: i for i, w in enumerate(json.load(open(os.path.join(bdir, "full_words.json"))))}
+    want = POD_WORDS + HELD_OUT + 1000
+    extra, lens = array("i"), array("q")
+    n = len(bsym)
+    arts = 0
+    if n < want:
+        for text in wiki_articles():
+            arts += 1
+            for toks in wiki_sentences(text):
+                for w in toks:
+                    extra.append(stoi.setdefault(w, len(stoi)))
+                lens.append(len(toks))
+                n += len(toks)
+            if n >= want:
+                break
+            if arts % 20000 == 0:
+                print("  %d articles, %.1fM words, %.0f s" % (arts, n / 1e6, time.time() - t0), flush=True)
+    prov = np.concatenate([bsym, np.frombuffer(extra, dtype=np.int32)]) if len(extra) else bsym
+    counts = np.bincount(prov, minlength=len(stoi))
+    order = np.argsort(-counts, kind="stable")
+    rank = np.empty(len(stoi), dtype=np.int32)
+    rank[order] = np.arange(len(stoi), dtype=np.int32)
+    fsym = rank[prov]
+    names = list(stoi)
+    words = [names[i] for i in order]
+    starts = np.concatenate([bstarts, bstarts[-1] + np.cumsum(np.frombuffer(lens, dtype=np.int64))]) if len(lens) else bstarts
+    print("pod stream: %d words (%d from %d Wikipedia articles), %d spellings, %.0f s"
+          % (len(fsym), len(extra), arts, len(words), time.time() - t0), flush=True)
+    return fsym, starts.astype(np.int64), words
 
 
 def split(fsym, starts, n_words=None):

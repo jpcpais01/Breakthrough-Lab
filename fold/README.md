@@ -68,6 +68,17 @@ The transformer reaches 61.25 at about 314 core-minutes. Not an equal-text race 
 several class n-grams mixed on more text is old practice. This machine stops at 30M words
 (15 GB of memory; 44.6M words are all it can reach).
 
+## The race on one pod (set up, not yet run)
+
+João's unit is total cost. `RACE.md` holds the rules: on one pod, the transformer trains on
+the graphics card for 1, 4 and 16 minutes, three counters count 30M and 100M words on the
+processor cores, and each side pays the pod's price for its minutes. On the pod:
+
+```
+cd /workspace 2>/dev/null || cd ~; (git clone -q -b claude/project-thread-zut5za https://github.com/jpcpais01/breakthrough-lab fold-race 2>/dev/null || git -C fold-race pull -q); bash fold-race/fold/pod/go.sh
+bash /workspace/fold-race/fold/pod/status.sh      # a status that fits in one paste
+```
+
 ## Run it
 
 ```
@@ -113,6 +124,7 @@ writes the table as `fold.py` reads it). Results land in `runs/*.json`.
 | `ratio.py` | the chain of ratios (no exam look) |
 | `ratio2.py` | the same chain over any reading: plain words or the folded stack |
 | `tests/many.py` | several counters with different numbers of kinds, mixed word by word |
+| `RACE.md`, `pod/` | the race on one pod: rules, and the scripts that run both sides and write the table |
 | `probe.py`, `tests/frames.py` | home-made probes, so that BLiMP dev is looked at rarely |
 | `tests/` | the diagnostics used during the night |
 | `final/` | frozen rules and kinds, and the logs of the final exam, the search and the transformer |

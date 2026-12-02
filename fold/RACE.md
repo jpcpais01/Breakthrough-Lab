@@ -1,0 +1,79 @@
+# The race on one pod: counting against the transformer, same machine, same cost
+
+Written 2026-12-02, 16:12 UTC, before any run on the pod.
+
+## Why
+
+On a machine with no graphics card, three counters on 30M words score 61.25 on the open half
+of the exam in 9 core-minutes, a score the small transformer passes after about 314
+(`DEVLOG.md`, "The three ways, in one place"). João's rule is to judge at equal compute. A
+core-minute is where a transformer is at its slowest, and counting as written does not use a
+graphics card. So the fair unit is total cost: the same pod for the same time costs the same
+money, whichever part of it is working.
+
+## What runs
+
+Amended 16:21 UTC, still before any run: João settled the unit ("obviously the fair unit is
+total cost") and chose the pod, and the transformer's minutes became runs of their own.
+
+Everything on one pod, started by one line (`bash fold/pod/go.sh`). João's pick: two slices
+of an RTX PRO 6000 with 24 GB each, 16 processor cores, 62 GB of memory, $1.38 an hour. The
+transformer uses one card. The second is idle; the pod was picked for its memory.
+
+- **Cost**: the price of the pod times the minutes a side needs. Both sides pay the same
+  price, so the minutes carry the comparison.
+- **Transformer**: the contestant of the Fold test (`gpt.py`: 4 layers, width 256, 8000 word
+  pieces, 5.2M weights), trained on the card with mixed precision, 128 windows of 128
+  pieces per step, the same rate and schedule as before. One run for each budget of 1, 4 and
+  16 minutes, so that each score is what that many minutes can buy (a long run read off
+  half-way has not yet cooled its rate). A run of 32 minutes is added only if counting ends
+  ahead of the 16-minute score and took longer than 16 minutes. It reads the largest text
+  the pod holds for the counters (the same words). Time spent on the exam does not count.
+- **Counting**: kinds only, as frozen for the Fold exam, three counters (400, 200, 300 kinds)
+  mixed word by word, each on its own processor core, side by side when the memory holds
+  three and one after another when it does not.
+  - Point A: 30M words of the stream of this afternoon (`FOLD_STREAM=big`). The same text
+    and code as the 61.25, so the score is known and only the minutes are new.
+  - Point B: 100M words (`FOLD_STREAM=pod`): the same first 44.6M, then English Wikipedia
+    (dump 20231101, from its second file on, so that the sample already read is not read
+    twice). If the pod's memory does not hold 100M (about 42 GB for one counter), 60M, and
+    I say so. Point B counts on the cores while the transformer trains on the card.
+- **Minutes**: time by the clock on the pod. For a counter, from the start of sorting the
+  words into kinds to its last count; side by side a point costs its slowest counter, one
+  after another the sum. A point's minutes are the minutes as run on this pod, and the
+  other figure is reported beside it. For the transformer, minutes of training. Fetching the
+  text and cutting it into words is shared by both sides and reported apart, and so is the
+  first compiling of the code on either side. Processor core-minutes are reported too.
+
+## Lines
+
+Score: open half of the exam, ties wrong, one run each. The hidden half stays untouched.
+
+1. **Counting holds on the pod.** At the minutes of each counting point, read the
+   transformer's score at the same minutes off its runs (straight lines between them on a
+   log scale of time; before its shortest run, a coin flip; after its longest, that run's
+   score, which flatters counting and is flagged).
+   - Ahead at both points: counting wins at equal compute even with the transformer on the
+     card and counting beside it on the cores. Next: more text, and counting on the card.
+   - Behind at both: on this pod the transformer wins at equal compute against counting as
+     written. The idea then stands or falls with counting on the card, which is the next
+     test and not a rescue of this one.
+   - Ahead at one: said as it is, with both numbers.
+2. **The slope holds.** Point B at 62.5 or more (61.25 plus 1.2, the least a tripling has
+   given): text still pays. Under 61.75: it has levelled off. Between: still rising, more
+   slowly.
+
+## What I expect, written so that it can be wrong
+
+The transformer reaches its 63.8 within a few minutes on the card, and is at or above
+counting's 61.25 by the time counting's 30M point is done (about 3 to 4 minutes side by
+side). So I expect line 1 to read "behind", or ahead only at point A by a small margin.
+Line 2: 62 to 63 at 100M words. (Written at 16:12, before the amendment, and left as it was.)
+
+## What this race does not decide
+
+- Counting on a graphics card. Sorting and adding are what a card does fastest, and none of
+  my code uses it.
+- A larger transformer or a tuned one. This one is small and its settings were chosen for a
+  processor. A better opponent can only raise the transformer's curve.
+- More than one run. A point is noise.
