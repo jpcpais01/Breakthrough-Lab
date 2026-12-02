@@ -1015,3 +1015,48 @@ card (one sweep is about 10^10 logarithms, which a card does in seconds); counti
 sorting on the card instead of filling hash tables. Which of them matters is for the race
 to say: how many minutes the transformer needs on the card to pass 61, and whether point B
 shows that text still pays.
+
+## The fast counter (17:03 UTC on): João's order, before any race
+
+João, 17:03: he does not want the race with the processor counter. "Just make it perfect",
+on the card, the cores or both, "as long as it's the fastest, best version possible", and
+then run both. So the race of `RACE.md` has not run, and will run with the counter below.
+
+**Counting by sorting (`fast.py`).** fold.py counts one word at a time into a hash table.
+A whole level can be counted at once: sort the keys of all its sightings, and a count is the
+length of a run of equal keys. The Kneser-Ney rule becomes "the sightings of level n are the
+first sightings of level n + 1". Written in torch, so the same code runs on a graphics card
+or a processor. The tables come out sorted with no empty slots (28 bytes per key in place of
+28 bytes per slot at half fill), and `kn.find` reads them through a small index of leading
+bits, so every scoring function is unchanged. `python fast.py check N C` compares with
+fold.py: at 1M and 9.8M words all three tables, the counts of counts and the scores of 200k
+held-out words are identical to the last bit. On this machine (no card) it is no faster
+than the hash table (16.5 s against about 17 s at 9.8M words). The card is where it should
+pay, and that is not measured yet.
+
+**Sorting words into kinds (`kinds.py`).** This was three quarters of a counter's time.
+1. A cheap first look (two matrix products) names the 64 likeliest kinds for each word, and
+   the exact change is worked out only for those. 9.8M words, one core: 18 s for 1.7973 bits
+   of company, against 72 s for 1.7969 with every kind tried.
+2. On all cores (`sweep_all`): each word's best kind is worked out without touching the
+   tables, many words at once, then the moves are made one at a time, each only if it still
+   helps. The measure cannot go down. It needs more sweeps than the one-at-a-time sweep (16
+   for 8), and they are cheap.
+3. After the first two sweeps only 16 kinds per word are tried.
+At 30M words, 400 kinds, 4 cores: 1.6419 bits of company in 24 s. The frozen way: 1.6419 in
+163 s on one core.
+
+Tried and dropped: sorting on a part of the text first and starting from that on the whole
+(3M, 9.8M, then 30M words). No faster (23 s) and worse (1.633 bits against 1.642): the words
+that are new at each step start from the rare-word rule, which is a poorer start than the
+first guess.
+
+**One table for all counters, the exam in one go.** The exact-word table does not depend on
+the kinds, so three counters share one (`fast.Words`). The exam is scored as one text on all
+cores (`tests/fast_exam.py`: the same as `fold.blimp` in every paradigm, and the held-out
+bits are the same).
+
+**End to end, no card (`python fast.py run 9800024 400,200,300`).** Three counters on 9.8M
+words in 64 s by the clock on 4 cores, of which 39 s is sorting into kinds on one core each.
+Held-out text 7.3351 bits per word together (the old way: 7.3361), exam 59.94 (the old way:
+60.08; a point is noise). The old way took about 270 core-seconds for the same three.
