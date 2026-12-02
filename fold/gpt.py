@@ -23,6 +23,7 @@ sys.path.insert(0, HERE)
 import data as D
 
 BPE_VOCAB = 8000
+ALPHABET = 256                # characters that get pieces of their own (see bpe)
 
 
 # ---------------------------------------------------------------- tokens
@@ -32,10 +33,18 @@ def bpe(words, counts):
     from tokenizers import Tokenizer, models, pre_tokenizers, trainers
     path = os.path.join(D.DATA, "bpe%d.json" % BPE_VOCAB)
     if os.path.exists(path):
-        return Tokenizer.from_file(path)
+        tok = Tokenizer.from_file(path)
+        if tok.get_vocab_size() <= BPE_VOCAB:
+            return tok
+        print("the tokenizer kept in %s has %d pieces: its letters alone filled it, so it cut words into "
+              "letters. Making it again." % (path, tok.get_vocab_size()), flush=True)
     tok = Tokenizer(models.BPE(unk_token="<unk>", end_of_word_suffix="</w>"))
     tok.pre_tokenizer = pre_tokenizers.WhitespaceSplit()
-    tr = trainers.BpeTrainer(vocab_size=BPE_VOCAB, special_tokens=["<unk>"], end_of_word_suffix="</w>")
+    # A text with thousands of rare characters (all of Wikipedia) would fill the vocabulary with
+    # single characters and leave no room for pieces of words. The 256 commonest characters keep
+    # their own pieces; the others become <unk>.
+    tr = trainers.BpeTrainer(vocab_size=BPE_VOCAB, special_tokens=["<unk>"], end_of_word_suffix="</w>",
+                             limit_alphabet=ALPHABET)
 
     capped = np.minimum(np.asarray(counts, dtype=np.float64), 20000.0)
     scale = min(1.0, 1.5e7 / max(capped.sum(), 1.0))       # large texts: fewer copies, the same proportions
@@ -47,6 +56,7 @@ def bpe(words, counts):
                 for _ in range(max(1, int(round(c * scale)))):
                     yield w
     tok.train_from_iterator(it(), tr)
+    assert tok.get_vocab_size() <= BPE_VOCAB, "the tokenizer has %d pieces" % tok.get_vocab_size()
     tok.save(path)
     return tok
 
