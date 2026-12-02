@@ -1,5 +1,6 @@
-"""The race on one pod: counting on the processor cores, the transformer on the graphics card,
-same machine, cost = price of the pod times each side's minutes. Rules: ../RACE.md.
+"""The race on one pod: the fast counter (fast.py: the card and all the cores) and the transformer
+(gpt.py: the card), one after the other on the same machine, cost = price of the pod times each
+side's minutes. Rules: ../RACE.md.
 
     python pod/race.py            # every stage keeps its result under runs/race/ and is skipped when it is there
 
@@ -11,7 +12,7 @@ import sys
 import json
 import math
 import time
-import threading
+import threading                                  # (say() may be called from helpers)
 import subprocess
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -23,6 +24,7 @@ B_WORDS = int(os.environ.get("RACE_B_WORDS", "0"))       # 0 = the largest of 10
 BUDGETS = [float(x) for x in os.environ.get("RACE_BUDGETS", "1,4,16").split(",")]
 EXTRA = float(os.environ.get("RACE_EXTRA_BUDGET", "32")) # run only if counting is ahead of the longest budget
 PRICE = float(os.environ.get("RACE_PRICE", "1.38"))
+SEEDS = [int(x) for x in os.environ.get("RACE_SEEDS", "1,2").split(",") if x]     # point A again with other first guesses
 LOCK = threading.Lock()
 
 
@@ -67,10 +69,9 @@ def ram_gb():
 
 
 def need_gb(n):
-    """Memory of one counter on n words: the word tables, the kinds' table, and the text beside them."""
-    bits = max(18, math.ceil(math.log2(4.2 * n)))
-    bits_k = min(bits, max(26, math.ceil(math.log2(2.6 * n))))
-    return ((1 << bits) * 52 + (1 << bits_k) * 28) / 1e9 + 1.5 + n * 50 / 1e9
+    """Memory of the fast counter on n words: the exact-word table, one counter's own tables
+    (they are made and scored one at a time), the text, and room to work."""
+    return n * (2.4 * 29 + 2.2 * 25 + 1.8 * 29 + 60) / 1e9 + 4.0
 
 
 def card():
@@ -99,7 +100,7 @@ def stage_text(info):
     say("text: the 44.6M words of this afternoon are ready (%.0f s)" % (out["fetch_seconds"] + out["big_seconds"]))
     b = B_WORDS
     if b == 0:
-        room = 0.9 * info["ram_gb"] - 7.0                 # the transformer trains beside point B and needs about 7 GB
+        room = 0.9 * info["ram_gb"]
         b = next((n for n in (100_000_000, 60_000_000) if need_gb(n) <= room), 0)
     out["b_words"] = b
     if b:
@@ -116,44 +117,30 @@ def stage_text(info):
     return out
 
 
-def counting(name, stream, words, info, beside_gb=0.0):
-    """Three counters on `words` words of `stream`. Side by side when the memory holds three."""
-    done = load("count_%s.json" % name)
+def counting(name, stream, words, info, seed=0):
+    """Three counters on `words` words of `stream`, made by fast.py with the whole pod."""
+    tag = "race%s%s" % (name, "" if seed == 0 else "_s%d" % seed)
+    done = load("count_%s.json" % tag[4:])
     if done:
         return done
-    env = {"FOLD_STREAM": stream, "MANY_WORDS": str(words), "MANY_TAG": "race" + name,
-           "MANY_ORDER": ",".join(str(c) for c in KINDS), "NUMBA_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"}
+    env = {"FOLD_STREAM": stream, "FAST_SEED": str(seed)}
     if stream == "pod":
         env["FOLD_POD_WORDS"] = str(words)
-    side = 3 * need_gb(words) <= 0.9 * info["ram_gb"] - beside_gb and info["cores"] >= 4
-    say("counting %s: %d words, three counters %s" % (name, words, "side by side" if side else "one after another"))
-    t0 = time.time()
-    oks = {}
-    if side:
-        def one(c):
-            oks[c] = run([PY, "tests/many.py", "score", str(c)], env=env, log="count_%s_%d.txt" % (name, c))[0]
-        ts = [threading.Thread(target=one, args=(c,)) for c in KINDS]
-        [t.start() for t in ts]
-        [t.join() for t in ts]
-    else:
-        for c in KINDS:
-            oks[c] = run([PY, "tests/many.py", "score", str(c)], env=env, log="count_%s_%d.txt" % (name, c))[0]
-    wall = time.time() - t0
-    if not all(oks.values()):
-        say("counting %s FAILED for %s: see runs/race/count_%s_*.txt" % (name, [c for c in KINDS if not oks[c]], name))
+    say("counting %s: %d words, three counters%s" % (name, words, "" if seed == 0 else ", first guess %d" % seed))
+    ok, wall = run([PY, "fast.py", "run", str(words), ",".join(str(c) for c in KINDS), tag], env=env, log="count_%s.txt" % tag[4:])
+    path = os.path.join(HERE, "runs", "fast_%s.json" % tag)
+    if not ok or not os.path.exists(path):
+        say("counting %s FAILED: see runs/race/count_%s.txt" % (name, tag[4:]))
         return None
-    ok, _ = run([PY, "tests/many.py", "summary"] + [str(c) for c in KINDS], env=env, log="count_%s.txt" % name)
-    assert ok, "summing up the counters failed: see runs/race/count_%s.txt" % name
-    s = json.load(open(os.path.join(HERE, "runs", "many_race%ssummary.json" % name)))
-    builds = [s["alone"][str(c)]["wall_seconds"] for c in KINDS]
-    out = {"name": name, "words": words, "stream": stream, "side_by_side": side, "alone": s["alone"],
-           "together": s["together"], "exam": s["together"][-1]["mixture"], "product": s["together"][-1]["product"],
-           "minutes_side": max(builds) / 60, "minutes_sum": sum(builds) / 60,
-           "core_minutes": s["together"][-1]["cpu_seconds"] / 60, "clock_minutes_with_exam": wall / 60}
-    out["minutes"] = out["minutes_side"] if side else out["minutes_sum"]       # as run on this pod
-    save("count_%s.json" % name, out)
-    say("counting %s: exam %.4f in %.1f minutes as run (%.1f side by side, %.1f one after another, %.1f core-minutes)"
-        % (name, out["exam"], out["minutes"], out["minutes_side"], out["minutes_sum"], out["core_minutes"]))
+    r = json.load(open(path))
+    out = {"name": name, "words": r["words"], "stream": stream, "seed": seed, "minutes": r["seconds"] / 60,
+           "exam": r["exam_together"][-1]["MEAN"], "bits": r["bits_together"][-1],
+           "alone": {str(c): {"exam": r["exam"][str(c)]["MEAN"], "bits": r["bits"][str(c)]} for c in KINDS},
+           "seconds": {"exact words": r["seconds_words"], "neighbours": r["seconds_company"],
+                       "sorting into kinds": sum(r["seconds_kinds"]), "counting with kinds": sum(r["seconds_tables"])},
+           "card_gb": r["card_gb"], "device": r["device"], "cores": r["cores"], "clock_minutes_with_exam": wall / 60}
+    save("count_%s.json" % tag[4:], out)
+    say("counting %s: exam %.4f in %.2f minutes (%.0f s)" % (name, out["exam"], out["minutes"], r["seconds"]))
     return out
 
 
@@ -206,7 +193,7 @@ def at(curve, minutes):
     return curve[-1][1]
 
 
-def report(info, text, A, B, gpts):
+def report(info, text, A, B, gpts, again=()):
     gpts = sorted([g for g in gpts if g], key=lambda g: g["minutes"])
     curve = [(g["minutes"], g["exam"]) for g in gpts]
     L = ["# The race on one pod (rules: fold/RACE.md)", "",
@@ -217,28 +204,32 @@ def report(info, text, A, B, gpts):
             (text.get("fetch_seconds", 0) + text.get("big_seconds", 0) + text.get("pod_seconds", 0)) / 60), ""]
     L += ["| transformer, minutes of training | exam | cost | passes over the text |", "|---|---|---|---|"]
     for g in gpts:
-        L.append("| %.1f | %.2f | $%.2f | %.1f |" % (g["minutes"], 100 * g["exam"], g["minutes"] / 60 * PRICE, g["passes"] or 0))
+        L.append("| %.1f | %.2f | $%.3f | %.1f |" % (g["minutes"], 100 * g["exam"], g["minutes"] / 60 * PRICE, g["passes"] or 0))
     if not gpts:
         L.append("| not run yet | | | |")
-    L += ["", "| counting, three counters | words | exam | minutes as run | cost | side by side | one after another | core-minutes | transformer at the same minutes |",
-          "|---|---|---|---|---|---|---|---|---|"]
+    L += ["", "| counting, three counters | words | exam | minutes | cost | transformer at the same minutes | bits per word |",
+          "|---|---|---|---|---|---|---|"]
     verdict = []
     for c in (A, B):
         if not c:
             continue
         t = at(curve, c["minutes"])
         late = bool(curve) and c["minutes"] > curve[-1][0]
-        L.append("| point %s | %dM | %.2f | %.1f (%s) | $%.2f | %.1f | %.1f | %.1f | %s |" % (
-            c["name"], round(c["words"] / 1e6), 100 * c["exam"], c["minutes"], "side by side" if c["side_by_side"] else "one after another",
-            c["minutes"] / 60 * PRICE, c["minutes_side"], c["minutes_sum"], c["core_minutes"],
-            "not run yet" if t is None else ("%.2f%s" % (100 * t, " (its longest run, %.1f minutes)" % curve[-1][0] if late else ""))))
+        L.append("| point %s | %dM | %.2f | %.2f | $%.3f | %s | %.3f |" % (
+            c["name"], round(c["words"] / 1e6), 100 * c["exam"], c["minutes"], c["minutes"] / 60 * PRICE,
+            "not run yet" if t is None else ("%.2f%s" % (100 * t, " (its longest run, %.1f minutes)" % curve[-1][0] if late else "")), c["bits"]))
         if t is not None:
             verdict.append((c["name"], c["exam"] - t))
     L.append("")
     for c in (A, B):
         if c:
-            L.append("Point %s, each counter alone: %s." % (c["name"], ", ".join(
-                "%s kinds %.2f in %.1f minutes" % (k, 100 * v["exam"], v["wall_seconds"] / 60) for k, v in c["alone"].items())))
+            L.append("Point %s, each counter alone: %s. Seconds: %s. Card memory %.1f GB." % (c["name"], ", ".join(
+                "%s kinds %.2f" % (k, 100 * v["exam"]) for k, v in c["alone"].items()),
+                ", ".join("%s %.0f" % (k, v) for k, v in c["seconds"].items()), c["card_gb"]))
+    again = [c for c in again if c]
+    if again and A:
+        L.append("Point A again with other first guesses of the sorting: %s (the run above: %.2f)." % (
+            ", ".join("%.2f in %.2f minutes" % (100 * c["exam"], c["minutes"]) for c in again), 100 * A["exam"]))
     L.append("")
     if verdict:
         ahead = [n for n, d in verdict if d > 0]
@@ -253,7 +244,7 @@ def report(info, text, A, B, gpts):
     elif B:
         L.append("Line 2 was written for 100M words; this pod's memory held %dM, so it is not judged." % round(B["words"] / 1e6))
     open(os.path.join(RUN, "RESULTS.md"), "w").write("\n".join(L) + "\n")
-    save("results.json", {"info": info, "text": text, "A": A, "B": B, "transformer": gpts, "price": PRICE})
+    save("results.json", {"info": info, "text": text, "A": A, "B": B, "again": again, "transformer": gpts, "price": PRICE})
 
 
 def main():
@@ -265,35 +256,32 @@ def main():
         say("STOPPED: PyTorch cannot use a graphics card here. Paste this line back to Claude.")
         return 1
     text = stage_text(info)
-    res = {"A": None, "B": None, "gpt": []}
+    res = {"A": None, "B": None, "gpt": [], "again": []}
     report(info, text, None, None, [])
-    # the first run of each numba function compiles it; that is not counting, so it happens before the clock
+    # the first run compiles the numba functions; that is not counting, so it happens before the clock
     if not os.path.exists(os.path.join(RUN, "warm.done")):
-        run([PY, "tests/many.py", "score", "100"], env={"FOLD_STREAM": "big", "MANY_WORDS": "1000000", "MANY_TAG": "warm"}, log="warm.txt")
+        run([PY, "fast.py", "run", "1000000", ",".join(str(c) for c in KINDS), "warm"], env={"FOLD_STREAM": "big"}, log="warm.txt")
         open(os.path.join(RUN, "warm.done"), "w").write("done\n")
     res["A"] = counting("A", "big", A_WORDS, info)
     report(info, text, res["A"], None, [])
     b = text["b_words"]
     stream, words = ("pod", b) if b else ("big", None)
-
-    def side_b():
-        if b:
-            res["B"] = counting("B", "pod", b, info, beside_gb=7.0)
-            report(info, text, res["A"], res["B"], res["gpt"])
-
-    tb = threading.Thread(target=side_b)
-    tb.start()                                            # point B counts on the cores while the transformer trains on the card
+    if b:
+        res["B"] = counting("B", "pod", b, info)
+        report(info, text, res["A"], res["B"], [])
     for m in BUDGETS:
         res["gpt"].append(transformer(m, stream, words, info))
         report(info, text, res["A"], res["B"], res["gpt"])
-    tb.join()
     done = [g for g in res["gpt"] if g]
     best = max((c["exam"] for c in (res["A"], res["B"]) if c), default=0.0)
     longest = max((c["minutes"] for c in (res["A"], res["B"]) if c), default=0.0)
     if done and EXTRA > 0 and best > max(g["exam"] for g in done) and longest > max(g["minutes"] for g in done):
         say("counting is ahead of the longest transformer run and took longer than it: one more run of %g minutes" % EXTRA)
         res["gpt"].append(transformer(EXTRA, stream, words, info))
-    report(info, text, res["A"], res["B"], res["gpt"])
+    for seed in SEEDS:                                    # how much the exam moves with the sorting's first guess
+        res["again"].append(counting("A", "big", A_WORDS, info, seed=seed))
+        report(info, text, res["A"], res["B"], res["gpt"], res["again"])
+    report(info, text, res["A"], res["B"], res["gpt"], res["again"])
     say("DONE. The table is in runs/race/RESULTS.md")
     return 0
 

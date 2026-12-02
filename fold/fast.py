@@ -441,7 +441,8 @@ def run(words_n, Cs, tag, half="dev"):
     sync()
     t_words = time.time() - t0
     log("  exact words counted, %.1f s" % t_words)
-    co = KF.Company(sym, counts, words)
+    seed = int(os.environ.get("FAST_SEED", "0"))             # the first guess of the sorting into kinds
+    co = KF.Company(sym, counts, words, seed=seed)
     sync()
     t_company = time.time() - t0 - t_words
     log("  who stands next to whom, %.1f s" % t_company)
@@ -474,7 +475,7 @@ def run(words_n, Cs, tag, half="dev"):
         del m, g, K
     peak = torch.cuda.max_memory_allocated() / 1e9 if dev.type == "cuda" else 0.0
     log("  all counted: %.1f s by the clock (the clock stops while a counter is scored)" % seconds)
-    res = {"tag": tag, "words": n, "counters": Cs, "device": str(dev), "cores": cores, "seconds": seconds,
+    res = {"tag": tag, "words": n, "counters": Cs, "device": str(dev), "cores": cores, "seed": seed, "seconds": seconds,
            "seconds_words": t_words, "seconds_company": t_company, "seconds_kinds": t_kinds, "seconds_tables": t_tables,
            "card_gb": peak, "kinds": kinfo, "table_keys": keys}
     res["bits"] = {str(C): float(-h.mean()) for C, h in zip(Cs, hl)}

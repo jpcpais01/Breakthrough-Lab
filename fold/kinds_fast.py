@@ -55,6 +55,7 @@ class Company:
         self.pi = (k2 % n).int().cpu().numpy()
         self.pc = cnt[perm].double().cpu().numpy()
         del k2, perm, key
+        self.seed = seed
         self.Z = self.picture(ctx, dim, seed)
         self.rare_setup()
 
@@ -220,7 +221,7 @@ class Company:
         if singles is None:
             singles = (3 * C) // 8
         nk = self.n_known
-        kind = self.first_guess(C, singles)
+        kind = self.first_guess(C, singles, seed=self.seed)
         Nc = KD.class_tables(kind, C, self.sp, self.si, self.sc)
         Nl = Nc.sum(1).copy()
         Nr = Nc.sum(0).copy()

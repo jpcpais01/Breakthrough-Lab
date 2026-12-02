@@ -45,6 +45,37 @@ transformer uses one card. The second is idle; the pod was picked for its memory
   text and cutting it into words is shared by both sides and reported apart, and so is the
   first compiling of the code on either side. Processor core-minutes are reported too.
 
+## Amended 2026-12-02, 18:00 UTC, before any run on a pod: the counter is the fast one
+
+João, 17:03: no race with the processor counter. First the fastest counter that can be
+built (card, cores or both), then both sides run. Nothing above has run on a pod. What
+changes, and what does not:
+
+- **Counting** is `fast.py` (`DEVLOG.md`, "The fast counter"). The model is the same: kinds
+  only, three counters (400, 200, 300 kinds) mixed word by word. The counts are made by
+  sorting on the card and are identical to the old ones for the same kinds (checked to the
+  last bit at 1M and 9.8M words). The sorting into kinds is the same rule with a different
+  first guess and a search that tries the likeliest kinds on all cores. It reaches the same
+  measure on average, but not the same kinds, so **point A is not a copy of the 61.25**: on
+  this machine without a card the fast counter scored 60.8 at 30M words (single counters
+  moved by -0.9 to +0.4). Whether that half point is noise is measured, not assumed: point A
+  runs again with two other first guesses.
+- **One after the other.** The fast counter uses the card and every core, so the two sides
+  no longer run side by side. Each has the whole pod while it runs.
+- **Minutes of counting**: the clock of `fast.run`, from putting the text on the card to the
+  last count. It stops while a counter is scored (each is scored as soon as it is made and
+  then dropped, so the memory holds one counter at a time), as the transformer's clock
+  stops during its exams. Compiling is done by a warm-up run before, as before.
+- **The pod** is the one João rented at 17:17: one A40, with the cores and memory it has
+  (read on the pod). The price goes into the table through `RACE_PRICE`.
+- **Lines 1 and 2 stand as written.** Point B stays 100M words (60M if the memory is short).
+
+What I expect now, written so that it can be wrong: point A in under a minute at 60.5 to
+61.5; point B in under three minutes at 62 to 63. The transformer needs more than three
+minutes on this card to pass 61, so line 1 reads "ahead" at both points. Its 16-minute run
+on 100M words ends above counting's best (64 or more). If so, counting wins the cheap end
+and the transformer the expensive end, and the open question is where they cross.
+
 ## Lines
 
 Score: open half of the exam, ties wrong, one run each. The hidden half stays untouched.
