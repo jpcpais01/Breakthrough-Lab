@@ -152,3 +152,54 @@ Line 2: 62 to 63 at 100M words. (Written at 16:12, before the amendment, and lef
 - A larger transformer or a tuned one. This one is small and its settings were chosen for a
   processor. A better opponent can only raise the transformer's curve.
 - More than one run. A point is noise.
+
+## Result (run 18:35 to 19:05 UTC, on the A40; numbers in `runs/race_a40/`)
+
+Open half of the exam, ties wrong. Minutes are each side's own clock on the same pod.
+Transformer: code dcd60e3. Counting: code 5b8f914.
+
+| | text | minutes | exam | the other side at the same minutes |
+|---|---|---|---|---|
+| counting, point A | 30M words | 0.30 | 61.32 (again: 61.02, 61.05) | transformer 54.02 |
+| counting, point B | 100M words | 0.69 | 62.11 | transformer 58.49 |
+| transformer | 100M words | 0.22 | 52.42 | |
+| transformer | 100M words | 0.53 | 57.21 | |
+| transformer | 100M words | 1.05 | 60.53 | |
+| transformer | 100M words | 4.27 | 64.28 | |
+| transformer | 100M words | 17.03 | 66.19 | (61.64 at 2 minutes and 64.49 at 8 on the way) |
+
+- **Line 1: ahead at both points**, by 7.30 at point A and 3.62 at point B. Counting wins
+  at equal compute on this pod as long as the compute is under a minute.
+- **Line 2: between the two marks.** 62.11 at 100M words is "still rising, more slowly":
+  +0.8 to +1.1 over the three runs at 30M words, for 3.3 times the text. The least a
+  tripling had given before was +1.2.
+- **Where they cross.** The transformer reaches counting's best (62.11) after about 2.3
+  minutes of training, 3.3 times the 0.69 minutes counting took, and goes on to 66.19.
+  Counting has no point there: 100M words fill 27 GB of the card's 46 GB, so about 150M
+  words is the most this code can count on this card.
+- **What I had written beforehand**, all of it at 18:26: point A under half a minute at
+  60.5 to 61.5 (0.30 minutes, 61.32); point B under a minute and a half at 62 to 63 (0.69
+  minutes, 62.11); transformer under 58 at 0.2 and 0.5 minutes (52.42, 57.21), passing 61
+  between 1 and 4 minutes (it does at about 1.5), ending at 64 or more (66.19); line 1
+  ahead at both; crossing between 1 and 4 minutes (2.3). Nothing missed this time. The
+  expectation of 16:12, before the fast counter, was that line 1 would read "behind": that
+  one was wrong, because the counter became about 25 times cheaper.
+
+What the result does not say:
+- **One run each**, except point A (three runs within 0.3). A point is noise.
+- **Both clocks leave something out.** Counting's stops while a counter is scored. The
+  transformer's starts at its first training step: making its tokenizer and cutting the
+  text into pieces is left out (the log shows 25 to 55 s of clock per run beyond training
+  and exam). Counted in, its short runs would move right and counting's lead under a
+  minute would be larger; its long runs would hardly move.
+- **This transformer** is small (5.2M weights) and its settings were chosen on a
+  processor. A tuned or larger one can only raise its curve at the long end.
+- **The price** of the pod was not known when the table was made; `runs/race_a40/RESULTS.md`
+  shows the script's default. Every cost is minutes times price, the same price for both.
+- The hidden half of the exam was not touched.
+
+**Reading.** Counting with kinds is the cheapest way I know to 61 or 62 on this exam:
+18 s and 42 s of one A40, where this transformer needs about 1.5 and 2.3 minutes. It is
+not a way past 62 or so: its score grows by about one point for three times the text,
+and the transformer's grows by four to six points for four times the minutes. At any
+budget above about two minutes of this card the transformer wins, and the gap widens.

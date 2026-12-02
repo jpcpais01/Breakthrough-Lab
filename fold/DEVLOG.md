@@ -1131,3 +1131,25 @@ measure from 1.6384 to 1.6393 and cost 2.3 s of 6 s; that gain is a third of the
 between first guesses, which itself does not show on the exam. It would be a fair trade,
 but it changes the kinds, and the rule written at 18:26 allows only changes that leave
 them the same while the transformer's side is running.
+
+## The race on the A40 (18:35 to 19:05 UTC): counting wins the first minute, the transformer the rest
+
+Rules, every amendment, the void runs and the full result: `RACE.md`. Numbers and logs as
+run: `runs/race_a40/`.
+
+Counting: 61.32 at 30M words in 0.30 minutes (again 61.02 and 61.05), 62.11 at 100M words
+in 0.69 minutes. Transformer on the 100M words: 52.42, 57.21, 60.53, 64.28, 66.19 after
+0.22, 0.53, 1.05, 4.27 and 17.03 minutes. At counting's minutes the transformer has 54.02
+and 58.49, so line 1 reads "ahead" at both points. Line 2 reads "still rising, more
+slowly". The transformer passes counting's best after about 2.3 minutes.
+
+The counter after the day's work, on the A40 with 7.65 cores (`tests/where_fast.py`, after
+the race): 17.4 s for three counters on 30M words and 40.7 s on 100M. The search for each
+word's best kind is 7.8 s and 17.5 s of that (it was 11.5 s at 30M before the tables of
+18:34), the moves 1.6 s and 3.9 s, rare words 1.2 s and 2.7 s (2.9 s at 30M before). Card
+memory at its highest 7.2 GB and 22.1 GB by torch, 9.6 GB and 26.9 GB by nvidia-smi. Time
+grows 2.3 times for 3.3 times the text; memory grows with the text, so about 150M words is
+what this card holds.
+
+For the record, the same three counters this morning: about 9 core-minutes for 30M words
+on processor cores (fold.py). Now 0.30 minutes of one small pod.

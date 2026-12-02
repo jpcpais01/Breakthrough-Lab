@@ -1,0 +1,29 @@
+{
+ "info": {"card": "NVIDIA A40", "cores": 8, "ram_gb": 49.999998976},
+ "text": {"fetch_seconds": 0.060950517654418945, "big_seconds": 0.6605026721954346, "b_words": 100000000, "pod_seconds": 1.1243565082550049},
+ "A": {"name": "A", "words": 29999999, "stream": "big", "seed": 0, "minutes": 0.2958424886067708, "exam": 0.6132238805970148, "bits": 8.074254453470145,
+  "alone": {"400": {"exam": 0.6002985074626865, "bits": 8.228014293559399}, "200": {"exam": 0.6059402985074626, "bits": 8.287798018054467}, "300": {"exam": 0.6047462686567164, "bits": 8.255423936377584}},
+  "seconds": {"exact words": 0.9208438396453857, "neighbours": 1.451063632965088, "sorting into kinds": 13.283016204833984, "counting with kinds": 2.095564126968384},
+  "card_gb": 7.170467328, "device": "cuda", "cores": 8, "clock_minutes_with_exam": 0.3668031295140584},
+ "B": {"name": "B", "words": 99999995, "stream": "pod", "seed": 0, "minutes": 0.6918073177337647, "exam": 0.6210746268656717, "bits": 8.14594586809797,
+  "alone": {"400": {"exam": 0.6184477611940299, "bits": 8.306161093361997}, "200": {"exam": 0.6160298507462687, "bits": 8.363156785829265}, "300": {"exam": 0.6207462686567164, "bits": 8.328025941306066}},
+  "seconds": {"exact words": 2.094083070755005, "neighbours": 3.442211389541626, "sorting into kinds": 29.777881860733032, "counting with kinds": 6.194181680679321},
+  "card_gb": 22.146194432, "device": "cuda", "cores": 8, "clock_minutes_with_exam": 0.7595812122027079},
+ "again": [
+  {"name": "A", "words": 29999999, "stream": "big", "seed": 1, "minutes": 0.30720837513605753, "exam": 0.6102089552238807, "bits": 8.070484320321249,
+   "alone": {"400": {"exam": 0.6008358208955223, "bits": 8.2235194732619}, "200": {"exam": 0.6186268656716418, "bits": 8.285040165939957}, "300": {"exam": 0.5953731343283584, "bits": 8.244937333823739}},
+   "seconds": {"exact words": 0.7415168285369873, "neighbours": 1.4997434616088867, "sorting into kinds": 14.101856708526611, "counting with kinds": 2.0893123149871826},
+   "card_gb": 7.169721344, "device": "cuda", "cores": 8, "clock_minutes_with_exam": 0.3731135964393616},
+  {"name": "A", "words": 29999999, "stream": "big", "seed": 2, "minutes": 0.29887552658716837, "exam": 0.6105373134328358, "bits": 8.072668545062811,
+   "alone": {"400": {"exam": 0.5975223880597015, "bits": 8.230473131576732}, "200": {"exam": 0.6127462686567163, "bits": 8.283247783984654}, "300": {"exam": 0.5965970149253733, "bits": 8.257497543266057}},
+   "seconds": {"exact words": 0.7355453968048096, "neighbours": 1.458033561706543, "sorting into kinds": 13.619553089141846, "counting with kinds": 2.119335412979126},
+   "card_gb": 7.184075264, "device": "cuda", "cores": 8, "clock_minutes_with_exam": 0.3635789632797241}],
+ "transformer": [
+  {"budget": 0.2, "minutes": 0.2203354795773824, "exam": 0.5242388059701493, "device": "cuda", "bits": 10.852749788047106, "steps": 438, "passes": 0.05530054998531985, "on_the_way": [], "clock_minutes_with_exam": 1.1457129796346028},
+  {"budget": 0.5, "minutes": 0.5333619236946106, "exam": 0.572089552238806, "device": "cuda", "bits": 9.59740579563071, "steps": 1096, "passes": 0.13837763192673644, "on_the_way": [], "clock_minutes_with_exam": 0.95755588610967},
+  {"budget": 1.0, "minutes": 1.0472233215967814, "exam": 0.6052835820895522, "device": "cuda", "bits": 8.899097689965282, "steps": 2174, "passes": 0.2744826385116104, "on_the_way": [], "clock_minutes_with_exam": 1.4951463143030803},
+  {"budget": 4.0, "minutes": 4.266162021954854, "exam": 0.6428059701492538, "device": "cuda", "bits": 7.675649938112108, "steps": 8643, "passes": 1.091238934984291, "on_the_way": [], "clock_minutes_with_exam": 4.695307374000549},
+  {"budget": 16.0, "minutes": 17.03064827124278, "exam": 0.6618507462686567, "device": "cuda", "bits": 7.238908767346577, "steps": 35145, "passes": 4.4373009799864525, "on_the_way": [[2.000027287006378, 0.6164477611940298], [8.000292634963989, 0.6449253731343284]], "clock_minutes_with_exam": 17.52847431898117}],
+ "price": 1.38,
+ "note": "price is the script's default, not this pod's price (not known when the race ran). Code: transformer at dcd60e3, counting at 5b8f914. Run on João's RunPod A40, 2026-12-02 18:35 to 19:05 UTC."
+}

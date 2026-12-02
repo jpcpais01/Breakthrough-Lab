@@ -1,0 +1,55 @@
+The counting runs of the race, as printed on the pod (A40, 7.65 cores), 2026-12-02 19:03 to 19:05 UTC, code 5b8f914.
+
+$ python3 fast.py run 30000000 400,200,300 raceA
+29999999 words, counters with [400, 200, 300] kinds, on NVIDIA A40 and 8 cores
+  exact words counted, 0.9 s
+  who stands next to whom, 1.5 s
+  400 kinds: sorted in 5.8 s (1.6414 bits of company, 16 sweeps), counted in 0.7 s | alone 8.2280 bits per word, exam 0.6003
+  200 kinds: sorted in 3.1 s (1.4716 bits of company, 14 sweeps), counted in 0.7 s | alone 8.2878 bits per word, exam 0.6059
+  300 kinds: sorted in 4.4 s (1.5743 bits of company, 16 sweeps), counted in 0.7 s | alone 8.2554 bits per word, exam 0.6047
+  all counted: 17.8 s by the clock (the clock stops while a counter is scored)
+  held-out text: 8.2280 8.2878 8.2554 bits per word alone, 8.0743 together
+  exam, open half: 0.6003 0.6059 0.6047 alone, 0.6132 together
+
+$ python3 fast.py run 100000000 400,200,300 raceB
+99999995 words, counters with [400, 200, 300] kinds, on NVIDIA A40 and 8 cores
+  exact words counted, 2.1 s
+  who stands next to whom, 3.4 s
+  400 kinds: sorted in 12.9 s (1.5702 bits of company, 16 sweeps), counted in 2.2 s | alone 8.3062 bits per word, exam 0.6184
+  200 kinds: sorted in 7.8 s (1.4141 bits of company, 16 sweeps), counted in 2.0 s | alone 8.3632 bits per word, exam 0.6160
+  300 kinds: sorted in 9.2 s (1.5069 bits of company, 16 sweeps), counted in 2.1 s | alone 8.3280 bits per word, exam 0.6207
+  all counted: 41.5 s by the clock (the clock stops while a counter is scored)
+  held-out text: 8.3062 8.3632 8.3280 bits per word alone, 8.1459 together
+  exam, open half: 0.6184 0.6160 0.6207 alone, 0.6211 together
+
+$ python3 fast.py run 30000000 400,200,300 raceA_s1
+29999999 words, counters with [400, 200, 300] kinds, on NVIDIA A40 and 8 cores
+  exact words counted, 0.7 s
+  who stands next to whom, 1.5 s
+  400 kinds: sorted in 6.1 s (1.6405 bits of company, 16 sweeps), counted in 0.7 s | alone 8.2235 bits per word, exam 0.6008
+  200 kinds: sorted in 3.7 s (1.4708 bits of company, 16 sweeps), counted in 0.7 s | alone 8.2850 bits per word, exam 0.6186
+  300 kinds: sorted in 4.3 s (1.5744 bits of company, 16 sweeps), counted in 0.7 s | alone 8.2449 bits per word, exam 0.5954
+  all counted: 18.4 s by the clock (the clock stops while a counter is scored)
+  held-out text: 8.2235 8.2850 8.2449 bits per word alone, 8.0705 together
+  exam, open half: 0.6008 0.6186 0.5954 alone, 0.6102 together
+
+$ python3 fast.py run 30000000 400,200,300 raceA_s2
+29999999 words, counters with [400, 200, 300] kinds, on NVIDIA A40 and 8 cores
+  exact words counted, 0.7 s
+  who stands next to whom, 1.5 s
+  400 kinds: sorted in 6.1 s (1.6416 bits of company, 16 sweeps), counted in 0.7 s | alone 8.2305 bits per word, exam 0.5975
+  200 kinds: sorted in 3.4 s (1.4753 bits of company, 16 sweeps), counted in 0.7 s | alone 8.2832 bits per word, exam 0.6127
+  300 kinds: sorted in 4.1 s (1.5743 bits of company, 16 sweeps), counted in 0.7 s | alone 8.2575 bits per word, exam 0.5966
+  all counted: 17.9 s by the clock (the clock stops while a counter is scored)
+  held-out text: 8.2305 8.2832 8.2575 bits per word alone, 8.0727 together
+  exam, open half: 0.5975 0.6127 0.5966 alone, 0.6105 together
+
+The transformer's runs (code dcd60e3; pieces: train 129767100, held out 264815, vocab 8000 | parameters 5.24M):
+gpt_0.2: 0.027 s per step, 438 steps, trained 0.220 minutes; final: held-out 10.853 bits/word, BLiMP dev 0.5242
+gpt_0.5: 0.027 s per step, 1096 steps, trained 0.533 minutes; final: held-out 9.597 bits/word, BLiMP dev 0.5721
+gpt_1:   0.027 s per step, 2174 steps, trained 1.047 minutes; final: held-out 8.899 bits/word, BLiMP dev 0.6053
+gpt_4:   0.027 s per step, 8643 steps, trained 4.266 minutes; final: held-out 7.676 bits/word, BLiMP dev 0.6428
+gpt_16:  0.026 s per step, 35145 steps, trained 17.031 minutes; final: held-out 7.239 bits/word, BLiMP dev 0.6619
+         on the way: 0.6164 at 2.00 minutes, 0.6449 at 8.00 minutes
+
+Void (letter-by-letter tokenizer, code c33a979, see RACE.md "18:35 UTC"): 0.2 minutes 0.4839, 0.5 minutes 0.5211, 1 minute 0.5263.
