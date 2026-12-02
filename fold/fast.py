@@ -12,6 +12,7 @@ a small index of where each leading bit pattern starts (see pack), so everything
 with the tables (fold.score and what it calls) is unchanged.
 
     python fast.py check 2000000 400        # same counts and same scores as fold.py?
+    python fast.py run 30000000 400,200,300 # three counters on 30M words: seconds, bits, the exam
 """
 import os
 import sys
@@ -23,6 +24,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import data as D                                  # noqa: E402
 import kn                                         # noqa: E402
+import kinds as KD                                # noqa: E402
+import chain as CH                                # noqa: E402
+import fold as F                                  # noqa: E402
+from numba import njit, prange                    # noqa: E402
 
 ORDER = kn.ORDER
 MASK64 = (1 << 64) - 1
@@ -177,68 +182,72 @@ def merge(blocks, width):
 
 # ---------------------------------------------------------------- exact words
 
-def count_words(sym, kinds, log=None):
-    """The tables of fold.count_words.
+class Words:
+    """The exact-word table of fold.count_words, which does not depend on the kinds, and what
+    is needed to add any counter's sums over the words of a kind afterwards (sums)."""
 
-    sym: the text as word ids, on the device. kinds: one list of kinds (kind of every
-    spelling, on the device) per counter. The exact-word table does not depend on the kinds
-    and is made once; each counter gets its own sums over the words of a kind.
-    Returns W (a Table), and for each counter (gkeys, gsum, g1, g2, g3, usum).
-    """
-    dev = sym.device
-    N = len(sym)
-    nk = np.zeros((ORDER + 1, 6), dtype=np.int64)
-    blocks = []
-    G = [[] for _ in kinds]
-    usum = [np.zeros((int(k.max()) + 1, 4), dtype=np.int64) for k in kinds]
-    ev = torch.arange(ORDER - 1, N, device=dev)
-    pend = None
-    for n in range(ORDER, 0, -1):
-        keys, cnt, first = level(word_keys(sym, ev, n) ^ SIGN, ev)
-        del ev
-        count_of_counts(nk, n, cnt)
-        stats = [None] * 4
-        if pend is not None:                       # this level's grams are the contexts of the level above
-            at = torch.searchsorted(keys, pend[0])
-            stats = []
-            for v in pend[1:]:
-                f = torch.zeros(len(keys), dtype=torch.int32, device=dev)
-                f[at] = v
-                stats.append(f)
-        blocks.append((keys, cnt.int(), *stats))
-        if n > 1:
-            ck = word_keys(sym, first - 1, n - 1)
-            pend = group(ck ^ SIGN, cnt)
-            last = sym[first].long()
-            for j, kind in enumerate(kinds):
-                G[j].append(group(mix(ck, kind[last].long()) ^ SIGN, cnt))
-            del ck
-            mask = torch.zeros(N, dtype=torch.bool, device=dev)
-            mask[first] = True
-            mask[n - 2] = True                     # the text starts here: the first n - 1 words are counted once as they are
-            ev = mask.nonzero().squeeze(1)
-            del mask
-        else:
-            empty_context(nk, cnt)
-            last = sym[first].long()
-            for j, kind in enumerate(kinds):
-                k = kind[last].long()
-                C = usum[j].shape[0]
-                for col, v in enumerate((cnt, cnt == 1, cnt == 2, cnt >= 3)):
-                    usum[j][:, col] = torch.bincount(k, weights=v.double(), minlength=C).cpu().numpy().astype(np.int64)
-        del first, cnt, keys
-    sk, fields = merge(blocks, 5)
-    del blocks
-    W = Table()
-    W.keys, (W.cnt, W.tot, W.n1, W.n2, W.n3) = pack(sk, fields)
-    W.nk = nk
-    out = []
-    for j in range(len(kinds)):
-        sk, fields = merge(G[j], 4)
-        G[j] = None
+    def __init__(self, sym):
+        dev = sym.device
+        N = len(sym)
+        nk = np.zeros((ORDER + 1, 6), dtype=np.int64)
+        blocks = []
+        self.levels = []                           # per order above 1: context key, last word and count of every gram
+        ev = torch.arange(ORDER - 1, N, device=dev)
+        pend = None
+        for n in range(ORDER, 0, -1):
+            keys, cnt, first = level(word_keys(sym, ev, n) ^ SIGN, ev)
+            del ev
+            count_of_counts(nk, n, cnt)
+            stats = [None] * 4
+            if pend is not None:                   # this level's grams are the contexts of the level above
+                at = torch.searchsorted(keys, pend[0])
+                stats = []
+                for v in pend[1:]:
+                    f = torch.zeros(len(keys), dtype=torch.int32, device=dev)
+                    f[at] = v
+                    stats.append(f)
+            blocks.append((keys, cnt.int(), *stats))
+            last = sym[first]
+            if n > 1:
+                ck = word_keys(sym, first - 1, n - 1)
+                pend = group(ck ^ SIGN, cnt)
+                self.levels.append((ck, last, cnt.int()))
+                mask = torch.zeros(N, dtype=torch.bool, device=dev)
+                mask[first] = True
+                mask[n - 2] = True                 # the text starts here: the first n - 1 words are counted once as they are
+                ev = mask.nonzero().squeeze(1)
+                del mask
+            else:
+                empty_context(nk, cnt)
+                self.single = (last, cnt)
+            del first, cnt, keys
+        sk, fields = merge(blocks, 5)
+        del blocks
+        self.W = Table()
+        self.W.keys, (self.W.cnt, self.W.tot, self.W.n1, self.W.n2, self.W.n3) = pack(sk, fields)
+        self.W.nk = nk
+
+    def sums(self, kind):
+        """kind: the kind of every spelling, on the device. Returns (gkeys, gsum, g1, g2, g3, usum)."""
+        C = int(kind.max()) + 1
+        blocks = [group(mix(ck, kind[last.long()].long()) ^ SIGN, cnt) for ck, last, cnt in self.levels]
+        sk, fields = merge(blocks, 4)
+        del blocks
         gkeys, (gsum, g1, g2, g3) = pack(sk, fields)
-        out.append((gkeys, gsum, g1, g2, g3, usum[j]))
-    return W, out
+        last, cnt = self.single
+        k = kind[last.long()].long()
+        usum = np.zeros((C, 4), dtype=np.int64)
+        for col, v in enumerate((cnt, cnt == 1, cnt == 2, cnt >= 3)):
+            usum[:, col] = torch.bincount(k, weights=v.double(), minlength=C).cpu().numpy().astype(np.int64)
+        return gkeys, gsum, g1, g2, g3, usum
+
+
+def count_words(sym, kinds):
+    """sym: the text as word ids, on the device. kinds: one list of kinds (kind of every
+    spelling, on the device) per counter. Returns W (a Table), and for each counter
+    (gkeys, gsum, g1, g2, g3, usum)."""
+    w = Words(sym)
+    return w.W, [w.sums(k) for k in kinds]
 
 
 # ---------------------------------------------------------------- kinds after kinds
@@ -294,6 +303,207 @@ def count_kinds(ks, is_end, none, levels=4, salt=0):
     T.keys, (T.cnt, T.tot, T.n1, T.n2, T.n3) = pack(sk, fields)
     T.nk = nk
     return T
+
+
+# ---------------------------------------------------------------- a counter that scores like fold.Fold
+
+FEW = 64                                          # kinds tried for each word in a sweep (kinds.candidates)
+SWEEPS = 16
+
+
+def kinds_path(n, C):
+    return os.path.join(D.DATA, "kinds_fast_%d_%d.npy" % (n, C))
+
+
+def learn_kinds(words_n, C, threads):
+    """Sort the words into kinds on `threads` cores and keep the result (see kinds.sweep_all)."""
+    import json
+    import numba
+    numba.set_num_threads(max(1, min(threads, numba.config.NUMBA_NUM_THREADS)))
+    fsym, starts, words = D.full_stream()
+    train, held = D.split(fsym, starts, words_n)
+    t0 = time.time()
+    lines = []
+    kind, _, info = KD.learn(train, words, C=C, few=FEW, sweeps=SWEEPS, threads=numba.get_num_threads(), log=lines.append)
+    info["seconds"] = time.time() - t0
+    info["log"] = lines
+    np.save(kinds_path(len(train), C), kind)
+    json.dump(info, open(kinds_path(len(train), C)[:-4] + ".json", "w"))
+    print("%d kinds on %d words: %.4f bits of company, %.1f s" % (C, len(train), info["sweeps"][-1]["bits"], info["seconds"]), flush=True)
+
+
+def counter(words, counts, kind, W, g, K, is_end):
+    """A fold.Fold (kinds only) around tables made here: it scores as fold.py scores."""
+    m = object.__new__(F.Fold)
+    m.log = print
+    m.words = list(words)
+    m.wid = {w: i for i, w in enumerate(m.words)}
+    m.counts = counts.astype(np.float64)
+    m.kind = kind.astype(np.int32)
+    m.C = int(kind.max()) + 1
+    known = np.nonzero(m.counts >= 10)[0]
+    m.endings = KD.Endings([words[i] for i in known], kind[known], m.counts[known], m.C)
+    m.NI = 2 * m.C
+    m.none = m.NI
+    m.gmap = np.zeros((3, m.NI + 1), dtype=np.int32)       # the plain reading uses the kinds themselves, no coarse grains
+    m.gmap[0] = np.arange(m.NI + 1)
+    m.is_end = is_end
+    m.T = np.full((m.NI, m.NI), -1, dtype=np.int32)
+    m.Ts = None
+    m.can = None
+    m.W = W
+    m.gkeys, m.gsum, m.g1, m.g2, m.g3, m.usum = g
+    m.V = len(words)
+    m.tshare = np.bincount(m.kind, minlength=m.C) / float(m.V)
+    m.mode = 5
+    m.words_say = 0.0
+    m.loud = 1.0
+    m.off, m.gran, m.lens, m.full, m.nlev = CH.stack_specs(F.PLAIN)
+    m.K = K
+    m.knk = K.nk[None].copy()
+    m.lam = np.full(1, 1.0)
+    return m
+
+
+def ends(kind, words, C):
+    is_end = np.zeros(2 * C + 1, dtype=np.bool_)
+    wid = {w: i for i, w in enumerate(words)}
+    for w in (".", "?", "!"):
+        is_end[kind[wid[w]]] = True
+    return is_end
+
+
+@njit(parallel=True, cache=True)
+def score_spans(wk, wc, wt, w1, w2, w3, wnk, gkeys, gsum, g1, g2, g3, usum,
+                keys, cnt, tot, n1, n2, n3, nk, X, off, gran, lens, nlev, gmap, lam,
+                sym, ks, V, tshare, C, spans, out, mode, wv, loud):
+    """fold.score for many stretches of one text at once, on all cores: span = (first word
+    that may be used as context, first word scored, end)."""
+    for s in prange(spans.shape[0]):
+        lo = spans[s, 0]
+        a = spans[s, 1]
+        b = spans[s, 2]
+        parts = np.empty((b - a, 2))
+        F.score(wk, wc, wt, w1, w2, w3, wnk, gkeys, gsum, g1, g2, g3, usum,
+                keys, cnt, tot, n1, n2, n3, nk, X, off, gran, lens, nlev, gmap, lam,
+                sym, ks, V, tshare, C, a, b, lo, out[a:b], parts, mode, wv, loud)
+
+
+def score_all(m, sym, spans):
+    """log2 P of every word inside the spans (zero elsewhere)."""
+    sym = np.asarray(sym, dtype=np.int32)
+    ks = m.kind[sym].astype(np.int32)
+    out = np.zeros(len(sym))
+    score_spans(*m.W.t(), *m.G(), *m.KT(), m.stack(ks), *m.VW(), m.lam,
+                sym, ks, m.V, m.tshare, m.C, spans, out, m.mode, m.words_say, m.loud)
+    return out
+
+
+def held_spans(n, chunk=50_000):
+    """The stretches of fold.held_bits: each word with up to 64 words before its stretch as context."""
+    return np.array([(max(0, s - 64), s + 1, min(s + chunk + 1, n)) for s in range(0, n - 1, chunk)], dtype=np.int64)
+
+
+def exam_text(half):
+    """Every sentence of the exam after a full stop, as one text, with a span for each."""
+    toks, spans, sizes, names = [], [], [], []
+    for name, pairs in D.blimp_pairs(half).items():
+        names.append(name)
+        sizes.append(len(pairs))
+        for good, bad in pairs:
+            for sent in (good, bad):
+                a = len(toks)
+                toks.append(".")
+                toks.extend(sent)
+                spans.append((a, a + 1, len(toks)))
+    return names, sizes, toks, np.array(spans, dtype=np.int64)
+
+
+def exam_score(lp, spans, names, sizes):
+    """Share of pairs where the good sentence is more probable (ties are wrong), per paradigm."""
+    tot = np.add.reduceat(lp, spans[:, 0])
+    ok = tot[0::2] > tot[1::2]
+    res = {}
+    at = 0
+    for name, n in zip(names, sizes):
+        res[name] = float(ok[at:at + n].mean())
+        at += n
+    res["MEAN"] = float(np.mean([res[x] for x in names]))
+    return res
+
+
+def mixture(lps):
+    return np.log2(np.exp2(np.array(lps)).mean(0))
+
+
+def run(words_n, Cs, tag, half="dev"):
+    import json
+    import subprocess
+    fsym, starts, words = D.full_stream()
+    train, held = D.split(fsym, starts, words_n)
+    n = len(train)
+    dev = device()
+    torch.zeros(1, device=dev)
+    cores = os.cpu_count()
+    log = lambda *a: print(*a, flush=True)        # noqa: E731
+    log("%d words, counters with %s kinds, on %s and %d cores" % (n, Cs, torch.cuda.get_device_name(0) if dev.type == "cuda" else "the processor", cores))
+    t0 = time.time()
+    # sorting into kinds on the cores, one process per counter, while the card counts the exact words
+    jobs = []
+    for C in Cs:
+        if not os.path.exists(kinds_path(n, C)):
+            th = str(max(1, cores // len(Cs)))          # each counter's sorting gets its share of the cores and no more
+            env = dict(os.environ, OMP_NUM_THREADS=th, OPENBLAS_NUM_THREADS=th, MKL_NUM_THREADS=th, NUMBA_NUM_THREADS=th)
+            jobs.append(subprocess.Popen([sys.executable, os.path.abspath(__file__), "kinds", str(words_n), str(C), th], env=env))
+    sym = torch.from_numpy(train.astype(np.int32)).to(dev)
+    w = Words(sym)
+    if dev.type == "cuda":
+        torch.cuda.synchronize()
+    t_words = time.time() - t0
+    log("  exact words counted, %.1f s" % t_words)
+    for j in jobs:
+        assert j.wait() == 0, "sorting into kinds failed"
+    t_kinds = time.time() - t0
+    cached = not jobs
+    log("  kinds ready, %.1f s%s" % (t_kinds, " (kept from an earlier run: the clock below is not a full one)" if cached else ""))
+    counts = np.bincount(train, minlength=len(words))
+    models = []
+    for C in Cs:
+        kind = np.load(kinds_path(n, C))
+        tk = torch.from_numpy(kind.astype(np.int32)).to(dev)
+        is_end = ends(kind, words, int(kind.max()) + 1)
+        g = w.sums(tk)
+        K = count_kinds(tk[sym.long()], torch.from_numpy(is_end).to(dev), 2 * (int(kind.max()) + 1))
+        models.append(counter(words, counts, kind, w.W, g, K, is_end))
+        del tk
+    w.levels = w.single = None
+    peak = torch.cuda.max_memory_allocated() / 1e9 if dev.type == "cuda" else 0.0
+    del sym
+    seconds = time.time() - t0
+    log("  all counted: %.1f s by the clock from the first step to the last count" % seconds)
+    res = {"tag": tag, "words": n, "counters": Cs, "device": str(dev), "cores": cores, "seconds": None if cached else seconds,
+           "seconds_words": t_words, "seconds_kinds": None if cached else t_kinds, "card_gb": peak,
+           "kinds": {str(C): json.load(open(kinds_path(n, C)[:-4] + ".json")) for C in Cs},
+           "table_keys": {"words": int(w.W.keys[-2]), "sums": [int(m.gkeys[-2]) for m in models], "kinds": [int(m.K.keys[-2]) for m in models]}}
+    # held-out text
+    t1 = time.time()
+    hs = held_spans(len(held))
+    hl = [score_all(m, held, hs)[1:] for m in models]
+    res["bits"] = {str(C): float(-h.mean()) for C, h in zip(Cs, hl)}
+    res["bits_together"] = [float(-mixture(hl[:k]).mean()) for k in range(1, len(Cs) + 1)]
+    log("  held-out text: %s bits per word alone, %.4f together (%.1f s)" % (
+        " ".join("%.4f" % res["bits"][str(C)] for C in Cs), res["bits_together"][-1], time.time() - t1))
+    if half != "none":
+        t1 = time.time()
+        names, sizes, toks, spans = exam_text(half)
+        el = [score_all(m, m.ids(toks), spans) for m in models]
+        res["exam"] = {str(C): exam_score(e, spans, names, sizes) for C, e in zip(Cs, el)}
+        res["exam_together"] = [exam_score(mixture(el[:k]), spans, names, sizes) for k in range(1, len(Cs) + 1)]
+        log("  exam, %s half: %s alone, %.4f together (%.1f s)" % (
+            "open" if half == "dev" else half, " ".join("%.4f" % res["exam"][str(C)]["MEAN"] for C in Cs),
+            res["exam_together"][-1]["MEAN"], time.time() - t1))
+    json.dump(res, open(os.path.join(HERE, "runs", "fast_%s.json" % tag), "w"), indent=1)
+    return res
 
 
 # ---------------------------------------------------------------- check against fold.py
@@ -357,3 +567,8 @@ def check(words_n, C):
 if __name__ == "__main__":
     if sys.argv[1] == "check":
         check(int(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 400)
+    elif sys.argv[1] == "kinds":
+        learn_kinds(int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]))
+    elif sys.argv[1] == "run":
+        run(int(sys.argv[2]), [int(x) for x in sys.argv[3].split(",")], sys.argv[4] if len(sys.argv) > 4 else "run",
+            sys.argv[5] if len(sys.argv) > 5 else "dev")

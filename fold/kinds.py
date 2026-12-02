@@ -13,7 +13,7 @@ import sys
 import json
 import time
 import numpy as np
-from numba import njit
+from numba import njit, prange
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -280,6 +280,172 @@ def sweep_few(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, order, frozen, cand):
     return moved
 
 
+# ---------------------------------------------------------------- the sweep on all cores
+# A word's best kind is worked out without touching the tables, so many words can be worked
+# on at once, each as if it alone moved. The moves are then made one at a time, and each is
+# made only if it still helps with the tables as they stand, so the measure never goes down.
+
+@njit(cache=True)
+def company(w, kind, sp, si, sc, pp, pi, pc, sl, sr, touched, mark):
+    """The kinds after (sl) and before (sr) word w, without its pairs with itself (nww)."""
+    a = kind[w]
+    nt = 0
+    nww = 0.0
+    tl = 0.0
+    tr = 0.0
+    for j in range(sp[w], sp[w + 1]):
+        v = si[j]
+        c = kind[v]
+        if v == w:
+            nww = sc[j]
+        sl[c] += sc[j]
+        tl += sc[j]
+        if not mark[c]:
+            mark[c] = True
+            touched[nt] = c
+            nt += 1
+    for j in range(pp[w], pp[w + 1]):
+        c = kind[pi[j]]
+        sr[c] += pc[j]
+        tr += pc[j]
+        if not mark[c]:
+            mark[c] = True
+            touched[nt] = c
+            nt += 1
+    sl[a] -= nww
+    sr[a] -= nww
+    return nt, nww, tl, tr
+
+
+@njit(cache=True)
+def gain(b, a, Nc, Nl, Nr, sl, sr, touched, nt, nww, tl, tr):
+    """What the measure gains when w, taken out of its kind a, is put into kind b. The
+    tables still hold w in a; what they would say without it is worked out on the way."""
+    d = 0.0
+    for t in range(nt):
+        c = touched[t]
+        if c == b:
+            continue
+        if sl[c] > 0.0:
+            if b == a:
+                x = Nc[a, c] - sl[c]
+            elif c == a:
+                x = Nc[b, a] - sr[b]
+            else:
+                x = Nc[b, c]
+            d += xlogx(x + sl[c]) - xlogx(x)
+        if sr[c] > 0.0:
+            if b == a:
+                x = Nc[c, a] - sr[c]
+            elif c == a:
+                x = Nc[a, b] - sl[b]
+            else:
+                x = Nc[c, b]
+            d += xlogx(x + sr[c]) - xlogx(x)
+    if b == a:
+        x = Nc[a, a] - sl[a] - sr[a] - nww
+        nl = Nl[a] - tl
+        nr = Nr[a] - tr
+    else:
+        x = Nc[b, b]
+        nl = Nl[b]
+        nr = Nr[b]
+    d += xlogx(x + sl[b] + sr[b] + nww) - xlogx(x)
+    d -= xlogx(nl + tl) - xlogx(nl)
+    d -= xlogx(nr + tr) - xlogx(nr)
+    return d
+
+
+@njit(cache=True)
+def forget(sl, sr, touched, mark, nt, a):
+    for t in range(nt):
+        c = touched[t]
+        sl[c] = 0.0
+        sr[c] = 0.0
+        mark[c] = False
+    sl[a] = 0.0
+    sr[a] = 0.0
+
+
+@njit(parallel=True, cache=True)
+def propose(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, cand, lo, hi, out, T):
+    """out[w - lo] = the best kind for word w among its candidates and its own, for words
+    lo..hi-1, on T threads. Nothing is changed."""
+    K = cand.shape[1]
+    for th in prange(T):
+        sl = np.zeros(C)
+        sr = np.zeros(C)
+        touched = np.zeros(C, dtype=np.int64)
+        mark = np.zeros(C, dtype=np.bool_)
+        for w in range(lo + th, hi, T):
+            a = kind[w]
+            out[w - lo] = a
+            nt, nww, tl, tr = company(w, kind, sp, si, sc, pp, pi, pc, sl, sr, touched, mark)
+            if tl + tr > 0.0:
+                best = -1e300
+                bk = a
+                for q in range(K + 1):
+                    b = a if q == K else cand[w, q]
+                    if b == C - 1 or (q < K and b == a):
+                        continue
+                    d = gain(b, a, Nc, Nl, Nr, sl, sr, touched, nt, nww, tl, tr)
+                    if d > best + 1e-9 or (b == a and d > best - 1e-9):
+                        best = d
+                        bk = b
+                out[w - lo] = bk
+            forget(sl, sr, touched, mark, nt, a)
+
+
+@njit(cache=True)
+def settle(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, lo, hi, out):
+    """Make the proposed moves one at a time, each only if it still helps. Returns the number made."""
+    sl = np.zeros(C)
+    sr = np.zeros(C)
+    touched = np.zeros(C, dtype=np.int64)
+    mark = np.zeros(C, dtype=np.bool_)
+    moved = 0
+    for w in range(lo, hi):
+        b = out[w - lo]
+        a = kind[w]
+        if b == a:
+            continue
+        nt, nww, tl, tr = company(w, kind, sp, si, sc, pp, pi, pc, sl, sr, touched, mark)
+        if gain(b, a, Nc, Nl, Nr, sl, sr, touched, nt, nww, tl, tr) > gain(a, a, Nc, Nl, Nr, sl, sr, touched, nt, nww, tl, tr) + 1e-9:
+            for t in range(nt):
+                c = touched[t]
+                Nc[a, c] -= sl[c]
+                Nc[c, a] -= sr[c]
+            Nc[a, a] -= nww                       # sl[a] and sr[a] hold no pairs of w with itself
+            Nl[a] -= tl
+            Nr[a] -= tr
+            for t in range(nt):
+                c = touched[t]
+                if c != b:
+                    Nc[b, c] += sl[c]
+                    Nc[c, b] += sr[c]
+            Nc[b, b] += sl[b] + sr[b] + nww
+            Nl[b] += tl
+            Nr[b] += tr
+            kind[w] = b
+            moved += 1
+        forget(sl, sr, touched, mark, nt, a)
+    return moved
+
+
+def sweep_all(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, n_known, cand, T, head=2048, small=64, big=2048):
+    """One pass on T threads. The commonest words (the first `head`) go in small groups,
+    because a move among them changes much for the others; the rest in big ones."""
+    out = np.zeros(big, dtype=np.int32)
+    moved = 0
+    lo = 0
+    while lo < n_known:
+        hi = min(n_known, lo + (small if lo < head else big))
+        propose(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, cand, lo, hi, out, T)
+        moved += settle(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, lo, hi, out)
+        lo = hi
+    return moved
+
+
 # ---------------------------------------------------------------- first guess
 
 def first_guess(m, n_known, C, singles, sp, si, sc, pp, pi, pc, seed=0):
@@ -352,12 +518,48 @@ class Endings:
         return np.log(p)
 
 
+def rare_kinds(full, train, kt, words, end, logL, logR, Ck, rows=50_000):
+    """The kind of every rare spelling (full[w] < 0), from its ending and its neighbours: the
+    same rule as the loop in learn, worked out for all rare spellings at once."""
+    from scipy.sparse import csr_matrix
+    rare = np.nonzero(full < 0)[0]
+    R = len(rare)
+    if R == 0:
+        return
+    rid = np.full(len(full), -1, dtype=np.int64)
+    rid[rare] = np.arange(R)
+    pos = np.nonzero(kt[1:-1] < 0)[0] + 1                 # rare words that have a word on both sides
+    r = rid[train[pos]]
+    a = kt[pos - 1]
+    b = kt[pos + 1]
+    before = csr_matrix((np.ones(int((a >= 0).sum())), (r[a >= 0], a[a >= 0])), shape=(R, Ck))
+    after = csr_matrix((np.ones(int((b >= 0).sum())), (r[b >= 0], b[b >= 0])), shape=(R, Ck))
+    # what the ending says: spellings with the same endings share one answer
+    seen = {}
+    eid = np.empty(R, dtype=np.int64)
+    rowsE = []
+    for j, w in enumerate(rare):
+        key = tuple(endings(words[w]))
+        i = seen.get(key)
+        if i is None:
+            i = seen[key] = len(rowsE)
+            rowsE.append(end.logp(words[w]))
+        eid[j] = i
+    E = np.array(rowsE)
+    LT = np.ascontiguousarray(logL.T)
+    RT = np.ascontiguousarray(logR.T)
+    for s in range(0, R, rows):
+        lp = E[eid[s:s + rows]] + 0.5 * (before[s:s + rows] @ LT + after[s:s + rows] @ RT)   # neighbours of one word are not independent: half weight
+        full[rare[s:s + rows]] = np.argmax(lp, axis=1)
+
+
 # ---------------------------------------------------------------- the whole thing
 
-def learn(train, words, C=400, minc=10, singles=None, sweeps=8, seed=0, log=print, few=0):
+def learn(train, words, C=400, minc=10, singles=None, sweeps=8, seed=0, log=print, few=0, threads=0):
     """Returns kind (one per spelling in `words`), and a dict of what was measured.
 
-    few > 0: each sweep tries only the `few` likeliest kinds for a word (see candidates)."""
+    few > 0: each sweep tries only the `few` likeliest kinds for a word (see candidates).
+    threads > 0 (with few): the sweep runs on that many threads (see sweep_all)."""
     t0 = time.time()
     V = len(words)
     if singles is None:
@@ -385,7 +587,10 @@ def learn(train, words, C=400, minc=10, singles=None, sweeps=8, seed=0, log=prin
     for s in range(sweeps):
         if few > 0:
             cand = candidates(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, few)
-            moved = sweep_few(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, order, frozen, cand)
+            if threads > 0:
+                moved = sweep_all(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, n_known, cand, threads)
+            else:
+                moved = sweep_few(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, order, frozen, cand)
         else:
             moved = sweep(kind, C, sp, si, sc, pp, pi, pc, Nc, Nl, Nr, order, frozen)
         mi = (objective(Nc) + xlogx(N)) / N / np.log(2)
@@ -403,27 +608,30 @@ def learn(train, words, C=400, minc=10, singles=None, sweeps=8, seed=0, log=prin
     Ck = C - 1
     logR = np.log((Nc[:Ck, :Ck] + 0.5) / (Nc[:Ck, :Ck].sum(1, keepdims=True) + 0.5 * Ck))   # P(next kind | kind)
     logL = np.log((Nc[:Ck, :Ck].T + 0.5) / (Nc[:Ck, :Ck].sum(0)[:, None] + 0.5 * Ck))       # P(previous kind | kind)
-    rare_pos = np.nonzero(kt < 0)[0]
-    rare_pos = rare_pos[(rare_pos > 0) & (rare_pos < len(train) - 1)]
-    evid = {}
-    for p in rare_pos:
-        w = int(train[p])
-        e = evid.get(w)
-        if e is None:
-            e = evid[w] = np.zeros(Ck)
-        a, b = kt[p - 1], kt[p + 1]
-        if a >= 0:
-            e += logL[:, a]
-        if b >= 0:
-            e += logR[:, b]
-    for w in range(V):
-        if full[w] >= 0:
-            continue
-        lp = end.logp(words[w])
-        e = evid.get(w)
-        if e is not None:
-            lp = lp + 0.5 * e                          # neighbours of one word are not independent: half weight
-        full[w] = int(np.argmax(lp))
+    if few > 0:
+        rare_kinds(full, train, kt, words, end, logL, logR, Ck)
+    else:
+        rare_pos = np.nonzero(kt < 0)[0]
+        rare_pos = rare_pos[(rare_pos > 0) & (rare_pos < len(train) - 1)]
+        evid = {}
+        for p in rare_pos:
+            w = int(train[p])
+            e = evid.get(w)
+            if e is None:
+                e = evid[w] = np.zeros(Ck)
+            a, b = kt[p - 1], kt[p + 1]
+            if a >= 0:
+                e += logL[:, a]
+            if b >= 0:
+                e += logR[:, b]
+        for w in range(V):
+            if full[w] >= 0:
+                continue
+            lp = end.logp(words[w])
+            e = evid.get(w)
+            if e is not None:
+                lp = lp + 0.5 * e                          # neighbours of one word are not independent: half weight
+            full[w] = int(np.argmax(lp))
     info["seconds"] = time.time() - t0
     info["C"] = C - 1
     log("  kinds for all %d spellings, %.0f s" % (V, time.time() - t0))
