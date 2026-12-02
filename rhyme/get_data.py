@@ -28,12 +28,13 @@ def fetch(url, path):
 def main():
     os.makedirs(os.path.join(DATA, "blimp"), exist_ok=True)
     more = ("wikipedia2.txt", "wikipedia3.txt") if "big" in sys.argv[1:] else ()
-    for name in ("aochildes.txt", "wikipedia1.txt") + more:
+    corpora = ("aochildes.txt", "wikipedia1.txt") + more
+    for name in corpora:
         fetch(CORPORA + name, os.path.join(DATA, name))
     names = [l.strip() for l in open(os.path.join(DATA, "blimp_names.txt")) if l.strip()]
     for n in names:
         fetch(BLIMP + n + ".jsonl", os.path.join(DATA, "blimp", n + ".jsonl"))
-    print("data ready: 2 corpora, %d BLiMP paradigms" % len(names))
+    print("data ready: %d corpora, %d BLiMP paradigms" % (len(corpora), len(names)))
 
 
 if __name__ == "__main__":
