@@ -27,6 +27,27 @@ def frames(model, train, words, per=150, seed=0, log=print):
             log("%-5s %.2f  kind %+6.2f  word %+6.2f   %s  /  %s" % (gname, ok / len(pick), mk / len(pick), mw / len(pick), good, bad))
 
 
+def frames_plain(model, train, words, per=150, seed=0, log=print):
+    """As frames, for a model that only offers score_words (the transformer): the same nouns and adjectives."""
+    nouns = PR.number_nouns(train, words)
+    rng = np.random.RandomState(seed)
+    pool = [n for n in nouns if n[2] >= 30]
+    common = [n for n in nouns if n[2] >= 300]
+    pick = [pool[k] for k in rng.permutation(len(pool))[:per]]
+    for gname, fr in (("near", PR.NEAR), ("adj", PR.WITH_ADJ), ("far", PR.FAR)):
+        for good, bad in fr:
+            ok = 0; m = 0.0
+            for s, p, _ in pick:
+                o = common[rng.randint(len(common))]
+                a = PR.ADJ[rng.randint(len(PR.ADJ))]
+                f = dict(s=words[s], p=words[p], a=a, s2=words[o[0]], p2=words[o[1]])
+                g = model.score_words(["."] + good.format(**f).split()).sum()
+                b = model.score_words(["."] + bad.format(**f).split()).sum()
+                ok += g > b
+                m += g - b
+            log("%-5s %.2f  margin %+6.2f   %s  /  %s" % (gname, ok / len(pick), m / len(pick), good, bad))
+
+
 VT = ("found", "took", "bought", "broke", "made", "liked", "wanted", "brought", "lost", "kept", "used", "loved")
 MX = ("i know", "she knew", "he remembered", "they forgot", "we know", "he knows")
 GAP = (

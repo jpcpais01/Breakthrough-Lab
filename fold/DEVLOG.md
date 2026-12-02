@@ -457,3 +457,79 @@ point, about what the fitted far vote bought in minutes. Across the four follow-
 has moved with prediction at a steady rate, about 10 points per bit per kind
 (-0.06 bits: +0.7, -0.135: +1.35, -0.164: +1.7, -0.066: +0.5): nothing tried tonight moved
 grammar apart from prediction.
+
+**What the held-out numbers hide (`tests/alone_bits.py`), 11:57 UTC.** The transformer's
+held-out bits per word are measured with 64 or more pieces of earlier text in sight, across
+sentences. The counting models see four words back and the kinds stop at the sentence. On
+the exam every sentence stands alone. Read one sentence at a time:
+
+| | with the text before in sight | every sentence alone |
+|---|---|---|
+| kinds only | 7.452 | 7.464 |
+| transformer (the saved state after about 6 of 6.5 hours; 3,000 sentences) | 6.499 | 6.970 |
+
+So about half of the transformer's lead in prediction (0.47 of 0.95 bits) is reading across
+sentences, which the exam never asks for. Read alone it leads by about 0.5 bits per word, and
+by sentence length: 0.08 in sentences under five words (6.06 against 6.14), 0.34 at five to
+nine words, 0.5 at ten to nineteen, 0.8 and more beyond twenty. What its hours buy, as far
+as the exam can see, is the long sentence. Final numbers for the finished transformer are in
+the next entry.
+
+**A correction to my own summary.** "The exam moves only with prediction" is true inside the
+kinds family (look 12 note) and false across families: the exact-word 5-gram predicts better
+than kinds only (7.31 against 7.45 bits) and scores 5 points lower. Reading words through
+kinds is worth those 5 points at a loss in prediction. The right statement: once words are
+read through kinds, every further point came with a gain in prediction.
+
+**How far back the transformer needs to look (`tests/context_bits.py`, `tests/context_gain.py`),
+12:04 UTC.** Every held-out sentence read alone, each word guessed from at most K words
+before it. The saved transformer after about 6 of its 6.5 hours, 1,500 sentences, 13,965
+words (final numbers for the finished transformer in the next entry):
+
+| | all words | words past the fifth of their sentence |
+|---|---|---|
+| kinds only (looks 4 words back) | 7.452 | 7.922 |
+| product back-off (kinds up to 8 back vote), 400 sentences | 7.408 | 7.858 |
+| transformer, 4 words in sight | 7.299 | 7.739 |
+| transformer, 8 words in sight, 400 sentences | 7.149 | 7.481 |
+| transformer, the whole sentence in sight | 7.005 | 7.213 |
+
+(On the 400-sentence sample: 1 word 8.32, 2 words 7.70, 4 words 7.34, 8 words 7.15, whole
+sentence 7.03; kinds only 7.47.)
+
+Given the same four words, twelve core-hours of transformer lead ninety seconds of counting
+by 0.15 bits per word. The rest of its lead inside the sentence (0.3 bits, 0.53 on the later
+words) is looking further back, and it is not mostly grammar:
+
+- 33% of that gain sits on the 13% of later words that already stood earlier in the same
+  sentence, more than four words back (5.2 bits down to 3.9). A repeated word.
+- 32% on content nouns (12.8 to 11.9 bits), 10% on adjectives and the like: words that go
+  with earlier words.
+- 13% on the closing mark (2.7 to 2.1 bits): whether the sentence opened as a question.
+- Function words gain little (prepositions 0.16 bits, determiners 0.15).
+
+All three can be counted (a cache, pairs of words, a vote from the opening word), and all
+three are known since the early 1990s (Kuhn and De Mori 1990; Lau, Rosenfeld and Roukos
+1993). I did not build them: they would move prediction, and nothing in them touches the
+places where the exam is lost.
+
+**How far counting gets on prediction when it may look back too (`tests/cache_bits.py`),
+12:07 UTC.** Not an exam matter: on the exam every sentence stands alone. A cache inside the
+kind (Kuhn and De Mori 1990): the next kind is guessed as before, and inside the kind a word
+said in the last N words gets a share, (times the word was said) / (times its kind was
+said). One mixing number per coarse group of kinds, 16 numbers, set by counting on the first
+half of the held-out text and judged on the second half. Bits per word, text in sight:
+
+| | second half of the held-out text |
+|---|---|
+| kinds only | 7.422 |
+| kinds only + cache of the last 50 / 200 / 1000 / 5000 words | 7.227 / 7.177 / 7.169 / 7.212 |
+| kinds only + cache of the sentence so far | 7.369 |
+| product back-off | 7.356 |
+| product back-off + cache of the last 1000 words | 7.103 |
+| transformer, 64 to 128 pieces in sight (whole held-out text, near the end of training) | 6.50 |
+
+A quarter of a bit for two seconds of counting, about half of what the transformer gets from
+reading across sentences. Counting with kinds, the product and the cache stands at 7.10; the
+transformer passes that after about 105 of its 390 minutes (210 core-minutes against about
+1.7), and ends 0.6 bits lower.

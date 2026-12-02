@@ -21,9 +21,15 @@ The write-up: https://claude.ai/artifact/9nxhUyMgvQYR7LzCt5D2NX
 Folding is worth 0.2 points; the rules asked for 2. **Folding is dead.** What is
 left, kinds only, is a class-based n-gram (Brown et al. 1992).
 
-Two explorations after the verdict, on the dev half (`DEVLOG.md`, last sections):
-far words voting by counting (`far.py`, +0.7, dropped) and a small trained
-correction on top of the counted model (`rest.py`).
+Four explorations after the verdict, each with the line 60.5 on the dev half written
+first, none met (`DEVLOG.md`, last sections; kinds only is 58.5 there):
+
+| | what | trained | BLiMP dev | processor time |
+|---|---|---|---|---|
+| `far.py` | far kinds vote, fitted by rounds of counting | no | 59.2 | 4.5 core-minutes |
+| `veto.py` | a kind expected often and never seen loses its share | no | not looked at | 1.5 |
+| `product.py` | the kind a back-off drops keeps a vote that multiplies | no | 59.0 | 1.6 |
+| `rest.py` | a small network learns what counting leaves over | yes | 59.9, 60.2 | 15, 35 |
 
 ## Run it
 
@@ -35,8 +41,11 @@ python fold.py --fold learn --half both --tag learn           # Fold, learning i
 python fold.py --fold final/rules.npy --half both --tag final # Fold with the folds of the final exam
 python gpt.py train --hours 6.5 --tag main                    # the transformer contestant, 2 cores
 python tests/gpt_exam.py main test                            # its score on the test half
-python far.py --alpha 30 --half dev                           # exploration 1
-python rest.py --minutes 5 --half dev                         # exploration 2
+python far.py --alpha 30 --half dev                           # far words vote
+python rest.py --minutes 15 --layers 2 --drop 0.25 --half dev # count the floor, learn the rest
+python tests/product_look.py p1 2 0.4 8 0.3                   # product back-off
+python tests/alone_bits.py kinds                              # bits per word, every sentence read alone
+python tests/alone_bits.py gpt main                           # the same for the transformer
 ```
 
 `final/fold_final.npz` holds the frozen rule table and the kinds
@@ -54,7 +63,7 @@ writes the table as `fold.py` reads it). Results land in `runs/*.json`.
 | `chain.py` | counting on what the reader shows (Kneser-Ney over chains of views) |
 | `fold.py` | the model, the exams, the command line |
 | `gpt.py` | the transformer contestant |
-| `far.py`, `rest.py` | the two explorations after the verdict |
+| `far.py`, `veto.py`, `product.py`, `rest.py` | the four explorations after the verdict |
 | `probe.py`, `tests/frames.py` | home-made probes, so that BLiMP dev is looked at rarely |
 | `tests/` | the diagnostics used during the night |
 | `final/` | frozen rules and kinds, and the logs of the final exam, the search and the transformer |
