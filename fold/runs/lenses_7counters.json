@@ -1,0 +1,343 @@
+{
+ "steps": [
+  {
+   "counters": [
+    "near:400",
+    "near:200"
+   ],
+   "mixture": 0.5978507462686568,
+   "product": 0.5926567164179104,
+   "bits": 7.363784283929386
+  },
+  {
+   "counters": [
+    "near:400",
+    "near:200",
+    "near:300"
+   ],
+   "mixture": 0.6008358208955225,
+   "product": 0.5946865671641791,
+   "bits": 7.3360804603337835
+  },
+  {
+   "counters": [
+    "near:400",
+    "near:200",
+    "near:300",
+    "skip1:400"
+   ],
+   "mixture": 0.5966567164179104,
+   "product": 0.5922686567164179,
+   "bits": 7.292843710725928
+  },
+  {
+   "counters": [
+    "near:400",
+    "near:200",
+    "near:300",
+    "skip1:400",
+    "sent:400"
+   ],
+   "mixture": 0.5891940298507462,
+   "product": 0.584865671641791,
+   "bits": 7.283705162277278
+  },
+  {
+   "counters": [
+    "near:400",
+    "near:200",
+    "near:300",
+    "skip1:400",
+    "sent:400",
+    "skip2:400"
+   ],
+   "mixture": 0.5858208955223881,
+   "product": 0.579044776119403,
+   "bits": 7.27492275317439
+  },
+  {
+   "counters": [
+    "near:400",
+    "near:200",
+    "near:300",
+    "skip1:400",
+    "sent:400",
+    "skip2:400",
+    "skip1:200"
+   ],
+   "mixture": 0.5871641791044777,
+   "product": 0.5797014925373135,
+   "bits": 7.2669581831608125
+  }
+ ],
+ "families": {
+  "adjunct_island": {
+   "three": 0.638,
+   "all": 0.686
+  },
+  "anaphor_gender_agreement": {
+   "three": 0.416,
+   "all": 0.418
+  },
+  "anaphor_number_agreement": {
+   "three": 0.452,
+   "all": 0.49
+  },
+  "animate_subject_passive": {
+   "three": 0.552,
+   "all": 0.526
+  },
+  "animate_subject_trans": {
+   "three": 0.75,
+   "all": 0.758
+  },
+  "causative": {
+   "three": 0.498,
+   "all": 0.442
+  },
+  "complex_NP_island": {
+   "three": 0.458,
+   "all": 0.47
+  },
+  "coordinate_structure_constraint_complex_left_branch": {
+   "three": 0.202,
+   "all": 0.18
+  },
+  "coordinate_structure_constraint_object_extraction": {
+   "three": 0.512,
+   "all": 0.504
+  },
+  "determiner_noun_agreement_1": {
+   "three": 0.922,
+   "all": 0.856
+  },
+  "determiner_noun_agreement_2": {
+   "three": 0.862,
+   "all": 0.812
+  },
+  "determiner_noun_agreement_irregular_1": {
+   "three": 0.912,
+   "all": 0.848
+  },
+  "determiner_noun_agreement_irregular_2": {
+   "three": 0.89,
+   "all": 0.85
+  },
+  "determiner_noun_agreement_with_adj_2": {
+   "three": 0.618,
+   "all": 0.59
+  },
+  "determiner_noun_agreement_with_adj_irregular_1": {
+   "three": 0.64,
+   "all": 0.628
+  },
+  "determiner_noun_agreement_with_adj_irregular_2": {
+   "three": 0.642,
+   "all": 0.64
+  },
+  "determiner_noun_agreement_with_adjective_1": {
+   "three": 0.638,
+   "all": 0.628
+  },
+  "distractor_agreement_relational_noun": {
+   "three": 0.41,
+   "all": 0.42
+  },
+  "distractor_agreement_relative_clause": {
+   "three": 0.348,
+   "all": 0.372
+  },
+  "drop_argument": {
+   "three": 0.738,
+   "all": 0.74
+  },
+  "ellipsis_n_bar_1": {
+   "three": 0.43,
+   "all": 0.408
+  },
+  "ellipsis_n_bar_2": {
+   "three": 0.388,
+   "all": 0.36
+  },
+  "existential_there_object_raising": {
+   "three": 0.724,
+   "all": 0.718
+  },
+  "existential_there_quantifiers_1": {
+   "three": 0.99,
+   "all": 0.984
+  },
+  "existential_there_quantifiers_2": {
+   "three": 0.328,
+   "all": 0.28
+  },
+  "existential_there_subject_raising": {
+   "three": 0.618,
+   "all": 0.624
+  },
+  "expletive_it_object_raising": {
+   "three": 0.682,
+   "all": 0.67
+  },
+  "inchoative": {
+   "three": 0.414,
+   "all": 0.42
+  },
+  "intransitive": {
+   "three": 0.568,
+   "all": 0.556
+  },
+  "irregular_past_participle_adjectives": {
+   "three": 0.86,
+   "all": 0.84
+  },
+  "irregular_past_participle_verbs": {
+   "three": 0.794,
+   "all": 0.778
+  },
+  "irregular_plural_subject_verb_agreement_1": {
+   "three": 0.718,
+   "all": 0.678
+  },
+  "irregular_plural_subject_verb_agreement_2": {
+   "three": 0.744,
+   "all": 0.724
+  },
+  "left_branch_island_echo_question": {
+   "three": 0.692,
+   "all": 0.642
+  },
+  "left_branch_island_simple_question": {
+   "three": 0.386,
+   "all": 0.326
+  },
+  "matrix_question_npi_licensor_present": {
+   "three": 0.062,
+   "all": 0.058
+  },
+  "npi_present_1": {
+   "three": 0.354,
+   "all": 0.38
+  },
+  "npi_present_2": {
+   "three": 0.384,
+   "all": 0.388
+  },
+  "only_npi_licensor_present": {
+   "three": 0.552,
+   "all": 0.328
+  },
+  "only_npi_scope": {
+   "three": 0.538,
+   "all": 0.502
+  },
+  "passive_1": {
+   "three": 0.756,
+   "all": 0.738
+  },
+  "passive_2": {
+   "three": 0.724,
+   "all": 0.714
+  },
+  "principle_A_c_command": {
+   "three": 0.446,
+   "all": 0.48
+  },
+  "principle_A_case_1": {
+   "three": 1.0,
+   "all": 0.998
+  },
+  "principle_A_case_2": {
+   "three": 0.398,
+   "all": 0.442
+  },
+  "principle_A_domain_1": {
+   "three": 0.938,
+   "all": 0.984
+  },
+  "principle_A_domain_2": {
+   "three": 0.562,
+   "all": 0.576
+  },
+  "principle_A_domain_3": {
+   "three": 0.458,
+   "all": 0.452
+  },
+  "principle_A_reconstruction": {
+   "three": 0.426,
+   "all": 0.4
+  },
+  "regular_plural_subject_verb_agreement_1": {
+   "three": 0.768,
+   "all": 0.758
+  },
+  "regular_plural_subject_verb_agreement_2": {
+   "three": 0.708,
+   "all": 0.644
+  },
+  "sentential_negation_npi_licensor_present": {
+   "three": 0.994,
+   "all": 0.992
+  },
+  "sentential_negation_npi_scope": {
+   "three": 0.262,
+   "all": 0.282
+  },
+  "sentential_subject_island": {
+   "three": 0.36,
+   "all": 0.382
+  },
+  "superlative_quantifiers_1": {
+   "three": 0.602,
+   "all": 0.492
+  },
+  "superlative_quantifiers_2": {
+   "three": 0.7,
+   "all": 0.678
+  },
+  "tough_vs_raising_1": {
+   "three": 0.314,
+   "all": 0.294
+  },
+  "tough_vs_raising_2": {
+   "three": 0.754,
+   "all": 0.788
+  },
+  "transitive": {
+   "three": 0.58,
+   "all": 0.56
+  },
+  "wh_island": {
+   "three": 0.648,
+   "all": 0.626
+  },
+  "wh_questions_object_gap": {
+   "three": 0.66,
+   "all": 0.666
+  },
+  "wh_questions_subject_gap": {
+   "three": 0.92,
+   "all": 0.912
+  },
+  "wh_questions_subject_gap_long_distance": {
+   "three": 0.94,
+   "all": 0.928
+  },
+  "wh_vs_that_no_gap": {
+   "three": 0.932,
+   "all": 0.94
+  },
+  "wh_vs_that_no_gap_long_distance": {
+   "three": 0.936,
+   "all": 0.936
+  },
+  "wh_vs_that_with_gap": {
+   "three": 0.078,
+   "all": 0.082
+  },
+  "wh_vs_that_with_gap_long_distance": {
+   "three": 0.068,
+   "all": 0.074
+  }
+ }
+}

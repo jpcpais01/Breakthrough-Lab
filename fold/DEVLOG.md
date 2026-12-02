@@ -1376,3 +1376,75 @@ text in front of him (an 80 GB card, the code as it is, 250M words, about an hou
 His third point, several counters that look in different ways, together: the race counter
 is three of one way. One at a time the other ways gave 0 to +1. Together they have never
 been run. That test starts now on this machine.
+
+## João's idea: several counters that each look in a different way, together (written 20:07 UTC, before any number)
+
+The race counter is three counters that differ only in how many kinds they have. All
+three sort words by the same company: the words right next to a word. On 9.8M words they
+score 60.08 together, and three more of the same (100, 600, 800 kinds) leave it at 59.91
+(`tests/many.py`, from the saved runs). More of the same way is flat.
+
+João's question (19:59): what if several counters run in parallel "in different
+dimensions"? The fair reading that costs no new machinery: the same counter, but the
+words are sorted into kinds by a **different company** each time.
+- skip one: the words two away on each side;
+- sentence: the other words of the same sentence, wherever they stand;
+- skip two: the words three away.
+Each then counts as before (the next kind from the four kinds before, the word inside its
+kind from the exact words before) and all are mixed word by word, as the three are now.
+Why it could work where more of the same does not: "herself" and "themselves" are one
+kind by their neighbours, so those counters decide between them on exact words alone. By
+the word two away ("she ... herself", "they ... themselves") they may be two kinds, and
+then that counter's four kinds of context get a say.
+
+How the kinds are made: the sorting code is unchanged; it is fed the text re-ordered so
+that the pairs it sees are the pairs of that way (every second word; every third word;
+each sentence shuffled). `tests/lenses.py`.
+
+Order fixed now: 400, 200, 300 by neighbours (the race counter), then skip one with 400
+kinds, sentence with 400, skip two with 400, skip one with 200. Seven in all.
+
+Line: **all seven reach 62.1 on the open half (+2.0 over the three).** Under 61.1 (+1.0)
+the idea does not pay in this form. In between I say so. I also give the product (the
+average of the logarithms) beside the mixture, as `many.py` does, but the mixture is the
+judged one.
+
+What I expect: 60.9, anaphor number at 55.
+
+**Result (20:15 UTC): line not met. The seven score 58.72, under the three alone (60.08).**
+My expectation (60.9, anaphor number 55) was wrong on both counts.
+
+| counters, added in the fixed order | open half | bits per word |
+|---|---|---|
+| 400 + 200 + 300 by neighbours | 60.08 | 7.336 |
+| + skip one, 400 | 59.67 | 7.293 |
+| + sentence, 400 | 58.92 | 7.284 |
+| + skip two, 400 | 58.58 | 7.275 |
+| + skip one, 200 (all seven) | **58.72** | 7.267 |
+
+Alone: skip one 57.43 (400) and 57.57 (200), skip two 54.99, sentence 54.59, against
+58.51 to 59.48 for the three by neighbours. Product instead of mixture: 57.97. Weights
+fitted on half the held-out text instead of equal weights (a check made after the look,
+it does not move the line): 58.98 for the seven, 60.01 for the three.
+
+What happened:
+- The new ways do sort the far-word pairs apart: herself/themselves, herself/himself,
+  ever/often and only/even are two kinds each under every new way.
+- Prediction got better with every counter added (7.336 to 7.267 bits per word) while
+  the exam fell. This is the lesson of the Fold night again: likelihood and minimal
+  pairs come apart across kinds of evidence.
+- Families that need a far word went up 3 to 5 points (anaphor number 45.2 to 49.0,
+  c-command 44.6 to 48.0, principle A case 2 39.8 to 44.2, adjunct island 63.8 to 68.6).
+  Families decided by the word next door went down 4 to 22 (determiner and noun 92.2 to
+  85.6, regular plural subject and verb 70.8 to 64.4, superlative quantifiers 60.2 to
+  49.2, only as licensor 55.2 to 32.8). A counter that sorts words by far company is
+  blunt about near company, and the mixture lets it vote on everything.
+- Each new counter still looks only at the four places before the word. The way of
+  sorting changed; how far the counter sees did not.
+
+Reading: several counters "in different dimensions" bring a little of what is missing
+and lose more of what was there, when they are mixed with equal say on every word. Same
+shape as the pair with the transformer (`RACE.md`). What is not tested: a way to let
+each counter speak only where it knows better. With the answers in hand, the best
+counter per family would be the ceiling to look at before building that.
+Cost of the test: about 7 minutes of processor time for the four new counters.

@@ -418,7 +418,7 @@ WITNESSES = (                                                    # the older set
 
 
 class Fold:
-    def __init__(self, train, words, C=400, rules=None, log=print, witnesses=None, bits_k=26, mode=5, trust=0.5, search=None):
+    def __init__(self, train, words, C=400, rules=None, log=print, witnesses=None, bits_k=26, mode=5, trust=0.5, search=None, kind=None):
         """rules: None = no folding; an array = the rule table T[A, B] -> Z (or -1); 'learn' = earn them now."""
         t0 = time.time()
         self.log = log
@@ -428,7 +428,9 @@ class Fold:
         n = len(train)
         cache = os.path.join(D.DATA, "kinds_%d_%d.npy" % (n, C))
         self.kinfo = {}
-        if os.path.exists(cache):
+        if kind is not None:                       # kinds made elsewhere (tests/lenses.py): one per spelling
+            kind = np.asarray(kind)
+        elif os.path.exists(cache):
             kind = np.load(cache)
         else:
             kind, _, self.kinfo = K.learn(train, words, C=C, log=log)
