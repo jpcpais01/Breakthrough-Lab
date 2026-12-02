@@ -31,6 +31,12 @@ first, none met (`DEVLOG.md`, last sections; kinds only is 58.5 there):
 | `product.py` | the kind a back-off drops keeps a vote that multiplies | no | 59.0 | 1.6 |
 | `rest.py` | a small network learns what counting leaves over | yes | 59.9, 60.2 | 15, 35 |
 
+A fifth, after all 12 looks were used, so judged on held-out text and the home-made probes
+only: `ratio.py`, a chain of ratios (every longer context multiplies the guess of the shorter
+one). It predicts better than every other counting model of the night, 7.31 bits per word
+against 7.45 for kinds only, for 3 more seconds of counting, and with the cache 7.06, where
+the transformer arrives after about 230 core-minutes. The grammar probes do not move.
+
 ## Run it
 
 ```
@@ -44,6 +50,7 @@ python tests/gpt_exam.py main test                            # its score on the
 python far.py --alpha 30 --half dev                           # far words vote
 python rest.py --minutes 15 --layers 2 --drop 0.25 --half dev # count the floor, learn the rest
 python tests/product_look.py p1 2 0.4 8 0.3                   # product back-off
+python tests/ratio_bits.py 2,2,0.5,0.3,0.3 1000               # chain of ratios: bits per word, with a cache, read alone
 python tests/alone_bits.py kinds                              # bits per word, every sentence read alone
 python tests/alone_bits.py gpt main                           # the same for the transformer
 ```
@@ -64,6 +71,7 @@ writes the table as `fold.py` reads it). Results land in `runs/*.json`.
 | `fold.py` | the model, the exams, the command line |
 | `gpt.py` | the transformer contestant |
 | `far.py`, `veto.py`, `product.py`, `rest.py` | the four explorations after the verdict |
+| `ratio.py` | the chain of ratios (no exam look) |
 | `probe.py`, `tests/frames.py` | home-made probes, so that BLiMP dev is looked at rarely |
 | `tests/` | the diagnostics used during the night |
 | `final/` | frozen rules and kinds, and the logs of the final exam, the search and the transformer |

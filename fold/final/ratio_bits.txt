@@ -1,0 +1,9 @@
+kinds and their counts: 18 s; the chain's own counting: 2.7 s
+kinds only: 7.4523 bits per word on the held-out text (5.4758 per kind, 1.9766 inside the kind), 7.4221 on its second half | 0 s
+   + cache of the last 1000 words: 7.1692 bits per word on the second half (7.2293 on the first, where the 16 numbers were set)
+   + cache of the sentence so far: 7.3689 bits per word on the second half (7.4342 on the first, where the 16 numbers were set)
+chain of ratios: 7.3119 bits per word on the held-out text (5.3354 per kind, 1.9766 inside the kind), 7.2811 on its second half | 11 s
+   + cache of the last 1000 words: 7.0282 bits per word on the second half (7.0895 on the first, where the 16 numbers were set)
+   + cache of the sentence so far: 7.2279 bits per word on the second half (7.2944 on the first, where the 16 numbers were set)
+kinds only, every sentence read alone: 7.4636 bits per word
+chain of ratios, every sentence read alone: 7.3248 bits per word

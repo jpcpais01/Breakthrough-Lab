@@ -1,0 +1,12 @@
+kinds only: 5.4866 bits per kind | probe 0.584 | near 0.91  adj 0.62  far 0.22 | far by noun: rare 0.21 mid 0.21 common 0.23
+counted in 3 s
+a 2 a_pair 2 w2 1 w34 1 wfar 0.5: 5.4719 bits per kind | probe 0.617 | near 0.87  adj 0.66  far 0.31 | far by noun: rare 0.27 mid 0.29 common 0.38 | 9 s
+    gap mean 0.493
+a 2 a_pair 2 w2 1 w34 0.5 wfar 0.3: 5.3623 bits per kind | probe 0.587 | near 0.87  adj 0.67  far 0.21 | far by noun: rare 0.21 mid 0.19 common 0.24 | 8 s
+    gap mean 0.508
+a 5 a_pair 2 w2 1 w34 0.5 wfar 0.3: 5.3880 bits per kind | probe 0.573 | near 0.87  adj 0.65  far 0.20 | far by noun: rare 0.19 mid 0.17 common 0.23 | 8 s
+    gap mean 0.515
+a 1 a_pair 2 w2 1 w34 0.5 wfar 0.3: 5.3728 bits per kind | probe 0.598 | near 0.86  adj 0.68  far 0.25 | far by noun: rare 0.24 mid 0.23 common 0.28 | 9 s
+    gap mean 0.500
+a 2 a_pair 2 w2 0 w34 0 wfar 0: 5.4518 bits per kind | probe 0.535 | near 0.87  adj 0.54  far 0.19 | far by noun: rare 0.19 mid 0.17 common 0.21 | 5 s
+    gap mean 0.500

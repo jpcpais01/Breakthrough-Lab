@@ -585,3 +585,70 @@ Of the gain beyond four words, 32% sits on words already said earlier in the sen
   exam its 5.3 points are spread over 29 families, with agreement across one adjective the
   largest block.
 - All 12 looks at the dev half are used, and the test half was scored once per contestant.
+
+
+## After the end: a chain of ratios (exploration 5, no exam look)
+
+**Plan, written before the first run (12:50 UTC).** The product back-off (exploration 3)
+was half a product: Kneser-Ney mixing stayed underneath, and the votes sat on top. Full
+votes were good for the probes and bad for prediction. The question: does counting by
+products all the way down give both? One rule at every level:
+
+    ratio = (seen + a * prior) / (expected + a)
+
+seen = how often kind k came after this context; expected = sightings of the context times
+the guess of the shorter context; prior = the pair vote of the kind that the longer context
+adds, measured against the coarse group of the nearest kind (the same rule with prior 1,
+raised to a weight). Context never seen: the prior votes. Expected often, never seen: the
+ratio falls toward zero. Kinds five to eight back only vote. Each level is scaled to sum to
+one. Nothing is trained; `ratio.py`, 2.7 s of counting on top of the kinds.
+
+No look at the exam is left, so it is judged on held-out bits and the probes only. What
+would count as worth a note to João: bits no worse than kinds only AND the adjective probe
+at 0.75 or more.
+
+**Result (`tests/ratio_test.py`, `tests/ratio_tune.py`, `tests/ratio_bits.py`).** Half of
+it came. Bits per kind on the second half of the held-out text, with the probes:
+
+| setting (a, a of the pairs, weight two back, three and four back, five to eight) | bits per kind | near | adj | far | holes |
+|---|---|---|---|---|---|
+| kinds only (Kneser-Ney) | 5.487 | 0.91 | 0.62 | 0.22 | 0.49 |
+| product back-off as looked at | 5.421 | | 0.67 | 0.26 | |
+| chain, no votes (2, 2, 0, 0, 0) | 5.452 | 0.87 | 0.54 | 0.19 | 0.50 |
+| chain, first guess (2, 2, 1, 0.5, 0.3) | 5.362 | 0.87 | 0.67 | 0.21 | 0.51 |
+| chain, best on the first half (2, 2, 0.5, 0.3, 0.3) | 5.346 | 0.88 | 0.62 | 0.21 | 0.51 |
+| chain, full votes (2, 2, 1, 1, 0.5) | 5.472 | 0.87 | 0.66 | 0.31 | 0.49 |
+| chain, full votes to eight back (2, 2, 1, 1, 1) | 5.626 | 0.87 | 0.66 | 0.32 | 0.50 |
+
+The settings were picked on the first half of the held-out text (83 settings, flat near the
+best: 5.325 to 5.331 on the first half for the twelve best) and reported on the second.
+
+In bits per word, whole held-out text: kinds only 7.452, product back-off 7.386, chain of
+ratios 7.312 (the exact-word 5-gram: 7.31). Every sentence read alone: 7.325 (kinds only
+7.464, the transformer 6.989). With the cache inside the kind (last 1,000 words), second
+half: 7.028 (kinds only 7.169); first half 7.090, so about 7.06 on the whole text. The
+transformer's curve passes 7.06 after about 114 of its 405 minutes, 229 core-minutes;
+kinds, chain and cache together are about 1.6 core-minutes. In prediction, counting now
+matches the transformer's first 3.8 core-hours, a ratio near 140; at 7.45 it was near 80.
+The transformer then goes on to 6.49.
+
+**What it says.**
+- Products all the way down predict better than the mixture: the chain with no votes at
+  all already beats Kneser-Ney on kinds (5.452 against 5.487), and the votes add 0.11 more.
+- The grammar did not come. The setting that predicts best leaves every probe where kinds
+  only left it (adj 0.62, far 0.21). Full votes lift far agreement to 0.31 and the
+  adjective probe to 0.66 and cost 0.13 to 0.28 bits per kind. The line for a note (adj
+  0.75 with bits no worse) is not met.
+- The votes want weights well under one for prediction (0.5, 0.3, 0.3): far kinds say
+  overlapping things, and a plain product counts them twice. A fit that removes the
+  overlap is iterative scaling, which exploration 1 (`far.py`) did, for 59.2.
+- Prediction improved by 0.14 bits per word and the probes stood still. With the
+  exact-word 5-gram (better prediction than kinds only, 5 points lower on the exam) it is
+  the second case tonight where a different kind of evidence moves bits without moving
+  grammar. Inside the mixture family the two had moved together. The verdict of the night
+  is unchanged, and no exam was looked at.
+- Relatives I know of: (seen + a) / (expected + a) is the gamma-Poisson shrinker
+  (DuMouchel 1999); correcting a lower-order model by ratios of seen to expected counts is
+  minimum discrimination information adaptation (Della Pietra et al. 1992) and one pass of
+  iterative scaling for a maximum entropy model (Rosenfeld 1996); Model M (Chen 2009) is
+  the trained version over kinds. Nothing here is new as a method.

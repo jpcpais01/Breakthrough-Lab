@@ -1,0 +1,87 @@
+kinds only: first half 5.4649, second half 5.4866 bits per kind
+a 1 a_pair 2 w2 0.7 w34 0.3 wfar 0.2: first half 5.3411, second half 5.3602 *
+a 1 a_pair 2 w2 0.7 w34 0.3 wfar 0.3: first half 5.3374, second half 5.3576 *
+a 1 a_pair 2 w2 0.7 w34 0.3 wfar 0.4: first half 5.3402, second half 5.3617
+a 1 a_pair 2 w2 0.7 w34 0.5 wfar 0.2: first half 5.3403, second half 5.3608
+a 1 a_pair 2 w2 0.7 w34 0.5 wfar 0.3: first half 5.3390, second half 5.3605
+a 1 a_pair 2 w2 0.7 w34 0.5 wfar 0.4: first half 5.3438, second half 5.3667
+a 1 a_pair 2 w2 0.7 w34 0.7 wfar 0.2: first half 5.3548, second half 5.3769
+a 1 a_pair 2 w2 0.7 w34 0.7 wfar 0.3: first half 5.3555, second half 5.3787
+a 1 a_pair 2 w2 0.7 w34 0.7 wfar 0.4: first half 5.3621, second half 5.3868
+a 1 a_pair 2 w2 1 w34 0.3 wfar 0.2: first half 5.3515, second half 5.3708
+a 1 a_pair 2 w2 1 w34 0.3 wfar 0.3: first half 5.3482, second half 5.3686
+a 1 a_pair 2 w2 1 w34 0.3 wfar 0.4: first half 5.3514, second half 5.3730
+a 1 a_pair 2 w2 1 w34 0.5 wfar 0.2: first half 5.3520, second half 5.3727
+a 1 a_pair 2 w2 1 w34 0.5 wfar 0.3: first half 5.3510, second half 5.3728
+a 1 a_pair 2 w2 1 w34 0.5 wfar 0.4: first half 5.3561, second half 5.3793
+a 1 a_pair 2 w2 1 w34 0.7 wfar 0.2: first half 5.3678, second half 5.3900
+a 1 a_pair 2 w2 1 w34 0.7 wfar 0.3: first half 5.3687, second half 5.3922
+a 1 a_pair 2 w2 1 w34 0.7 wfar 0.4: first half 5.3756, second half 5.4005
+a 1.5 a_pair 2 w2 0.7 w34 0.3 wfar 0.2: first half 5.3312, second half 5.3505 *
+a 1.5 a_pair 2 w2 0.7 w34 0.3 wfar 0.3: first half 5.3272, second half 5.3476 *
+a 1.5 a_pair 2 w2 0.7 w34 0.3 wfar 0.4: first half 5.3297, second half 5.3515
+a 1.5 a_pair 2 w2 0.7 w34 0.5 wfar 0.2: first half 5.3300, second half 5.3508
+a 1.5 a_pair 2 w2 0.7 w34 0.5 wfar 0.3: first half 5.3284, second half 5.3504
+a 1.5 a_pair 2 w2 0.7 w34 0.5 wfar 0.4: first half 5.3330, second half 5.3564
+a 1.5 a_pair 2 w2 0.7 w34 0.7 wfar 0.2: first half 5.3449, second half 5.3674
+a 1.5 a_pair 2 w2 0.7 w34 0.7 wfar 0.3: first half 5.3454, second half 5.3692
+a 1.5 a_pair 2 w2 0.7 w34 0.7 wfar 0.4: first half 5.3520, second half 5.3772
+a 1.5 a_pair 2 w2 1 w34 0.3 wfar 0.2: first half 5.3415, second half 5.3610
+a 1.5 a_pair 2 w2 1 w34 0.3 wfar 0.3: first half 5.3379, second half 5.3585
+a 1.5 a_pair 2 w2 1 w34 0.3 wfar 0.4: first half 5.3408, second half 5.3628
+a 1.5 a_pair 2 w2 1 w34 0.5 wfar 0.2: first half 5.3418, second half 5.3628
+a 1.5 a_pair 2 w2 1 w34 0.5 wfar 0.3: first half 5.3407, second half 5.3628
+a 1.5 a_pair 2 w2 1 w34 0.5 wfar 0.4: first half 5.3457, second half 5.3692
+a 1.5 a_pair 2 w2 1 w34 0.7 wfar 0.2: first half 5.3582, second half 5.3809
+a 1.5 a_pair 2 w2 1 w34 0.7 wfar 0.3: first half 5.3591, second half 5.3831
+a 1.5 a_pair 2 w2 1 w34 0.7 wfar 0.4: first half 5.3660, second half 5.3914
+a 2 a_pair 2 w2 0.7 w34 0.3 wfar 0.2: first half 5.3310, second half 5.3505
+a 2 a_pair 2 w2 0.7 w34 0.3 wfar 0.3: first half 5.3267, second half 5.3473 *
+a 2 a_pair 2 w2 0.7 w34 0.3 wfar 0.4: first half 5.3289, second half 5.3509
+a 2 a_pair 2 w2 0.7 w34 0.5 wfar 0.2: first half 5.3293, second half 5.3504
+a 2 a_pair 2 w2 0.7 w34 0.5 wfar 0.3: first half 5.3275, second half 5.3497
+a 2 a_pair 2 w2 0.7 w34 0.5 wfar 0.4: first half 5.3320, second half 5.3557
+a 2 a_pair 2 w2 0.7 w34 0.7 wfar 0.2: first half 5.3444, second half 5.3672
+a 2 a_pair 2 w2 0.7 w34 0.7 wfar 0.3: first half 5.3448, second half 5.3689
+a 2 a_pair 2 w2 0.7 w34 0.7 wfar 0.4: first half 5.3512, second half 5.3769
+a 2 a_pair 2 w2 1 w34 0.3 wfar 0.2: first half 5.3411, second half 5.3608
+a 2 a_pair 2 w2 1 w34 0.3 wfar 0.3: first half 5.3373, second half 5.3581
+a 2 a_pair 2 w2 1 w34 0.3 wfar 0.4: first half 5.3400, second half 5.3622
+a 2 a_pair 2 w2 1 w34 0.5 wfar 0.2: first half 5.3412, second half 5.3625
+a 2 a_pair 2 w2 1 w34 0.5 wfar 0.3: first half 5.3399, second half 5.3623
+a 2 a_pair 2 w2 1 w34 0.5 wfar 0.4: first half 5.3448, second half 5.3687
+a 2 a_pair 2 w2 1 w34 0.7 wfar 0.2: first half 5.3579, second half 5.3810
+a 2 a_pair 2 w2 1 w34 0.7 wfar 0.3: first half 5.3587, second half 5.3831
+a 2 a_pair 2 w2 1 w34 0.7 wfar 0.4: first half 5.3656, second half 5.3914
+a 3 a_pair 2 w2 0.7 w34 0.3 wfar 0.2: first half 5.3384, second half 5.3582
+a 3 a_pair 2 w2 0.7 w34 0.3 wfar 0.3: first half 5.3336, second half 5.3546
+a 3 a_pair 2 w2 0.7 w34 0.3 wfar 0.4: first half 5.3355, second half 5.3579
+a 3 a_pair 2 w2 0.7 w34 0.5 wfar 0.2: first half 5.3359, second half 5.3573
+a 3 a_pair 2 w2 0.7 w34 0.5 wfar 0.3: first half 5.3337, second half 5.3564
+a 3 a_pair 2 w2 0.7 w34 0.5 wfar 0.4: first half 5.3379, second half 5.3621
+a 3 a_pair 2 w2 0.7 w34 0.7 wfar 0.2: first half 5.3510, second half 5.3743
+a 3 a_pair 2 w2 0.7 w34 0.7 wfar 0.3: first half 5.3511, second half 5.3758
+a 3 a_pair 2 w2 0.7 w34 0.7 wfar 0.4: first half 5.3574, second half 5.3837
+a 3 a_pair 2 w2 1 w34 0.3 wfar 0.2: first half 5.3482, second half 5.3682
+a 3 a_pair 2 w2 1 w34 0.3 wfar 0.3: first half 5.3441, second half 5.3653
+a 3 a_pair 2 w2 1 w34 0.3 wfar 0.4: first half 5.3465, second half 5.3691
+a 3 a_pair 2 w2 1 w34 0.5 wfar 0.2: first half 5.3479, second half 5.3695
+a 3 a_pair 2 w2 1 w34 0.5 wfar 0.3: first half 5.3463, second half 5.3692
+a 3 a_pair 2 w2 1 w34 0.5 wfar 0.4: first half 5.3510, second half 5.3754
+a 3 a_pair 2 w2 1 w34 0.7 wfar 0.2: first half 5.3650, second half 5.3885
+a 3 a_pair 2 w2 1 w34 0.7 wfar 0.3: first half 5.3656, second half 5.3905
+a 3 a_pair 2 w2 1 w34 0.7 wfar 0.4: first half 5.3723, second half 5.3988
+a 1.5 a_pair 1 w2 1 w34 0.5 wfar 0.3: first half 5.3549, second half 5.3776
+a 1.5 a_pair 4 w2 1 w34 0.5 wfar 0.3: first half 5.3356, second half 5.3574
+a 1.5 a_pair 8 w2 1 w34 0.5 wfar 0.3: first half 5.3381, second half 5.3596
+best on the first half: (2.0, 2.0, 0.7, 0.3, 0.3) -> second half 5.3473
+kinds only: first half 5.4649, second half 5.4866 bits per kind
+a 2 a_pair 2 w2 0.7 w34 0.3 wfar 0.3: first half 5.3267, second half 5.3473 *
+a 2 a_pair 4 w2 0.7 w34 0.3 wfar 0.3: first half 5.3327, second half 5.3533
+a 2 a_pair 2 w2 0.5 w34 0.3 wfar 0.3: first half 5.3251, second half 5.3457 *
+a 2 a_pair 4 w2 0.5 w34 0.3 wfar 0.3: first half 5.3330, second half 5.3535
+a 2 a_pair 4 w2 0.6 w34 0.2 wfar 0.3: first half 5.3396, second half 5.3595
+a 2 a_pair 4 w2 0.7 w34 0.15 wfar 0.3: first half 5.3442, second half 5.3638
+a 2 a_pair 4 w2 0.5 w34 0.15 wfar 0.25: first half 5.3486, second half 5.3677
+a 2 a_pair 3 w2 0.6 w34 0.3 wfar 0.3: first half 5.3290, second half 5.3495
+best on the first half: (2.0, 2.0, 0.5, 0.3, 0.3) -> second half 5.3457
