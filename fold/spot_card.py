@@ -360,3 +360,40 @@ def kinds_deep(net, sp, sym, sent):
         flat, per = rows(torch.from_numpy(sym).long(), kt, torch.from_numpy(np.asarray(sent, dtype=np.int64)), idx, net.mask, sp.D, sp.ksee, sp.maxw)
         lq = net.log_guess(torch.from_numpy(pk).to(net.real), flat, per)
         return (lq[torch.arange(len(idx)), kt[1:]] / math.log(2)).double().numpy()
+
+
+def exam_logs(sp, half, kinds_fn=None, chunk=40000):
+    """Word-by-word log2 guesses of every exam sentence, by the counter and with the spotter (as
+    pod/spot_pod.exam_logs), the kind part worked out for many sentences at once: the sentences are
+    laid end to end, each behind its own "." as when scored alone, and kinds_fn(sym, sent) is asked
+    once per chunk (default: the spotter's own kind part)."""
+    import data as D
+    if kinds_fn is None:
+        kinds_fn = sp.kinds
+    names, sizes, ids = [], [], []
+    for name, pairs in D.blimp_pairs(half).items():
+        names.append(name)
+        sizes.append(len(pairs))
+        for g, b in pairs:
+            ids.append(np.asarray(sp.m.ids(["."] + g), dtype=np.int32))
+            ids.append(np.asarray(sp.m.ids(["."] + b), dtype=np.int32))
+    base, mine, wd = [], [], []
+    for s in ids:
+        parts = np.empty((len(s) - 1, 2))
+        sp.m.score_ids(s, parts)
+        base.append(parts[:, 0] + parts[:, 1])
+        wd.append(sp.within(s, np.ones(len(s), dtype=np.int64)) if sp.parts & 1 else parts[:, 1].copy())
+    at = 0
+    while at < len(ids):
+        j, n = at, 0
+        while j < len(ids) and (n == 0 or n + len(ids[j]) <= chunk):
+            n += len(ids[j])
+            j += 1
+        lens = np.array([len(x) for x in ids[at:j]])
+        first = np.cumsum(lens) - lens
+        kd = kinds_fn(np.concatenate(ids[at:j]), np.repeat(first + 1, lens))
+        for q in range(at, j):
+            a, L = first[q - at], lens[q - at]
+            mine.append(kd[a:a + L - 1] + wd[q])
+        at = j
+    return names, sizes, base, mine

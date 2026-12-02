@@ -135,20 +135,12 @@ def held_bits(chunk=20_000):
 
 
 def exam():
-    fam = {}
-    for name, pairs in D.blimp_pairs("dev").items():
-        ok = np.zeros(2)
-        for g, b in pairs:
-            tot = []
-            for sent in (g, b):
-                sym = m.ids(["."] + sent)
-                parts = np.empty((len(sym) - 1, 2))
-                m.score_ids(np.asarray(sym, dtype=np.int32), parts)
-                _, q = kind_logs(sym)
-                tot.append((parts.sum(), q.sum() + parts[:, 1].sum()))
-            ok += (tot[0][0] > tot[1][0], tot[0][1] > tot[1][1])
-        fam[name] = ok / len(pairs)
-    return fam
+    """Open half with the kind part only: right by the counter and with the net, per family."""
+    sys.path.insert(0, os.path.join(F.HERE, "pod"))
+    import spot_pod as P
+    names, sizes, base, mine = SC.exam_logs(sp, "dev", lambda sym, sent: kind_logs(sym, sent)[1])
+    r0, r1 = P.right([base], names, sizes), P.right([mine], names, sizes)
+    return {f: np.array([r0[f], r1[f]]) for f in names}
 
 
 print("%d hidden units, step %g, batches of %d, every %s word, linear rows %s" % (H, lr2, batch, "" if step == 1 else "%dth" % step, "on" if linear else "off"), flush=True)

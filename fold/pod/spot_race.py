@@ -136,7 +136,7 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
         hs = FA.held_spans(len(held))
         hb = FA.score_all(m, held, hs)[1:]
         hm = sp.held_logs(held)
-        names, sizes, eb, em = P.exam_logs(sp, half)
+        names, sizes, eb, em = SC.exam_logs(sp, half)         # as P.exam_logs, the kind part for many sentences at once
         base_e.append(eb); mine_e.append(em); base_h.append(hb); mine_h.append(hm)
         r0, r1 = P.right([eb], names, sizes), P.right([em], names, sizes)
         t0g, t1g = P.right(base_e, names, sizes), P.right(mine_e, names, sizes)
