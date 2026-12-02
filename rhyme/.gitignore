@@ -1,0 +1,4 @@
+rhyme/data/
+rhyme/runs/*.npy
+__pycache__/
+*.pyc
