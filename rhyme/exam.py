@@ -163,3 +163,70 @@ def told_once(model, stoi):
         w = model.score(q + [wrong])[-1]
         ok += r > w
     return ok / len(fs)
+
+
+# ---------------------------------------------------------------- a home-made number probe
+# Used during development instead of BLiMP, so that BLiMP's dev half is
+# looked at only once per logged version. Nouns are found in the stream by
+# their form (word and word+s both known) and by the company they keep.
+
+def number_nouns(sym, itos, stoi):
+    """Pairs (singular id, plural id, count of the rarer form)."""
+    V = len(itos)
+    uni = np.bincount(sym, minlength=V)
+    prev = np.concatenate(([0], sym[:-1]))
+    def after(words):
+        mask = np.isin(prev, [stoi[w] for w in words if w in stoi])
+        return np.bincount(sym[mask], minlength=V)
+    sg_ctx = after(["a", "an", "this", "that", "the", "one", "every"])
+    pl_ctx = after(["these", "those", "two", "three", "many", "some", "the", "all"])
+    verbish = after(["to", "can", "will", "i", "you", "we", "they", "he", "she", "it", "don't"])
+    out = []
+    for w, i in stoi.items():
+        if not w.isalpha() or len(w) < 3 or w.endswith("s"):
+            continue
+        j = stoi.get(w + "s")
+        if j is None or uni[i] < 5 or uni[j] < 5:
+            continue
+        if sg_ctx[i] < 0.25 * uni[i] or pl_ctx[j] < 0.2 * uni[j]:
+            continue
+        if verbish[i] > 0.1 * uni[i] or verbish[j] > 0.1 * uni[j]:
+            continue
+        out.append((i, j, int(min(uni[i], uni[j]))))
+    return out
+
+
+NUM_FRAMES = (
+    # (frame for the good sentence, frame for the bad one); s = singular noun, p = plural noun
+    ("look at this {s} .", "look at this {p} ."),
+    ("look at these {p} .", "look at these {s} ."),
+    ("look at this {s} .", "look at these {s} ."),
+    ("look at these {p} .", "look at this {p} ."),
+    ("the {s} is here .", "the {s} are here ."),
+    ("the {p} are here .", "the {p} is here ."),
+    ("that {s} was good .", "that {s} were good ."),
+    ("those {p} were good .", "those {p} was good ."),
+)
+
+
+def number_probe(model, sym, itos, stoi, per_band=150, seed=0):
+    """Accuracy by how rare the noun is. Each kind of pair has its mirror, so
+    always preferring the more frequent word scores 50%."""
+    nouns = number_nouns(sym, itos, stoi)
+    rng = np.random.RandomState(seed)
+    bands = (("rare (5 to 30)", 5, 30), ("mid (30 to 300)", 30, 300), ("common (300+)", 300, 10 ** 9))
+    res = {}
+    dot = stoi["."]
+    for name, lo, hi in bands:
+        pool = [n for n in nouns if lo <= n[2] < hi]
+        pick = [pool[k] for k in rng.permutation(len(pool))[:per_band]]
+        ok = np.zeros(len(NUM_FRAMES))
+        for s, p, _ in pick:
+            for f, (good, bad) in enumerate(NUM_FRAMES):
+                g = [dot] + encode(good.format(s=itos[s], p=itos[p]).split(), stoi)
+                b = [dot] + encode(bad.format(s=itos[s], p=itos[p]).split(), stoi)
+                ok[f] += model.score(g).sum() > model.score(b).sum()
+        acc = ok / max(1, len(pick))
+        res[name] = {"n": len(pick), "mean": float(acc.mean()), "det": float(acc[:4].mean()), "verb": float(acc[4:].mean())}
+    res["MEAN"] = float(np.mean([v["mean"] for v in res.values()]))
+    return res

@@ -1,0 +1,611 @@
+{
+ "model": "rhyme",
+ "tag": "v2",
+ "stage": "A",
+ "words": 10000675,
+ "set": {},
+ "read_seconds": 709.9719173908234,
+ "curve": {
+  "10000": 4.528122324948845,
+  "100000": 7.7138485873984255,
+  "1000000": 7.191610880332468,
+  "10000000": 6.851723632514037,
+  "all": 6.851677811747376
+ },
+ "report": {
+  "shares": {
+   "next word, 1 word matched": [
+    0.02,
+    0.147,
+    0.213,
+    0.292,
+    0.264
+   ],
+   "next word, 2 matched": [
+    0.02,
+    0.02,
+    0.073,
+    0.178,
+    0.273
+   ],
+   "next word, 3 matched": [
+    0.02,
+    0.02,
+    0.02,
+    0.023,
+    0.089
+   ],
+   "next word, 4 matched": [
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.013
+   ],
+   "next word, 5+ matched": [
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.202
+   ],
+   "next word, stand-in now": [
+    0.011,
+    0.0,
+    0.0,
+    0.001,
+    0.001
+   ],
+   "next word, stand-in earlier": [
+    0.02,
+    0.339,
+    0.107,
+    0.094,
+    0.049
+   ],
+   "pooled, stand-in now": [
+    0.569,
+    0.358,
+    0.244,
+    0.144,
+    0.105
+   ],
+   "pooled, stand-in earlier": [
+    0.02,
+    0.057,
+    0.237,
+    0.138,
+    0.096
+   ],
+   "same-kind words": [
+    0.0,
+    0.008,
+    0.013,
+    0.023,
+    0.03
+   ],
+   "seat": [
+    0.048,
+    0.032,
+    0.033,
+    0.023,
+    0.02
+   ],
+   "wait": [
+    0.048,
+    0.031,
+    0.026,
+    0.014,
+    0.003
+   ]
+  },
+  "credit": {
+   "next word, 1 word matched": 0.2183,
+   "next word, 2 matched": 0.0685,
+   "next word, 3 matched": 0.0174,
+   "next word, 4 matched": 0.004,
+   "next word, 5+ matched": 0.0189,
+   "next word, stand-in now": 0.0055,
+   "next word, stand-in earlier": 0.0506,
+   "pooled, stand-in now": 0.1863,
+   "pooled, stand-in earlier": 0.0466,
+   "same-kind words": 0.0252,
+   "seat": 0.0222,
+   "wait": 0.0138
+  },
+  "credit_pooled_memory": 0.3226,
+  "pairs_tried": 20132660,
+  "words_with_kin": 24927,
+  "kin": {
+   "he": [
+    [
+     "toad",
+     0.329
+    ],
+    [
+     "kasparov",
+     0.299
+    ],
+    [
+     "nobody",
+     0.31
+    ],
+    [
+     "who",
+     0.359
+    ],
+    [
+     "mummy",
+     0.307
+    ],
+    [
+     "she",
+     0.429
+    ],
+    [
+     "momma",
+     0.329
+    ],
+    [
+     "amin",
+     0.297
+    ]
+   ],
+   "dog": [
+    [
+     "truck",
+     0.383
+    ],
+    [
+     "fuss",
+     0.385
+    ],
+    [
+     "doggie",
+     0.381
+    ],
+    [
+     "posy",
+     0.385
+    ],
+    [
+     "balloon",
+     0.386
+    ],
+    [
+     "kitten",
+     0.417
+    ],
+    [
+     "horsie",
+     0.382
+    ],
+    [
+     "frog",
+     0.383
+    ]
+   ],
+   "dogs": [
+    [
+     "pliers",
+     0.3
+    ],
+    [
+     "clunk",
+     0.329
+    ],
+    [
+     "cereal",
+     0.334
+    ],
+    [
+     "chickens",
+     0.301
+    ],
+    [
+     "closet",
+     0.301
+    ],
+    [
+     "raisins",
+     0.366
+    ],
+    [
+     "whiskers",
+     0.303
+    ],
+    [
+     "juice",
+     0.298
+    ]
+   ],
+   "big": [
+    [
+     "wonderful",
+     0.24
+    ],
+    [
+     "funny",
+     0.241
+    ],
+    [
+     "lil",
+     0.263
+    ],
+    [
+     "oy",
+     0.24
+    ],
+    [
+     "blue",
+     0.241
+    ],
+    [
+     "huge",
+     0.245
+    ],
+    [
+     "little",
+     0.324
+    ],
+    [
+     "nice",
+     0.277
+    ]
+   ],
+   "ran": [
+    [
+     "wiped",
+     0.396
+    ],
+    [
+     "pointed",
+     0.398
+    ],
+    [
+     "runs",
+     0.404
+    ],
+    [
+     "jumped",
+     0.403
+    ],
+    [
+     "came",
+     0.424
+    ],
+    [
+     "coming",
+     0.416
+    ],
+    [
+     "moved",
+     0.405
+    ],
+    [
+     "comes",
+     0.422
+    ]
+   ],
+   "two": [
+    [
+     "forty",
+     0.248
+    ],
+    [
+     "six",
+     0.264
+    ],
+    [
+     "five",
+     0.282
+    ],
+    [
+     "eight",
+     0.263
+    ],
+    [
+     "four",
+     0.299
+    ],
+    [
+     "three",
+     0.326
+    ],
+    [
+     "nine",
+     0.249
+    ],
+    [
+     "seven",
+     0.259
+    ]
+   ],
+   "is": [
+    [
+     "isn't",
+     0.252
+    ],
+    [
+     "wasn't",
+     0.239
+    ],
+    [
+     "be",
+     0.243
+    ],
+    [
+     "were",
+     0.244
+    ],
+    [
+     "been",
+     0.238
+    ],
+    [
+     "was",
+     0.335
+    ],
+    [
+     "does",
+     0.273
+    ],
+    [
+     "ignore",
+     0.239
+    ]
+   ],
+   "london": [
+    [
+     "germany",
+     0.367
+    ],
+    [
+     "prussia",
+     0.357
+    ],
+    [
+     "belgium",
+     0.39
+    ],
+    [
+     "castile",
+     0.386
+    ],
+    [
+     "britain",
+     0.331
+    ],
+    [
+     "austria",
+     0.401
+    ],
+    [
+     "constantinople",
+     0.357
+    ],
+    [
+     "luxembourg",
+     0.372
+    ]
+   ],
+   "happy": [
+    [
+     "sad",
+     0.319
+    ],
+    [
+     "booboo",
+     0.319
+    ],
+    [
+     "seesaw",
+     0.303
+    ],
+    [
+     "talking",
+     0.313
+    ],
+    [
+     "neato",
+     0.322
+    ],
+    [
+     "yet",
+     0.299
+    ],
+    [
+     "silly",
+     0.3
+    ],
+    [
+     "bad",
+     0.363
+    ]
+   ],
+   "eat": [
+    [
+     "bite",
+     0.306
+    ],
+    [
+     "cook",
+     0.308
+    ],
+    [
+     "scratch",
+     0.309
+    ],
+    [
+     "take",
+     0.312
+    ],
+    [
+     "drink",
+     0.359
+    ],
+    [
+     "put",
+     0.331
+    ],
+    [
+     "putting",
+     0.308
+    ],
+    [
+     "pour",
+     0.314
+    ]
+   ],
+   "on": [
+    [
+     "catches",
+     0.314
+    ],
+    [
+     "inside",
+     0.313
+    ],
+    [
+     "underneath",
+     0.32
+    ],
+    [
+     "imitate",
+     0.316
+    ],
+    [
+     "integrate",
+     0.314
+    ],
+    [
+     "mowing",
+     0.313
+    ],
+    [
+     "obtains",
+     0.313
+    ],
+    [
+     "in",
+     0.333
+    ]
+   ],
+   "this": [
+    [
+     "that",
+     0.342
+    ],
+    [
+     "yours",
+     0.261
+    ],
+    [
+     "which",
+     0.27
+    ],
+    [
+     "it",
+     0.291
+    ],
+    [
+     "them",
+     0.237
+    ],
+    [
+     "dime",
+     0.239
+    ],
+    [
+     "everything",
+     0.249
+    ],
+    [
+     "him",
+     0.237
+    ]
+   ]
+  }
+ },
+ "binding": {
+  "mean": 1.0,
+  "by_template": [
+   1.0,
+   1.0,
+   1.0,
+   1.0
+  ]
+ },
+ "told_once": 1.0,
+ "blimp_dev": {
+  "adjunct_island": 0.582,
+  "anaphor_gender_agreement": 0.328,
+  "anaphor_number_agreement": 0.43,
+  "animate_subject_passive": 0.402,
+  "animate_subject_trans": 0.81,
+  "causative": 0.604,
+  "complex_NP_island": 0.462,
+  "coordinate_structure_constraint_complex_left_branch": 0.112,
+  "coordinate_structure_constraint_object_extraction": 0.386,
+  "determiner_noun_agreement_1": 0.672,
+  "determiner_noun_agreement_2": 0.652,
+  "determiner_noun_agreement_irregular_1": 0.658,
+  "determiner_noun_agreement_irregular_2": 0.722,
+  "determiner_noun_agreement_with_adj_2": 0.5,
+  "determiner_noun_agreement_with_adj_irregular_1": 0.512,
+  "determiner_noun_agreement_with_adj_irregular_2": 0.536,
+  "determiner_noun_agreement_with_adjective_1": 0.488,
+  "distractor_agreement_relational_noun": 0.406,
+  "distractor_agreement_relative_clause": 0.416,
+  "drop_argument": 0.722,
+  "ellipsis_n_bar_1": 0.292,
+  "ellipsis_n_bar_2": 0.446,
+  "existential_there_object_raising": 0.472,
+  "existential_there_quantifiers_1": 0.94,
+  "existential_there_quantifiers_2": 0.306,
+  "existential_there_subject_raising": 0.506,
+  "expletive_it_object_raising": 0.574,
+  "inchoative": 0.57,
+  "intransitive": 0.646,
+  "irregular_past_participle_adjectives": 0.782,
+  "irregular_past_participle_verbs": 0.622,
+  "irregular_plural_subject_verb_agreement_1": 0.55,
+  "irregular_plural_subject_verb_agreement_2": 0.654,
+  "left_branch_island_echo_question": 0.508,
+  "left_branch_island_simple_question": 0.252,
+  "matrix_question_npi_licensor_present": 0.068,
+  "npi_present_1": 0.436,
+  "npi_present_2": 0.392,
+  "only_npi_licensor_present": 0.864,
+  "only_npi_scope": 0.392,
+  "passive_1": 0.584,
+  "passive_2": 0.516,
+  "principle_A_c_command": 0.528,
+  "principle_A_case_1": 1.0,
+  "principle_A_case_2": 0.414,
+  "principle_A_domain_1": 0.996,
+  "principle_A_domain_2": 0.568,
+  "principle_A_domain_3": 0.458,
+  "principle_A_reconstruction": 0.256,
+  "regular_plural_subject_verb_agreement_1": 0.618,
+  "regular_plural_subject_verb_agreement_2": 0.528,
+  "sentential_negation_npi_licensor_present": 0.94,
+  "sentential_negation_npi_scope": 0.244,
+  "sentential_subject_island": 0.474,
+  "superlative_quantifiers_1": 0.546,
+  "superlative_quantifiers_2": 0.656,
+  "tough_vs_raising_1": 0.42,
+  "tough_vs_raising_2": 0.61,
+  "transitive": 0.446,
+  "wh_island": 0.49,
+  "wh_questions_object_gap": 0.55,
+  "wh_questions_subject_gap": 0.85,
+  "wh_questions_subject_gap_long_distance": 0.874,
+  "wh_vs_that_no_gap": 0.918,
+  "wh_vs_that_no_gap_long_distance": 0.932,
+  "wh_vs_that_with_gap": 0.076,
+  "wh_vs_that_with_gap_long_distance": 0.08,
+  "MEAN": 0.540955223880597
+ },
+ "blimp_seconds": 10.351033687591553
+}

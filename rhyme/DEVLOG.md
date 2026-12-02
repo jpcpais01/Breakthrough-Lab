@@ -27,3 +27,63 @@ extending them cannot find "the last time these three words came in this
 order"; a counting model has an index for exactly that. Two more faults:
 the vote shares move too slowly at the start, and a rhyme's weight is
 shared with the fallback instead of with the other rhymes.
+
+Real text, first 1M words of the Stage A stream, BLiMP dev half (ties wrong):
+
+| | bits per word | BLiMP dev | binding | told once |
+|---|---|---|---|---|
+| Rhyme v0 | 8.06 | 53.3 | 87.6 | 100 |
+| Rhyme v0, sameness off | 8.00 | 50.8 | 0 | 100 |
+| 5-gram | 7.42 | 51.9 | 0 | 100 |
+
+So v0 was already level with the 5-gram on grammar and far ahead on
+binding, while clearly behind at plain prediction.
+
+## v1 (2026-12-02): recall by context, earned kin, same-kind votes
+
+The pooled memory is now a count of what followed each run of up to four
+words (the counts a 5-gram keeps), with the last place each run was seen.
+Rhymes are found by that index (the last moment with the longest matching
+context), by recency, by continuing, by jumping to a moment where a kin of
+the word stood after the same words, and by inheriting. A rhyme whose word
+differs votes with the literal next word and with the pooled counts of its
+own old context. A new route predicts a word where its kin are expected.
+
+Full Stage A stream (10M words), BLiMP dev half:
+
+| | bits/word at 10k | 100k | 1M | 10M | BLiMP dev | binding | told once |
+|---|---|---|---|---|---|---|---|
+| Rhyme v1 | 4.46 | 7.69 | 7.16 | 6.82 | 54.5 | 100 | 100 |
+| 5-gram | 4.65 | 7.86 | 7.41 | 7.03 | 53.6 | 0 | 100 |
+
+**Verdict: better predictor than the 5-gram at every checkpoint, binding
+solved, but only +0.9 on BLiMP. Kill line is +5.** Reading single pairs
+shows why: the exam turns on rare words ("documentaries", "legislatures"),
+both models price them at 16 to 20 bits, and rare words have no kin yet.
+
+## v2 (2026-12-02): credit flows to kin, shares by context level
+
+A settled bet on (a, b) also counts, in part, for a and the kin of b.
+Kin lists of 8. Vote shares kept separately by how many of the last words
+the pooled memory knows as a context.
+
+| | bits/word at 1M | 10M | BLiMP dev | binding |
+|---|---|---|---|---|
+| Rhyme v2 | 7.19 | 6.85 | 54.1 | 100 |
+
+**Verdict: a miss.** No gain on grammar, slightly worse prediction, three
+times slower. The kin lists show the fault: every pair scores about 0.3 to
+0.4, so the lists are filled by lucky pairs tried once or twice ("dogs":
+cereal, juice, closet). The bet is too blunt: almost any noun predicts the
+full stop after another noun.
+
+From here on, development uses a home-made singular and plural probe
+(`exam.number_probe`, nouns found in the stream itself) and bits per word.
+BLiMP dev is looked at once per logged version.
+
+Number probe at 3M words (50% = always prefers the more frequent form):
+
+| | rare nouns (5 to 30 sightings) | mid (30 to 300) | common |
+|---|---|---|---|
+| 5-gram | 60 | 77 | 92 |
+| Rhyme v2 | 60 | 75 | 91 |

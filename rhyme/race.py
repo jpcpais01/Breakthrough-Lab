@@ -75,6 +75,9 @@ def main():
 
     if not a.no_probes:
         t0 = time.time()
+        res["number"] = exam.number_probe(model, stream, itos, stoi)
+        print("number probe %.3f | " % res["number"]["MEAN"] + " | ".join(
+            "%s: det %.2f verb %.2f" % (k, v["det"], v["verb"]) for k, v in res["number"].items() if k != "MEAN"), flush=True)
         res["binding"] = exam.binding(model, stoi)
         res["told_once"] = exam.told_once(model, stoi)
         print("binding %.3f %s | told once %.3f | %.0f s" % (res["binding"]["mean"], res["binding"]["by_template"],

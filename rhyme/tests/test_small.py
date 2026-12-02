@@ -114,7 +114,7 @@ def test_seat():
         other = 2.0 ** m.score([ix[w] for w in ctx + ["ana"]])[-1]
         print("seat (%s): P(mary)=%.3f P(john)=%.3f P(ana)=%.3f | stream bits/word last third %.3f"
               % (label, right, wrong, other, -lp[2 * len(lp) // 3:].mean()))
-        print("   route shares:", " ".join("%.2f" % x for x in m.lam))
+        print("   route shares:", " ".join("%.2f" % x for x in m.lam.mean(0)))
 
 
 if __name__ == "__main__":

@@ -33,11 +33,14 @@ ROUTES = ["next word, 1 word matched", "next word, 2 matched", "next word, 3 mat
 
 (P_CTX, P_REC, P_JUMP, P_INH, P_SKIP, P_RESUME, P_PATIENCE, P_S0, P_ALPHA, P_ETA,
  P_WMIN, P_USE_SAME, P_USE_SEAT, P_USE_WAIT, P_USE_INH, P_LAMCAP, P_AMAX, P_NREC,
- P_NINH, P_BACK, P_WND, P_MINE, P_NBMIN, P_NBTRY, P_USE_SOFT, P_USE_JUMP, P_USE_POOL) = range(27)
-NPARAM = 27
+ P_NINH, P_BACK, P_WND, P_MINE, P_NBMIN, P_NBTRY, P_USE_SOFT, P_USE_JUMP, P_USE_POOL,
+ P_FLOW, P_USE_LEVELS) = range(29)
+NPARAM = 29
+NLEV = ORDER             # how many of the last words the pooled memory knows as a context: 0..4
 NAMES = ["ctx", "rec", "jump", "inh", "skip", "resume", "patience", "s0", "alpha", "eta",
          "wmin", "use_same", "use_seat", "use_wait", "use_inh", "lamcap", "amax", "nrec",
-         "ninh", "back", "wnd", "mine", "nbmin", "nbtry", "use_soft", "use_jump", "use_pool"]
+         "ninh", "back", "wnd", "mine", "nbmin", "nbtry", "use_soft", "use_jump", "use_pool",
+         "flow", "use_levels"]
 
 
 def default_params():
@@ -65,10 +68,12 @@ def default_params():
     p[P_WND] = 64         # window for look-backs and seats
     p[P_MINE] = 1         # words that must match before an untested pair may be tried
     p[P_NBMIN] = 0.08     # least sameness to be listed as a word's kin
-    p[P_NBTRY] = 3        # least trials to be listed
+    p[P_NBTRY] = 1        # least trials to be listed
     p[P_USE_SOFT] = 1.0
     p[P_USE_JUMP] = 1.0
     p[P_USE_POOL] = 1.0
+    p[P_FLOW] = 0.5       # share of a settled bet that also counts for the kin of each word
+    p[P_USE_LEVELS] = 1.0 # separate vote shares by how well the pooled memory knows the context
     return p
 
 
@@ -97,6 +102,20 @@ def ctx_key(sym, i, n, w):
     if h == ZERO:
         h = ONE
     return h
+
+
+@njit(cache=True)
+def ctx_level(keys, tot, sym, i, lo):
+    """How many of the words before position i the pooled memory has seen as a context."""
+    hist = ORDER - 1 if ORDER - 1 < i - lo else i - lo
+    lev = 0
+    for n in range(1, hist + 1):
+        ckey = gram_key(sym, i - 1, n)
+        s = find(keys, ckey)
+        if keys[s] != ckey or tot[s] == 0:
+            break
+        lev = n
+    return lev
 
 
 @njit(cache=True)
@@ -159,8 +178,8 @@ def kin_set(Nb, Nbs, W, uni, a, b, s, listed):
 
 
 @njit(cache=True)
-def pay(Skeys, Spaid, Stried, Nb, Nbs, W, uni, isc, par, a, b, vt, amount):
-    """Settle one bet that a and b are the same kind of thing."""
+def pay_one(Skeys, Spaid, Stried, Nb, Nbs, W, uni, isc, par, a, b, vt, amount, f):
+    """Count f of a trial for the pair (a, b), with `amount` of it paid."""
     if a == b:
         return
     s, key = pair_slot(Skeys, a, b, vt)
@@ -169,12 +188,35 @@ def pay(Skeys, Spaid, Stried, Nb, Nbs, W, uni, isc, par, a, b, vt, amount):
             return                    # table nearly full: open no new pairs
         Skeys[s] = key
         isc[1] += 1
-    Stried[s] += 1.0
-    Spaid[s] += amount
+    Stried[s] += f
+    Spaid[s] += amount * f
     val = (Spaid[s] + par[P_ALPHA] * par[P_S0]) / (Stried[s] + par[P_ALPHA])
     listed = Stried[s] >= par[P_NBTRY] and val >= par[P_NBMIN]
     kin_set(Nb, Nbs, W, uni, a, b, val, listed)
     kin_set(Nb, Nbs, W, uni, b, a, val, listed)
+
+
+@njit(cache=True)
+def pay(Skeys, Spaid, Stried, Nb, Nbs, W, uni, isc, par, a, b, vt, amount):
+    """Settle one bet that a and b are the same kind of thing.
+
+    Part of the result also counts for the kin of each word: if a could
+    stand in b's seat, that says something about a and the words like b.
+    """
+    if a == b:
+        return
+    pay_one(Skeys, Spaid, Stried, Nb, Nbs, W, uni, isc, par, a, b, vt, amount, 1.0)
+    flow = par[P_FLOW]
+    if flow > 0.0:
+        NB = Nb.shape[1]
+        for k in range(NB):
+            z = Nb[b, k]
+            if z >= 0 and z != a:
+                pay_one(Skeys, Spaid, Stried, Nb, Nbs, W, uni, isc, par, a, z, vt, amount, flow * Nbs[b, k])
+        for k in range(NB):
+            z = Nb[a, k]
+            if z >= 0 and z != b:
+                pay_one(Skeys, Spaid, Stried, Nb, Nbs, W, uni, isc, par, z, b, vt, amount, flow * Nbs[a, k])
 
 
 @njit(cache=True)
@@ -231,6 +273,7 @@ def run(sym, keys, cnt, tot, n1, n2, n3, nk, where,
     use_soft = use_same and par[P_USE_SOFT] > 0.5
     use_jump = use_same and par[P_USE_JUMP] > 0.5
     use_pool = par[P_USE_POOL] > 0.5
+    use_lev = par[P_USE_LEVELS] > 0.5
     amax = int(par[P_AMAX])
     nrec = int(par[P_NREC])
     ninh = int(par[P_NINH])
@@ -276,6 +319,7 @@ def run(sym, keys, cnt, tot, n1, n2, n3, nk, where,
         # ---------------- 1. predict x from the rhymes of the last moment
         if t >= start:
             base = kn_prob(keys, cnt, tot, n1, n2, n3, nk, sym, t, lo, x, vt)
+            lev = ctx_level(keys, tot, sym, t, lo) if use_lev else 0
             ntok = sc[0]
             ntyp = sc[1]
             pfb = (uni[x] + ntyp / vt) / (ntok + ntyp) if ntok > 0 else 1.0 / vt
@@ -333,7 +377,7 @@ def run(sym, keys, cnt, tot, n1, n2, n3, nk, where,
             lsum = 0.0
             for r in range(NR):
                 if mass[r] > 0.0:
-                    lsum += lam[r]
+                    lsum += lam[lev, r]
             scale = 1.0
             if lsum > par[P_LAMCAP]:
                 scale = par[P_LAMCAP] / lsum
@@ -341,8 +385,8 @@ def run(sym, keys, cnt, tot, n1, n2, n3, nk, where,
             used_mass = 0.0
             for r in range(NR):
                 if mass[r] > 0.0:
-                    pm += scale * lam[r] * q[r]
-                    used_mass += scale * lam[r] * mass[r]
+                    pm += scale * lam[lev, r] * q[r]
+                    used_mass += scale * lam[lev, r] * mass[r]
             P = pm + (1.0 - used_mass) * base
             out[t - start] = np.log2(P)
 
@@ -350,12 +394,12 @@ def run(sym, keys, cnt, tot, n1, n2, n3, nk, where,
             if learn:
                 for r in range(NR):
                     if mass[r] > 0.0:
-                        post = scale * lam[r] * (q[r] + (1.0 - mass[r]) * base) / P
-                        eta = 1.0 / (lamn[r] + 50.0)
+                        post = scale * lam[lev, r] * (q[r] + (1.0 - mass[r]) * base) / P
+                        eta = 1.0 / (lamn[lev, r] + 50.0)
                         if eta < par[P_ETA]:
                             eta = par[P_ETA]
-                        lam[r] += eta * (post - lam[r])
-                        lamn[r] += 1.0
+                        lam[lev, r] += eta * (post - lam[lev, r])
+                        lamn[lev, r] += 1.0
                         stats[r] += post
                 stats[NR] += (1.0 - scale * lsum) * base / P
                 stats[NR + 1] += 1.0
@@ -593,7 +637,7 @@ def run(sym, keys, cnt, tot, n1, n2, n3, nk, where,
 
 
 class Rhyme:
-    def __init__(self, vocab, capacity, K=16, NB=4, bits=24, sbits=22, params=None):
+    def __init__(self, vocab, capacity, K=16, NB=8, bits=24, sbits=22, params=None):
         self.vocab = vocab
         self.cap = capacity
         self.n = 0
@@ -625,8 +669,8 @@ class Rhyme:
         self.Nbs = np.zeros((vocab, NB), dtype=np.float32)
         self.W = np.zeros(vocab)
         self.uni = np.zeros(vocab)
-        self.lam = np.full(NR, 0.02)
-        self.lamn = np.zeros(NR)
+        self.lam = np.full((NLEV, NR), 0.02)
+        self.lamn = np.zeros((NLEV, NR))
         self.sc = np.zeros(4)
         self.isc = np.zeros(4, dtype=np.int64)   # waiting count, sameness pairs
         WN = 32
@@ -652,7 +696,7 @@ class Rhyme:
         toks = np.asarray(toks, dtype=np.int32)
         a, b = self.n, self.n + len(toks)
         assert b <= self.cap - 4096, "tape full"
-        assert self.n * ORDER < 0.8 * len(self.keys), "count table too small"
+        assert np.count_nonzero(self.keys) + ORDER * len(toks) < 0.92 * len(self.keys), "count table too small"
         self.sym[a:b] = toks
         out = np.zeros(len(toks))
         run(*self._args(), a, b, True, False, out)
@@ -678,7 +722,7 @@ class Rhyme:
 
     def report(self, itos, words=("he", "dog", "dogs", "big", "ran", "two", "is", "london", "happy", "eat", "on", "this")):
         n = max(self.stats[NR + 1], 1.0)
-        rep = {"shares": {ROUTES[r]: round(float(self.lam[r]), 4) for r in range(NR)},
+        rep = {"shares": {ROUTES[r]: [round(float(v), 3) for v in self.lam[:, r]] for r in range(NR)},
                "credit": {ROUTES[r]: round(float(self.stats[r] / n), 4) for r in range(NR)},
                "credit_pooled_memory": round(float(self.stats[NR] / n), 4),
                "pairs_tried": int(self.isc[1]),
