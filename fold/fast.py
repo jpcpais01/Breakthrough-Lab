@@ -25,6 +25,7 @@ sys.path.insert(0, HERE)
 import data as D                                  # noqa: E402
 import kn                                         # noqa: E402
 import kinds as KD                                # noqa: E402
+import kinds_fast as KF                           # noqa: E402
 import chain as CH                                # noqa: E402
 import fold as F                                  # noqa: E402
 from numba import njit, prange                    # noqa: E402
@@ -307,34 +308,9 @@ def count_kinds(ks, is_end, none, levels=4, salt=0):
 
 # ---------------------------------------------------------------- a counter that scores like fold.Fold
 
-FEW = 64                                          # kinds tried for each word in the first two sweeps (kinds.candidates)
-LATE = 16                                         # and in the later ones
-SWEEPS = 16
-
-
-def kinds_path(n, C):
-    return os.path.join(D.DATA, "kinds_fast_%d_%d.npy" % (n, C))
-
-
-def learn_kinds(words_n, C, threads):
-    """Sort the words into kinds on `threads` cores and keep the result (see kinds.sweep_all)."""
-    import json
-    import numba
-    numba.set_num_threads(max(1, min(threads, numba.config.NUMBA_NUM_THREADS)))
-    fsym, starts, words = D.full_stream()
-    train, held = D.split(fsym, starts, words_n)
-    t0 = time.time()
-    lines = []
-    kind, _, info = KD.learn(train, words, C=C, few=FEW, late=LATE, sweeps=SWEEPS, threads=numba.get_num_threads(), log=lines.append)
-    info["seconds"] = time.time() - t0
-    info["log"] = lines
-    np.save(kinds_path(len(train), C), kind)
-    json.dump(info, open(kinds_path(len(train), C)[:-4] + ".json", "w"))
-    print("%d kinds on %d words: %.4f bits of company, %.1f s" % (C, len(train), info["sweeps"][-1]["bits"], info["seconds"]), flush=True)
-
-
-def counter(words, counts, kind, W, g, K, is_end):
-    """A fold.Fold (kinds only) around tables made here: it scores as fold.py scores."""
+def counter(words, counts, kind, W, g, K, is_end, end=None):
+    """A fold.Fold (kinds only) around tables made here: it scores as fold.py scores.
+    end: the endings rule that came with the kinds (kinds_fast), for words the text never showed."""
     m = object.__new__(F.Fold)
     m.log = print
     m.words = list(words)
@@ -342,8 +318,10 @@ def counter(words, counts, kind, W, g, K, is_end):
     m.counts = counts.astype(np.float64)
     m.kind = kind.astype(np.int32)
     m.C = int(kind.max()) + 1
-    known = np.nonzero(m.counts >= 10)[0]
-    m.endings = KD.Endings([words[i] for i in known], kind[known], m.counts[known], m.C)
+    if end is None or end.C != m.C:
+        known = np.nonzero(m.counts >= 10)[0]
+        end = KD.Endings([words[i] for i in known], kind[known], m.counts[known], m.C)
+    m.endings = end
     m.NI = 2 * m.C
     m.none = m.NI
     m.gmap = np.zeros((3, m.NI + 1), dtype=np.int32)       # the plain reading uses the kinds themselves, no coarse grains
@@ -439,52 +417,51 @@ def mixture(lps):
 
 def run(words_n, Cs, tag, half="dev"):
     import json
-    import subprocess
+    import numba
     fsym, starts, words = D.full_stream()
     train, held = D.split(fsym, starts, words_n)
     n = len(train)
     dev = device()
     torch.zeros(1, device=dev)
-    cores = os.cpu_count()
+    cores = numba.get_num_threads()
     log = lambda *a: print(*a, flush=True)        # noqa: E731
     log("%d words, counters with %s kinds, on %s and %d cores" % (n, Cs, torch.cuda.get_device_name(0) if dev.type == "cuda" else "the processor", cores))
+    sync = (lambda: torch.cuda.synchronize()) if dev.type == "cuda" else (lambda: None)
     t0 = time.time()
-    # sorting into kinds on the cores, one process per counter, while the card counts the exact words
-    jobs = []
-    for C in Cs:
-        if not os.path.exists(kinds_path(n, C)):
-            th = str(max(1, cores // len(Cs)))          # each counter's sorting gets its share of the cores and no more
-            env = dict(os.environ, OMP_NUM_THREADS=th, OPENBLAS_NUM_THREADS=th, MKL_NUM_THREADS=th, NUMBA_NUM_THREADS=th)
-            jobs.append(subprocess.Popen([sys.executable, os.path.abspath(__file__), "kinds", str(words_n), str(C), th], env=env))
     sym = torch.from_numpy(train.astype(np.int32)).to(dev)
+    counts = np.bincount(train, minlength=len(words))
     w = Words(sym)
-    if dev.type == "cuda":
-        torch.cuda.synchronize()
+    sync()
     t_words = time.time() - t0
     log("  exact words counted, %.1f s" % t_words)
-    for j in jobs:
-        assert j.wait() == 0, "sorting into kinds failed"
-    t_kinds = time.time() - t0
-    cached = not jobs
-    log("  kinds ready, %.1f s%s" % (t_kinds, " (kept from an earlier run: the clock below is not a full one)" if cached else ""))
-    counts = np.bincount(train, minlength=len(words))
-    models = []
+    co = KF.Company(sym, counts, words)
+    sync()
+    t_company = time.time() - t0 - t_words
+    log("  who stands next to whom, %.1f s" % t_company)
+    models, kinfo, t_kinds, t_tables = [], {}, [], []
     for C in Cs:
-        kind = np.load(kinds_path(n, C))
+        t1 = time.time()
+        kind, end, kinfo[str(C)] = co.learn(C, cores, log=lambda *a: None)
+        t2 = time.time()
         tk = torch.from_numpy(kind.astype(np.int32)).to(dev)
         is_end = ends(kind, words, int(kind.max()) + 1)
         g = w.sums(tk)
         K = count_kinds(tk[sym.long()], torch.from_numpy(is_end).to(dev), 2 * (int(kind.max()) + 1))
-        models.append(counter(words, counts, kind, w.W, g, K, is_end))
+        models.append(counter(words, counts, kind, w.W, g, K, is_end, end))
         del tk
-    w.levels = w.single = None
-    peak = torch.cuda.max_memory_allocated() / 1e9 if dev.type == "cuda" else 0.0
-    del sym
+        t_kinds.append(t2 - t1)
+        t_tables.append(time.time() - t2)
+        log("  %d kinds: sorted in %.1f s (%.4f bits of company, %d sweeps), counted in %.1f s" % (
+            C, t2 - t1, kinfo[str(C)]["sweeps"][-1]["bits"], len(kinfo[str(C)]["sweeps"]), time.time() - t2))
+    sync()
     seconds = time.time() - t0
+    peak = torch.cuda.max_memory_allocated() / 1e9 if dev.type == "cuda" else 0.0
+    w.levels = w.single = None
+    del sym, co
     log("  all counted: %.1f s by the clock from the first step to the last count" % seconds)
-    res = {"tag": tag, "words": n, "counters": Cs, "device": str(dev), "cores": cores, "seconds": None if cached else seconds,
-           "seconds_words": t_words, "seconds_kinds": None if cached else t_kinds, "card_gb": peak,
-           "kinds": {str(C): json.load(open(kinds_path(n, C)[:-4] + ".json")) for C in Cs},
+    res = {"tag": tag, "words": n, "counters": Cs, "device": str(dev), "cores": cores, "seconds": seconds,
+           "seconds_words": t_words, "seconds_company": t_company, "seconds_kinds": t_kinds, "seconds_tables": t_tables,
+           "card_gb": peak, "kinds": kinfo,
            "table_keys": {"words": int(w.W.keys[-2]), "sums": [int(m.gkeys[-2]) for m in models], "kinds": [int(m.K.keys[-2]) for m in models]}}
     # held-out text
     t1 = time.time()
@@ -568,8 +545,6 @@ def check(words_n, C):
 if __name__ == "__main__":
     if sys.argv[1] == "check":
         check(int(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 400)
-    elif sys.argv[1] == "kinds":
-        learn_kinds(int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]))
     elif sys.argv[1] == "run":
         run(int(sys.argv[2]), [int(x) for x in sys.argv[3].split(",")], sys.argv[4] if len(sys.argv) > 4 else "run",
             sys.argv[5] if len(sys.argv) > 5 else "dev")
