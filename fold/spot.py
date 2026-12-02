@@ -465,7 +465,7 @@ class Spotter:
         kind = model.kind
         for w in range(model.V):                               # ids come in order of falling frequency
             if model.counts[w] < minc:
-                break
+                continue
             k = kind[w]
             if self.ntop[k] < T:
                 self.slot[w] = self.ntop[k]

@@ -1701,3 +1701,19 @@ was 3 to 5 (and 35 on this machine for the plain three counters at 30M words).
 **The cloud target (63.8 in under 100 core-minutes) is not met: 1.4 points short.**
 Looks at the open half for the spotter so far: 3 for the first build, 1 each for the
 second and third, 2 for the other counters, 1 four-family look for pairs.
+
+## The spotter on the pod, step 1: 100M words (written 21:39 UTC, before any number)
+
+João chose the A40 again (card, 21:33). `pod/spot_pod.py` makes the three race counters on
+the card with `fast.py` as in the race, hands each one's tables to the host, and learns
+its spotter on the pod's cores from every 4th word (25M of the 100M; the whole text would
+take about 2.6 core-hours per counter with this code). Checked here on 3M words: runs end
+to end. The spotter's pass is not yet on the card, so this step measures what the spotter
+is worth with ten times the text, not yet what it costs on the race clock.
+
+Line: **the three counters with their spotters reach 64.3 on the open half** (the
+transformer's score at the 4-minute mark; the counters alone had 62.1 and 62.5 there).
+Then the 4-minute mark is a matter of moving the pass onto the card. **Under 63.3** (less
+than +1.0) the spotter is worth less with more text than here (+2.33 on 9.8M words) and
+the plan changes. In between I say so. Expected: 64.5.
+Settings are the ones picked here on held-out text (step 0.05, floor 1, one pass).
