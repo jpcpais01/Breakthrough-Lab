@@ -180,10 +180,10 @@ Transformer: code dcd60e3. Counting: code 5b8f914.
 - **What I had written beforehand**, all of it at 18:26: point A under half a minute at
   60.5 to 61.5 (0.30 minutes, 61.32); point B under a minute and a half at 62 to 63 (0.69
   minutes, 62.11); transformer under 58 at 0.2 and 0.5 minutes (52.42, 57.21), passing 61
-  between 1 and 4 minutes (it does at about 1.5), ending at 64 or more (66.19); line 1
+  between 1 and 4 minutes (it does at about 1.4), ending at 64 or more (66.19); line 1
   ahead at both; crossing between 1 and 4 minutes (2.3). Nothing missed this time. The
   expectation of 16:12, before the fast counter, was that line 1 would read "behind": that
-  one was wrong, because the counter became about 25 times cheaper.
+  one was wrong: it assumed counting would take three or four minutes, and it takes a third of one.
 
 What the result does not say:
 - **One run each**, except point A (three runs within 0.3). A point is noise.
@@ -199,7 +199,40 @@ What the result does not say:
 - The hidden half of the exam was not touched.
 
 **Reading.** Counting with kinds is the cheapest way I know to 61 or 62 on this exam:
-18 s and 42 s of one A40, where this transformer needs about 1.5 and 2.3 minutes. It is
-not a way past 62 or so: its score grows by about one point for three times the text,
-and the transformer's grows by four to six points for four times the minutes. At any
-budget above about two minutes of this card the transformer wins, and the gap widens.
+18 s and 42 s of one A40, where this transformer needs about 1.7 and 2.3 minutes. Its
+score grows by about one point for 3.3 times the text. The transformer's grew by 3.8
+points from 1 to 4 minutes and by 1.9 from 4 to 17. Counting's curve stops at 0.69
+minutes because the card is full, not because it has stopped rising: with 3.3 times the
+text in 2.3 times the minutes, as from A to B, the next point would sit near 63 at 1.6
+minutes, where the transformer has about 61. That is a guess from two points, and line 2
+says the slope is already flattening. On this card as the code is, the transformer wins
+at any budget above about two minutes.
+
+## The pair (written 19:13 UTC, before it runs): do the counter and the transformer know different things?
+
+The race compared the two alone. The transformers of the race are saved on the pod, and
+the counter takes under a minute to make again. So one more question costs ten minutes:
+score every exam sentence by the **sum of the two models' log-probabilities**, with no
+weights and nothing fitted, and see if the pair beats the transformer alone at the same
+total minutes (the transformer's minutes plus the counter's; the transformer alone at
+that total is read off its finished runs as in line 1, and past its longest run the slope
+of its last two runs is carried on, which is fair to it).
+
+`pod/pair.py` makes the counters again (30M and 100M words; their scores will differ a
+little from points A and B, since the first guess is not repeatable), loads each of the
+five transformers, checks that it reproduces its race score, and prints the table. It also
+shows the pair with the counter's score counted half and twice, to see how much the plain
+sum leaves on the table; those two columns are not part of the line.
+
+**The line**, on the pair with the 100M-word counter at the transformer's two longest runs
+(4.3 and 17 minutes), where the transformer alone has 64.3 and 66.2:
+- **Ahead by 1.0 or more at both**: counting knows something this transformer has not
+  learned in 17 minutes, and adds it for 42 seconds. Then the counter is worth having
+  beside a transformer at every budget, and the next step is to let the transformer
+  train on top of it.
+- **Ahead by less than 0.3 at both** (or behind): what counting knows is a part of what
+  the transformer learns. Its win is the first minute and nothing more.
+- **Between**: said as it is.
+
+What I expect: the pair is ahead by 2 to 4 points beside the 1-minute transformer, by 0.5
+to 1.5 beside the 4-minute one and by 0.2 to 1.0 beside the 17-minute one. So "between".

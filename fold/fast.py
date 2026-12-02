@@ -684,6 +684,8 @@ def run(words_n, Cs, tag, half="dev"):
         res["exam_together"] = [exam_score(mixture(el[:k]), spans, names, sizes) for k in range(1, len(Cs) + 1)]
         log("  exam, %s half: %s alone, %.4f together" % (
             "open" if half == "dev" else half, " ".join("%.4f" % res["exam"][str(C)]["MEAN"] for C in Cs), res["exam_together"][-1]["MEAN"]))
+        # log2 P of every exam sentence (good, bad, good, bad, ...) under the counters together: for pod/pair.py
+        np.save(os.path.join(HERE, "runs", "fast_%s_exam.npy" % tag), np.add.reduceat(mixture(el), spans[:, 0]))
     json.dump(res, open(os.path.join(HERE, "runs", "fast_%s.json" % tag), "w"), indent=1)
     return res
 

@@ -61,6 +61,12 @@ def bpe(words, counts):
     return tok
 
 
+def Tokenizer_from(path):
+    """The tokenizer kept in a file (made by bpe)."""
+    from tokenizers import Tokenizer
+    return Tokenizer.from_file(path)
+
+
 def word_pieces(tok, words):
     """Subword ids of every spelling: flat array and offsets."""
     enc = tok.encode_batch(words)
@@ -212,10 +218,11 @@ def blimp(scorer, half):
 
 
 @torch.no_grad()
-def blimp_fast(model, tok, half, batch=512):
+def blimp_fast(model, tok, half, batch=512, sentences=False):
     """The same exam as blimp(), many sentences at a time (what a graphics card needs).
 
     A sentence's score is the log P of every piece after the opening full stop.
+    sentences=True: also returns log2 P of every sentence (good, bad, good, bad, ...).
     """
     dev = next(model.parameters()).device
     cache = {}
@@ -259,7 +266,7 @@ def blimp_fast(model, tok, half, batch=512):
             k += 2
         res[name] = ok / len(ps)
     res["MEAN"] = float(np.mean(list(res.values())))
-    return res
+    return (res, total / math.log(2)) if sentences else res
 
 
 # ---------------------------------------------------------------- training
