@@ -315,7 +315,7 @@ transformer = the 17-minute one, 67 paradigms, test half.
   1.4 points between the two runs.
 
 
-## Correction, 20:06 UTC, after João's question: what more text could do
+## Correction, 20:04 UTC, after João's question: what more text could do
 
 João asked: counting was ahead at the same compute, so what is the problem, and does it
 really not scale with more words? Rechecked, and two things I wrote were too dark.
@@ -330,7 +330,7 @@ really not scale with more words? Rechecked, and two things I wrote were too dar
    with kinds is nearer to in step, 0.90).
 
 What the two measured sizes give when carried on (means of the runs: 61.08 at 30M words,
-62.32 at 100M; +1.24 for 3.33 times the text, +1.13 a tripling). Nothing below 100M is
+62.32 at 100M; +1.24 for 3.33 times the text, +1.13 a tripling). Nothing above 100M is
 measured; all of it is a guess from two points:
 
 | words | gain holds, minutes as measured | gain holds, minutes in step with text | gain shrinks by a fifth each tripling, minutes as measured | card memory as the code is |

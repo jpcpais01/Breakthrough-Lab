@@ -1358,7 +1358,7 @@ stop probing here.**
 - Three probes after the race: +0.16, +0.57, +0.0 on top of the second. Nothing here
   changes the race or my recommendation.
 
-## Correction after João's question (20:06 UTC): more text is not measured, and my "best case" was a cautious case
+## Correction after João's question (20:04 UTC): more text is not measured, and my "best case" was a cautious case
 
 João, 19:59: "Didn't it still was much better at the same time? ... what is the actually
 big problem? Is it not scaling even with more words? ... what if we, in parallel, in
@@ -1370,7 +1370,7 @@ What I told him at 19:33 as the best case with more text ("level to four minutes
 minutes grow in step with the text; measured they grow more slowly (2.34 times for 3.33
 times the text). Carried on as measured, counting stays ahead of this transformer through
 17 minutes; with a shrinking gain it is passed at 4 or 5. The table is in `RACE.md`,
-"Correction, 20:06 UTC". I withdrew the card of 19:33, told him, and put the next test of
+"Correction, 20:04 UTC". I withdrew the card of 19:33, told him, and put the next test of
 text in front of him (an 80 GB card, the code as it is, 250M words, about an hour).
 
 His third point, several counters that look in different ways, together: the race counter
