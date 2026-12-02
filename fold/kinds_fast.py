@@ -172,13 +172,21 @@ class Company:
         Ck = C - 1
         T, base = self.endings_table(kind_known, Ck)
         # what the endings say, for every different set of endings (kinds.Endings.logp)
-        P = np.tile(base, (len(self.F), 1))
-        tn = T.sum(1)
-        for j in range(7):
-            f = self.F[:, j]
-            has = f >= 0
-            P[has] = (T[f[has]] + 4.0 * P[has]) / (tn[f[has]] + 4.0)[:, None]
-        Eend = torch.from_numpy(np.log(P)).to(dev)
+        Td = torch.from_numpy(T).to(dev)
+        tn = Td.sum(1)
+        based = torch.from_numpy(base).to(dev)
+        Fd = torch.from_numpy(self.F).to(dev)
+        Eend = torch.empty((len(self.F), Ck), dtype=torch.float64, device=dev)
+        for s in range(0, len(self.F), rows):
+            e = min(len(self.F), s + rows)
+            P = based.repeat(e - s, 1)
+            for j in range(7):
+                f = Fd[s:e, j]
+                has = f >= 0
+                fh = f[has]
+                P[has] = (Td[fh] + 4.0 * P[has]) / (tn[fh] + 4.0)[:, None]
+            Eend[s:e] = torch.log(P)
+        del Td, P
         R = len(self.rare)
         if R:
             ft = torch.from_numpy(full).to(dev).long()

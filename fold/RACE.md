@@ -101,6 +101,25 @@ at 60.5 to 61.5; point B in under a minute and a half at 62 to 63. The transform
 58 at 0.2 and 0.5 minutes, passes 61 between 1 and 4 minutes, and ends its 16 minutes at 64
 or more. So line 1 reads "ahead" at both points, and the crossing is between 1 and 4 minutes.
 
+## 18:35 UTC: the transformer's first runs are void (a fault in its set-up, found on the pod)
+
+The transformer's runs started at 18:26. Its log showed 12,183 pieces for a limit of 8,000
+and 430M pieces for the 100M words (4.3 per word; on the 10M text it is 1.2). All of
+Wikipedia has thousands of rare characters. Each took a place in the vocabulary, none was
+left for pieces of words, and the transformer read letter by letter with 128 letters in
+view. Its three finished runs scored 48.39, 52.11 and 52.63 (0.2, 0.5 and 1 minute). They
+are void: a transformer crippled by my tokenizer is not the opponent this race is about.
+
+The fix (`gpt.py`, commit 00007a8): the 256 commonest characters keep pieces of their own,
+the others become `<unk>`. On the pod: 129.8M pieces for the 100M words, vocabulary 8,000.
+The runs were stopped at 18:35 (the 4-minute run was at 3.6 minutes, not scored) and started
+again from the first. The void logs are kept on the pod under `runs/race/void_letters`.
+Nothing else changed: same model, same settings, same budgets. Counting had not run.
+
+The tokenizers of the 10M text (2,116 single characters, 5,884 pieces of words) and of
+the 44.6M text were made before the fix. The overnight transformer numbers (10M text) are
+not touched by it and stand as they were.
+
 ## Lines
 
 Score: open half of the exam, ties wrong, one run each. The hidden half stays untouched.
