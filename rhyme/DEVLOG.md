@@ -128,3 +128,40 @@ Number probe at 10M words (determiner pairs / verb pairs):
 comes almost all from the verb side: "what follows the kin of the last
 word" works, "a word is expected where its kin are expected" hardly does.
 10M words take 370 s, against 12 s for the 5-gram.
+
+## v4 (2026-12-02): a stand-in must earn its seat on both sides
+
+One run at 3M words saved every stand-in's record, and the rules for
+keeping kin were compared on it without running again. Asking for 0.25
+bits per sighting on each side of the word, instead of 1 bit on the two
+sides together, keeps kin for as many rare nouns (79%) and makes them
+cleaner: 91% of the kin that are known nouns have the right number,
+against 86%. Each side keeps its own standing, used on its own side. The
+same-kind vote now takes its share from everything, not only from what
+falls through to plain word frequency.
+
+| | bits/word at 10k | 100k | 1M | 10M | BLiMP dev | binding | told once |
+|---|---|---|---|---|---|---|---|
+| Rhyme v4 | 4.38 | 7.73 | 7.18 | 6.81 | 55.0 | 100 | 100 |
+| Rhyme v3 | 4.38 | 7.72 | 7.18 | 6.83 | 55.3 | 100 | 100 |
+| 5-gram | 4.65 | 7.86 | 7.41 | 7.03 | 53.6 | 0 | 100 |
+
+Number probe at 10M words (determiner pairs / verb pairs):
+
+| | rare nouns | mid | common |
+|---|---|---|---|
+| Rhyme v4 | 70 / 77 | 83 / 87 | 99 / 98 |
+| Rhyme v3 | 63 / 77 | 78 / 87 | 99 / 99 |
+| 5-gram | 59 / 62 | 74 / 79 | 99 / 93 |
+
+**Verdict: better at prediction and on my own probe, no better on BLiMP
+(55.0 against 55.3, inside the noise).** Cleaner kin are not what BLiMP
+is waiting for. A trace of single words shows the weak point: before a
+word, a rare word only borrows from its five or so stand-ins, each of
+which is claimed by words with twenty times its own frequency, so
+"parameter" after "this" gets about 7% of what its kind as a whole would
+give it.
+
+Housekeeping: the corpora and the per-word score arrays had been committed
+by mistake (the ignore file had the wrong paths). They are no longer
+tracked; `get_data.py` fetches the data.

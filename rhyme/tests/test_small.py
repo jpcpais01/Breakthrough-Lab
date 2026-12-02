@@ -67,7 +67,7 @@ def test_rhyme_sums_to_one():
             lp = m.read(s)
             dt = time.time() - t0
             print("   Rhyme (%s) %.3f bits/word, %.0f words/s" % (name, -lp[10000:].mean(), len(s) / dt))
-            keep = ("last_occ", "aligned", "lamA", "lamB", "lamN", "uni", "W", "Cs", "Cn", "keys", "cnt", "where", "Nb", "Nbs", "nk", "tot")
+            keep = ("last_occ", "aligned", "lamA", "lamB", "lamN", "uni", "W", "CsL", "CsR", "Cn", "keys", "cnt", "where", "Nb", "NbL", "NbR", "nk", "tot")
             state = [getattr(m, a).copy() for a in keep]
             worst = 0.0
             for ctx in ([3], [3, 7], [1, 2, 3, 4], [9, 9, 9, 9, 9, 9], list(s[100:140]), list(s[5000:5012])):

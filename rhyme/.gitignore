@@ -1,4 +1,6 @@
-rhyme/data/
-rhyme/runs/*.npy
+data/*
+!data/blimp_names.txt
+runs/*.npy
+runs/*.log
 __pycache__/
 *.pyc
