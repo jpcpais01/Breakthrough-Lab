@@ -1006,3 +1006,12 @@ Built for it:
 - `pod/race.py`, `pod/go.sh`, `pod/status.sh`: both sides, every stage kept, one table with
   cost. Run end to end here at toy size (3M words, a fraction of a minute of training on
   the processor). What could not be tested here: the graphics card and the download.
+
+**Where a counter's minutes go, for the step after the race (16:40 UTC, nothing built).** At
+30M words with 400 kinds on this machine, one core: sorting the words into kinds takes 163 s
+(8 sweeps of 19 s over the 60,384 words seen 10 times or more), counting 51 to 62 s. Three
+ways to make it faster: the sweeps in parallel on the pod's idle cores; the sweep on the
+card (one sweep is about 10^10 logarithms, which a card does in seconds); counting by
+sorting on the card instead of filling hash tables. Which of them matters is for the race
+to say: how many minutes the transformer needs on the card to pass 61, and whether point B
+shows that text still pays.
