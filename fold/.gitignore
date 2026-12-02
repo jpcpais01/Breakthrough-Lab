@@ -1,0 +1,7 @@
+data/*
+runs/*.pt
+runs/*.log
+runs/*.npy
+runs/*.npz
+__pycache__/
+*.pyc
