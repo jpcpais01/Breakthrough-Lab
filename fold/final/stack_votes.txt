@@ -1,0 +1,7 @@
+kinds only: 5.4866 bits per kind | probe 0.584 | near 0.91  adj 0.62  far 0.22 | far by noun: rare 0.21 mid 0.21 common 0.23
+votes0.25: counted in 7 s, 23672290 keys | 5.3480 bits per kind (first half 5.3264) | probe 0.601 | near 0.86  adj 0.68  far 0.26 | far by noun: rare 0.25 mid 0.24 common 0.30 | 17 s
+    gap mean 0.505
+votes0.5: counted in 0 s, 23672290 keys | 5.3963 bits per kind (first half 5.3746) | probe 0.628 | near 0.87  adj 0.68  far 0.33 | far by noun: rare 0.30 mid 0.33 common 0.37 | 17 s
+    gap mean 0.512
+votes1: counted in 0 s, 23672290 keys | 5.5778 bits per kind (first half 5.5564) | probe 0.636 | near 0.86  adj 0.66  far 0.38 | far by noun: rare 0.34 mid 0.38 common 0.43 | 17 s
+    gap mean 0.503

@@ -757,3 +757,54 @@ What the last three hours add to "where the night ends":
 - Letting the votes see the nearest kind in 64 groups instead of 16 (so that a far "these"
   could veto a full stop after a singular noun): adjective probe 0.66 to 0.67, bits 5.340
   to 5.358. Nothing. The tests of the night end here.
+
+## One more after all: the chain on the folded stack (exploration 7, no exam look)
+
+**Why I reopened (13:40 UTC).** I had written in the write-up that no model of the night
+has a place to keep what a word has opened. That is wrong: Fold's stack is such a place.
+With the frozen folds, "look at these little baby" leaves the stack as [put | these |
+baby], so "these" sits right under the top until its head arrives. What Fold did not have
+was a way to use it: it counted on the stack with a mixture, which cannot say "never", and
+single kinds are seen too rarely there. The chain of ratios can say never, and its classes
+give it enough sightings. The three parts were built on the same night and never run
+together. That is one run, so I am making it.
+
+**Plan.** `ratio2.py`: the same chain (one rule, classes of the next kind first), reading
+its context from a matrix of items instead of the plain words. Reading 1: the plain words
+(control, same reach). Reading 2: the top five items of the folded stack, with the frozen
+rule table of the final exam (`final/fold_final.npz`); four exact levels, the fifth item
+votes. Settings as chosen before (3, 2, 0.5, 0.3, 0.3, 64 classes), no new tuning.
+
+**Line, set now:** on the folded stack the adjective probe reaches 0.75 or far agreement
+0.45, with bits per kind no worse than the control. Met: a note to João with the offer of
+a look at the exam as his call. Not met: the three parts do not add up to more than their
+half steps, and that goes into the write-up as tested. Hard stop for building: 14:40 UTC.
+
+**Result (13:45 UTC; `ratio2.py`, `tests/stack_chain.py`). Line not met.** Second half of
+the held-out text, settings (3, 2, 0.5, 0.3, 0.3), 64 classes:
+
+| reading | bits per kind | near | adj | far | holes |
+|---|---|---|---|---|---|
+| plain words, eight back (same as `ratio.py`) | 5.334 | 0.86 | 0.68 | 0.25 | 0.51 |
+| plain words, five back (control) | 5.349 | 0.86 | 0.68 | 0.24 | 0.51 |
+| folded stack, top five items | 5.705 | 0.83 | 0.62 | 0.41 | 0.51 |
+| plain words, and the top three stack items vote, weight 0.25 | 5.348 | 0.86 | 0.68 | 0.26 | 0.51 |
+| the same, weight 0.5 | 5.396 | 0.87 | 0.68 | 0.33 | 0.51 |
+| the same, weight 1 | 5.578 | 0.86 | 0.66 | 0.38 | 0.50 |
+
+- On the stack alone far agreement is 0.41, the highest of any counting model tonight (the
+  transformer: 0.52), and prediction is 0.36 bits per kind worse, because a fold hides the
+  last plain words. Frame by frame it is not agreement: "the {p} behind the old {s2} have
+  been here" 0.94 and its mirror 0.03; "the {s} that the {p2} like is here" 1.00 and its
+  mirror 0.24; the other two pairs 0.17 and 0.21, 0.16 and 0.42.
+- With the plain words predicting and the stack voting, the usual trade: 0.33 for 0.06
+  bits, 0.38 for 0.24 bits. No weight gives far agreement without paying in prediction, and
+  none reaches 0.45.
+- So the stack (a place), the product (a way to say never) and the classes (enough
+  sightings) together are still half a step. I can no longer name one missing part. The
+  sentence "nothing tonight had a place to keep what a word has opened" above was wrong and
+  is corrected in the write-up.
+- Run note: I started this run while another model was being built, against my own rule;
+  the out-of-memory killer took it, and I ran it again alone.
+
+The tests of the night end here (13:46 UTC).

@@ -1,0 +1,31 @@
+kinds only: 5.4866 bits per kind | probe 0.584 | near 0.91  adj 0.62  far 0.22 | far by noun: rare 0.21 mid 0.21 common 0.23
+stack: counted in 10 s, 22523048 keys | 5.7051 bits per kind (first half 5.7024) | probe 0.617 | near 0.83  adj 0.62  far 0.41 | far by noun: rare 0.42 mid 0.38 common 0.41 | 10 s
+near  0.77  kind  +1.76  word  +1.09   look at this {s} .  /  look at this {p} .
+near  0.65  kind  +4.92  word  -3.40   look at these {p} .  /  look at these {s} .
+near  0.84  kind  +4.11  word  -0.98   look at this {s} .  /  look at these {s} .
+near  0.62  kind  +2.58  word  -1.33   look at these {p} .  /  look at this {p} .
+near  0.98  kind  +3.43  word  +0.18   the {s} is here .  /  the {s} are here .
+near  0.80  kind  +3.33  word  -0.05   the {p} are here .  /  the {p} is here .
+near  1.00  kind +10.51  word  -0.65   that {s} was good .  /  that {s} were good .
+near  0.96  kind  +2.43  word  +0.65   those {p} were good .  /  those {p} was good .
+adj   0.73  kind  +0.49  word  +1.69   look at this {a} {s} .  /  look at this {a} {p} .
+adj   0.64  kind  +3.47  word  -2.16   look at these {a} {p} .  /  look at these {a} {s} .
+adj   0.63  kind  +2.28  word  -0.90   look at this {a} {s} .  /  look at these {a} {s} .
+adj   0.70  kind  +1.94  word  +0.18   look at these {a} {p} .  /  look at this {a} {p} .
+adj   0.96  kind  +4.87  word  -0.09   i saw that {a} {s} .  /  i saw those {a} {s} .
+adj   0.11  kind  -2.45  word  -0.60   i saw those {a} {p} .  /  i saw that {a} {p} .
+far   0.17  kind  -1.36  word  -0.19   the {p} near the {s2} are here .  /  the {p} near the {s2} is here .
+far   0.21  kind  -1.99  word  +0.06   the {s} near the {p2} is here .  /  the {s} near the {p2} are here .
+far   0.16  kind  -2.44  word  +0.63   the {p} of the {s2} were good .  /  the {p} of the {s2} was good .
+far   0.42  kind  +0.16  word  -0.65   the {s} of the {p2} was good .  /  the {s} of the {p2} were good .
+far   0.24  kind  -0.69  word  -0.12   the {p} that the {s2} likes are here .  /  the {p} that the {s2} likes is here .
+far   1.00  kind  +0.72  word  +0.11   the {s} that the {p2} like is here .  /  the {s} that the {p2} like are here .
+far   0.94  kind  +2.48  word  -0.05   the {p} behind the old {s2} have been here .  /  the {p} behind the old {s2} has been here .
+far   0.03  kind  -4.23  word  -0.03   the {s} behind the old {p2} has been here .  /  the {s} behind the old {p2} have been here .
+gap   0.25   {m} what the {s} {v} .  /  {m} that the {s} {v} .
+gap   0.75   {m} that the {s} {v} the {s2} .  /  {m} what the {s} {v} the {s2} .
+gap   0.16   {m} what the {s} had {v} .  /  {m} that the {s} had {v} .
+gap   0.88   {m} that the {s} had {v} the {s2} .  /  {m} what the {s} had {v} the {s2} .
+gap   0.16   {m} what the {a} {s} near the {s2} had {v} .  /  {m} that the {a} {s} near the {s2} had {v} .
+gap   0.87   {m} that the {a} {s} near the {s2} had {v} the {s2} .  /  {m} what the {a} {s} near the {s2} had {v} the {s2} .
+gap mean 0.512

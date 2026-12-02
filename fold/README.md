@@ -42,6 +42,10 @@ class of the next kind). The adjective probe rises from 0.62 to 0.69 at no cost 
 prediction; the line was 0.75. `tests/hole_counts.py` counts how often the text shows the
 hole that the exam asks about: 30 places in 9.8M words, one with a full stop.
 
+A seventh: `ratio2.py` runs the same chain on Fold's folded stack. Far agreement 0.24 to
+0.41 with prediction much worse (5.35 to 5.71 bits per kind); with the stack only voting,
+0.33 for 0.06 bits. The line (0.45 with prediction no worse) is not met.
+
 ## Run it
 
 ```
@@ -58,6 +62,7 @@ python tests/product_look.py p1 2 0.4 8 0.3                   # product back-off
 python tests/ratio_bits.py 2,2,0.5,0.3,0.3 1000               # chain of ratios: bits per word, with a cache, read alone
 python tests/ratio_test.py 2,2,0.5,0.3,0.3 3,2,0.5,0.3,0.3,64 # chain without and with 64 classes: bits per kind and probes
 python tests/hole_counts.py                                   # is the hole in the text at all?
+python tests/stack_chain.py plain5 stack votes0.5             # the chain on plain words, on the folded stack, and with stack votes
 python tests/alone_bits.py kinds                              # bits per word, every sentence read alone
 python tests/alone_bits.py gpt main                           # the same for the transformer
 ```
@@ -79,6 +84,7 @@ writes the table as `fold.py` reads it). Results land in `runs/*.json`.
 | `gpt.py` | the transformer contestant |
 | `far.py`, `veto.py`, `product.py`, `rest.py` | the four explorations after the verdict |
 | `ratio.py` | the chain of ratios (no exam look) |
+| `ratio2.py` | the same chain over any reading: plain words or the folded stack |
 | `probe.py`, `tests/frames.py` | home-made probes, so that BLiMP dev is looked at rarely |
 | `tests/` | the diagnostics used during the night |
 | `final/` | frozen rules and kinds, and the logs of the final exam, the search and the transformer |
