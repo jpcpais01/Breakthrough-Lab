@@ -9,6 +9,7 @@ import sys, os, json, time
 import numpy as np
 from numba import njit
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import data as D, fold as F
 
 W = int(os.environ.get("NEEDS_W", "1000"))          # common words that may be a need themselves
@@ -22,7 +23,8 @@ fsym, starts, words = D.full_stream()
 train, held = D.split(fsym, starts)
 model = F.Fold(train, words, C=400, rules=None, log=lambda *a: None)
 C, V0 = model.C, len(words)
-NF = 2 * C + 2 * W
+GC = int(os.environ.get("NEEDS_COMPANY", "0"))      # number of company groups (0 = none)
+NF = 2 * C + 2 * W + 2 * (GC + 1)
 kt = model.kind[train].astype(np.int32)
 wid = {w: i for i, w in enumerate(words)}
 END = np.zeros(V0, dtype=bool)
@@ -41,18 +43,34 @@ sb = bounds[sid].astype(np.int64); se = bounds[sid + 1].astype(np.int64)
 print("model and sentences ready: %d sentences, %.0f s" % (len(bounds) - 1, time.time() - t0), flush=True)
 
 
+GRP = np.full(V0, GC, dtype=np.int32)
+if GC:
+    from sentence_company import company_groups
+    GRP = company_groups(train, V0, sb, se, W=W, G=GC)
+    for wd in ("she", "katherine", "susan", "mark", "patients", "teenagers", "only", "even", "girl", "boy", "herself", "himself"):
+        if wd in wid:
+            g = GRP[wid[wd]]
+            mates = [words[j] for j in np.nonzero(GRP[:20000] == g)[0][:14]]
+            print("  %-10s group %3d: %s" % (wd, g, " ".join(mates)), flush=True)
+OFFG = 2 * C + 2 * W
+
+
 @njit(cache=True)
-def fill(X, pos, sym, ks, sb, se, C, W, span):
+def fill(X, pos, sym, ks, sb, se, C, W, span, grp, GC):
     for i in range(len(pos)):
         p = pos[i]
         for q in range(max(sb[p], p - span), p):
             X[i, ks[q]] = 1.0
             if sym[q] < W:
                 X[i, 2 * C + sym[q]] = 1.0
+            if GC > 0 and grp[sym[q]] < GC:
+                X[i, 2 * C + 2 * W + grp[sym[q]]] = 1.0
         for q in range(p + 1, min(se[p], p + span + 1)):
             X[i, C + ks[q]] = 1.0
             if sym[q] < W:
                 X[i, 2 * C + W + sym[q]] = 1.0
+            if GC > 0 and grp[sym[q]] < GC:
+                X[i, 2 * C + 2 * W + GC + 1 + grp[sym[q]]] = 1.0
 
 
 def info(a, b, pi):
@@ -89,7 +107,9 @@ def name(f):
     if f < C: return "kind%d<" % f
     if f < 2 * C: return ">kind%d" % (f - C)
     if f < 2 * C + W: return words[f - 2 * C] + "<"
-    return ">" + words[f - 2 * C - W]
+    if f < OFFG: return ">" + words[f - 2 * C - W]
+    if f < OFFG + GC + 1: return "group%d<" % (f - OFFG)
+    return ">group%d" % (f - OFFG - GC - 1)
 
 
 # ---- which words get a rule: those of the exam with enough sightings
@@ -122,8 +142,8 @@ for w in voc:
     if len(pos) > CAP_POS: pos = rng.choice(pos, CAP_POS, replace=False)
     if len(neg) > CAP_NEG: neg = rng.choice(neg, CAP_NEG, replace=False)
     Xp = np.zeros((len(pos), NF), dtype=np.float32); Xn = np.zeros((len(neg), NF), dtype=np.float32)
-    fill(Xp, pos.astype(np.int64), train, kt, sb, se, C, W, SPAN)
-    fill(Xn, neg.astype(np.int64), train, kt, sb, se, C, W, SPAN)
+    fill(Xp, pos.astype(np.int64), train, kt, sb, se, C, W, SPAN, GRP, GC)
+    fill(Xn, neg.astype(np.int64), train, kt, sb, se, C, W, SPAN, GRP, GC)
     need, a, b = cover(Xp, Xn, pi, nk, TAU)
     avoid, b2, a2 = cover(Xn, Xp, 1 - pi, nk, TAU)   # what the rest has and the word lacks
     r = {}
@@ -146,9 +166,11 @@ def feats(ids, ks, p):
     for q in range(max(1, p - SPAN), p):            # ids[0] is the full stop before the sentence
         s.add(int(ks[q]))
         if ids[q] < W: s.add(2 * C + int(ids[q]))
+        if GC and ids[q] < V0 and GRP[ids[q]] < GC: s.add(OFFG + int(GRP[ids[q]]))
     for q in range(p + 1, min(len(ids), p + SPAN + 1)):
         s.add(C + int(ks[q]))
         if ids[q] < W: s.add(2 * C + W + int(ids[q]))
+        if GC and ids[q] < V0 and GRP[ids[q]] < GC: s.add(OFFG + GC + 1 + int(GRP[ids[q]]))
     return s
 
 
@@ -192,4 +214,4 @@ for fam, r, fr in sorted(rows, key=lambda x: x[1]["as it is"] - x[1]["needs"]):
         print("  %-50s %5.1f -> %5.1f | %5.1f   %.2f" % (fam[:50], 100 * r["as it is"], 100 * r["needs"], 100 * r["needs and avoids"], fr))
 json.dump({"W": W, "tau": TAU, "min": MINC, "means": means, "families": {f: dict(r, told_apart=fr) for f, r, fr in rows},
            "rules": {words[i]: {k: ([name(f) for f in v[0]], v[1]) for k, v in r.items()} for i, r in RULE.items()}},
-          open(os.path.join(F.HERE, "runs", "needs_%d_%g.json" % (W, TAU)), "w"), indent=1)
+          open(os.path.join(F.HERE, "runs", "needs_%d_%g%s.json" % (W, TAU, "_company%d" % GC if GC else "")), "w"), indent=1)

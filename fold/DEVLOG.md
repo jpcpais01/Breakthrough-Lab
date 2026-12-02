@@ -1318,3 +1318,42 @@ rule is simple once the right feature of the far word is in hand, and that featu
 A trained network gets those features from every sentence a word is in. If there is a
 next idea in this line, it is about where such features come from without training, not
 about one more way of using kinds.
+
+## Company: a word's features from every sentence it is in (written 19:51 UTC, before any number)
+
+The two probes above stop at one wall: the kinds come from the words right next to a word
+and do not hold what a far word answers to. This is the one direct test of that reading,
+and the last probe before João chooses.
+
+A second set of kinds, by **company**: for each word seen 20 times or more, count which of
+the 1,000 most common words stand anywhere in its sentences (not next to it), turn the
+counts into how surprising each is, cut that down to 50 numbers per word by one
+decomposition, and sort the words into 200 groups. No training, a few seconds. A woman's
+name should land with other words that share sentences with "she" and "her", whatever
+stands right next to it. `tests/sentence_company.py`; the needs probe then may use "a word of
+company group g is before / after" as a member of a set.
+
+Line: **needs with company groups reach 60.5 on the open half (they are at 59.08
+without), and anaphor gender reaches 60** (it is 37.6 as it is, 28.8 with needs). Under
+59.6 the reading "the wall is the features" has no support from this probe and I stop
+probing. In between I say so.
+
+What I expect: 59.6, anaphor gender 50.
+
+Known relatives, from memory: this is latent semantic analysis (Deerwester 1990) and the
+wide-window end of word vectors (Schütze 1993; Levy and Goldberg 2014 on such counts and
+word2vec). Nothing new in the groups. The question is only whether they make needs strict.
+
+**Result (19:52 UTC, `runs/needs_1000_25_company200.json`): nothing. 59.06 with company
+groups against 59.08 without; anaphor gender 28.8 both times. Under the 59.6 I set, so I
+stop probing here.**
+
+- The groups came out by subject, not by what grammar asks. "mark" sits with "david
+  michael jack bob" as hoped, but "katherine" sits with "mother father son born married
+  wife daughter queen" and "susan" with "london hall theatre palace". "herself" took no
+  company group into its set; "themselves" took one and gained 3 points of cover.
+- So the quick way to features from whole sentences (counts, one decomposition, 200
+  groups) does not give gender or number. My reading "the wall is the features" may still
+  be right, but this probe gives it no support, and I have no cheaper way to them.
+- Three probes after the race: +0.16, +0.57, +0.0 on top of the second. Nothing here
+  changes the race or my recommendation.
