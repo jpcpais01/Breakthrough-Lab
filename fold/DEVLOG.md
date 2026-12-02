@@ -1198,3 +1198,55 @@ the same things. Look paradigm by paradigm before writing the reading.
 The pod's part is over: the Remote Control session is ended and João has been told he can
 stop the pod. Everything used in these notes is in `runs/race_a40/`.
 
+
+## A hole in the counter, read off the family table (written 19:39 UTC, before any number)
+
+The table by family and the split of the night (`runs/parts_dev.json`) say one thing I had
+not acted on. The counter guesses the kind from the kinds before, and then the word inside
+the kind from the **exact words** before and from nothing else. So when the two sentences
+of a pair have the same kinds ("herself" against "themselves", both one kind), the kinds
+before never get a say in which word it is. Four families are like that in every pair
+(anaphor number 42.8, anaphor gender 37.6, principle A c-command 47.2, principle A domain
+2 56.2 on 9.8M words), and the word part is against the kind part in a dozen more.
+
+Test, on this machine, 9.8M words, one counter of 399 kinds (58.51 on the open half), so
+it costs minutes and no pod: add a second guess of the word inside its kind, counted from
+the **kinds** of the three words before (word given its kind and those kinds, falling back
+to two, one, none), and mix it with the exact-word guess. The share of each is picked on
+held-out text, never on the exam. `tests/inside.py`.
+
+Line: **+2.0 on the open half (60.5 or more) with held-out bits per word no worse.** Then
+it goes into the fast counter and the race's counting points are redone when there is a
+pod again. Under that, the hole is real but small and it changes nothing.
+
+What I expect: +1.0 to +1.5, short of the line. Anaphor number above 75 (from 43), anaphor
+gender near 50, the other two unchanged, a few tenths elsewhere.
+
+Not a clean look: the open half has been looked at many times since the 12 of the night.
+The hidden half stays untouched.
+
+**Result (19:41 UTC, `tests/inside.py`, `runs/inside_9800k_399.json`): line not met, +0.16.**
+
+| the word inside its kind is guessed from | open half | held-out bits per word |
+|---|---|---|
+| the exact words before (as it is) | 58.51 | 7.452 |
+| exact words and the kinds before, mixed (share 0.3, picked on held-out text) | 58.67 | 7.397 |
+| the kinds before only | 58.70 | 7.529 at best |
+| nothing: the kind part alone (not a model, a look) | 55.62 | |
+| the exact words at half weight (not a model, a look) | 59.59 | |
+
+- It predicts held-out text better by 0.056 bits per word and the exam does not move.
+  Prediction and grammar come apart once more.
+- **What I expected was wrong.** Anaphor number stays at 42.6 (I wrote "above 75"). In
+  "renee hasn't hurt herself" the subject is three words back and the kinds of "hasn't
+  hurt" say nothing about her. Counted over all text the three kinds before are too thin
+  to outweigh that "themselves" is the more common word. The subject has to be found, not
+  just be near: the far word again, at a distance of three.
+- The kind part alone wins big where the exact words mislead (superlative quantifiers 1
+  from 61 to 82, intransitive 57 to 71, ellipsis 2 from 41 to 63, animate subject 75 to
+  87) and loses as much where the exact words carry the answer (principle A domain 1,
+  tough against raising 2) or where the kinds are the same (four families at zero). Over
+  the 63 families where the kinds differ it is a wash: 58.4 against 58.5.
+
+So the hole is real and small. It changes nothing in the race, and it is one more counted
+step that helps prediction without helping grammar. Not built into the fast counter.

@@ -1,0 +1,488 @@
+{
+ "words": 9800024,
+ "C": 399,
+ "m": 30,
+ "share": 0.3,
+ "held_bits": {
+  "as it is": 7.452341791541969,
+  "mixed": 7.39655496563306
+ },
+ "means": {
+  "as it is": 0.5850746268656716,
+  "mixed": 0.5867164179104477,
+  "kinds guess only": 0.5869850746268657,
+  "no word part": 0.5562388059701493,
+  "half word part": 0.5958805970149255
+ },
+ "families": {
+  "adjunct_island": {
+   "as it is": 0.616,
+   "mixed": 0.628,
+   "kinds guess only": 0.62,
+   "no word part": 0.618,
+   "half word part": 0.624
+  },
+  "anaphor_gender_agreement": {
+   "as it is": 0.376,
+   "mixed": 0.372,
+   "kinds guess only": 0.356,
+   "no word part": 0.0,
+   "half word part": 0.376
+  },
+  "anaphor_number_agreement": {
+   "as it is": 0.428,
+   "mixed": 0.426,
+   "kinds guess only": 0.492,
+   "no word part": 0.0,
+   "half word part": 0.428
+  },
+  "animate_subject_passive": {
+   "as it is": 0.542,
+   "mixed": 0.548,
+   "kinds guess only": 0.572,
+   "no word part": 0.566,
+   "half word part": 0.57
+  },
+  "animate_subject_trans": {
+   "as it is": 0.75,
+   "mixed": 0.748,
+   "kinds guess only": 0.732,
+   "no word part": 0.872,
+   "half word part": 0.84
+  },
+  "causative": {
+   "as it is": 0.48,
+   "mixed": 0.474,
+   "kinds guess only": 0.458,
+   "no word part": 0.556,
+   "half word part": 0.52
+  },
+  "complex_NP_island": {
+   "as it is": 0.444,
+   "mixed": 0.446,
+   "kinds guess only": 0.428,
+   "no word part": 0.43,
+   "half word part": 0.434
+  },
+  "coordinate_structure_constraint_complex_left_branch": {
+   "as it is": 0.222,
+   "mixed": 0.22,
+   "kinds guess only": 0.258,
+   "no word part": 0.254,
+   "half word part": 0.222
+  },
+  "coordinate_structure_constraint_object_extraction": {
+   "as it is": 0.476,
+   "mixed": 0.472,
+   "kinds guess only": 0.446,
+   "no word part": 0.48,
+   "half word part": 0.482
+  },
+  "determiner_noun_agreement_1": {
+   "as it is": 0.892,
+   "mixed": 0.886,
+   "kinds guess only": 0.878,
+   "no word part": 0.896,
+   "half word part": 0.908
+  },
+  "determiner_noun_agreement_2": {
+   "as it is": 0.852,
+   "mixed": 0.858,
+   "kinds guess only": 0.872,
+   "no word part": 0.874,
+   "half word part": 0.87
+  },
+  "determiner_noun_agreement_irregular_1": {
+   "as it is": 0.904,
+   "mixed": 0.906,
+   "kinds guess only": 0.894,
+   "no word part": 0.85,
+   "half word part": 0.936
+  },
+  "determiner_noun_agreement_irregular_2": {
+   "as it is": 0.898,
+   "mixed": 0.896,
+   "kinds guess only": 0.9,
+   "no word part": 0.878,
+   "half word part": 0.894
+  },
+  "determiner_noun_agreement_with_adj_2": {
+   "as it is": 0.598,
+   "mixed": 0.608,
+   "kinds guess only": 0.614,
+   "no word part": 0.618,
+   "half word part": 0.61
+  },
+  "determiner_noun_agreement_with_adj_irregular_1": {
+   "as it is": 0.534,
+   "mixed": 0.528,
+   "kinds guess only": 0.546,
+   "no word part": 0.538,
+   "half word part": 0.554
+  },
+  "determiner_noun_agreement_with_adj_irregular_2": {
+   "as it is": 0.6,
+   "mixed": 0.604,
+   "kinds guess only": 0.61,
+   "no word part": 0.624,
+   "half word part": 0.6
+  },
+  "determiner_noun_agreement_with_adjective_1": {
+   "as it is": 0.542,
+   "mixed": 0.56,
+   "kinds guess only": 0.578,
+   "no word part": 0.57,
+   "half word part": 0.562
+  },
+  "distractor_agreement_relational_noun": {
+   "as it is": 0.394,
+   "mixed": 0.368,
+   "kinds guess only": 0.362,
+   "no word part": 0.344,
+   "half word part": 0.364
+  },
+  "distractor_agreement_relative_clause": {
+   "as it is": 0.342,
+   "mixed": 0.324,
+   "kinds guess only": 0.328,
+   "no word part": 0.318,
+   "half word part": 0.326
+  },
+  "drop_argument": {
+   "as it is": 0.74,
+   "mixed": 0.748,
+   "kinds guess only": 0.736,
+   "no word part": 0.722,
+   "half word part": 0.752
+  },
+  "ellipsis_n_bar_1": {
+   "as it is": 0.414,
+   "mixed": 0.426,
+   "kinds guess only": 0.396,
+   "no word part": 0.386,
+   "half word part": 0.406
+  },
+  "ellipsis_n_bar_2": {
+   "as it is": 0.414,
+   "mixed": 0.4,
+   "kinds guess only": 0.376,
+   "no word part": 0.626,
+   "half word part": 0.538
+  },
+  "existential_there_object_raising": {
+   "as it is": 0.7,
+   "mixed": 0.702,
+   "kinds guess only": 0.726,
+   "no word part": 0.536,
+   "half word part": 0.68
+  },
+  "existential_there_quantifiers_1": {
+   "as it is": 0.99,
+   "mixed": 0.992,
+   "kinds guess only": 0.99,
+   "no word part": 0.998,
+   "half word part": 0.998
+  },
+  "existential_there_quantifiers_2": {
+   "as it is": 0.39,
+   "mixed": 0.356,
+   "kinds guess only": 0.398,
+   "no word part": 0.378,
+   "half word part": 0.384
+  },
+  "existential_there_subject_raising": {
+   "as it is": 0.564,
+   "mixed": 0.556,
+   "kinds guess only": 0.584,
+   "no word part": 0.452,
+   "half word part": 0.556
+  },
+  "expletive_it_object_raising": {
+   "as it is": 0.672,
+   "mixed": 0.704,
+   "kinds guess only": 0.728,
+   "no word part": 0.626,
+   "half word part": 0.652
+  },
+  "inchoative": {
+   "as it is": 0.43,
+   "mixed": 0.426,
+   "kinds guess only": 0.41,
+   "no word part": 0.558,
+   "half word part": 0.478
+  },
+  "intransitive": {
+   "as it is": 0.57,
+   "mixed": 0.572,
+   "kinds guess only": 0.544,
+   "no word part": 0.708,
+   "half word part": 0.66
+  },
+  "irregular_past_participle_adjectives": {
+   "as it is": 0.924,
+   "mixed": 0.922,
+   "kinds guess only": 0.902,
+   "no word part": 0.862,
+   "half word part": 0.932
+  },
+  "irregular_past_participle_verbs": {
+   "as it is": 0.798,
+   "mixed": 0.82,
+   "kinds guess only": 0.84,
+   "no word part": 0.816,
+   "half word part": 0.834
+  },
+  "irregular_plural_subject_verb_agreement_1": {
+   "as it is": 0.642,
+   "mixed": 0.674,
+   "kinds guess only": 0.686,
+   "no word part": 0.668,
+   "half word part": 0.662
+  },
+  "irregular_plural_subject_verb_agreement_2": {
+   "as it is": 0.73,
+   "mixed": 0.752,
+   "kinds guess only": 0.752,
+   "no word part": 0.766,
+   "half word part": 0.754
+  },
+  "left_branch_island_echo_question": {
+   "as it is": 0.708,
+   "mixed": 0.71,
+   "kinds guess only": 0.736,
+   "no word part": 0.74,
+   "half word part": 0.768
+  },
+  "left_branch_island_simple_question": {
+   "as it is": 0.382,
+   "mixed": 0.386,
+   "kinds guess only": 0.416,
+   "no word part": 0.466,
+   "half word part": 0.406
+  },
+  "matrix_question_npi_licensor_present": {
+   "as it is": 0.072,
+   "mixed": 0.074,
+   "kinds guess only": 0.088,
+   "no word part": 0.072,
+   "half word part": 0.07
+  },
+  "npi_present_1": {
+   "as it is": 0.362,
+   "mixed": 0.336,
+   "kinds guess only": 0.354,
+   "no word part": 0.346,
+   "half word part": 0.368
+  },
+  "npi_present_2": {
+   "as it is": 0.338,
+   "mixed": 0.356,
+   "kinds guess only": 0.372,
+   "no word part": 0.39,
+   "half word part": 0.36
+  },
+  "only_npi_licensor_present": {
+   "as it is": 0.322,
+   "mixed": 0.324,
+   "kinds guess only": 0.302,
+   "no word part": 0.298,
+   "half word part": 0.324
+  },
+  "only_npi_scope": {
+   "as it is": 0.42,
+   "mixed": 0.42,
+   "kinds guess only": 0.446,
+   "no word part": 0.408,
+   "half word part": 0.418
+  },
+  "passive_1": {
+   "as it is": 0.766,
+   "mixed": 0.78,
+   "kinds guess only": 0.778,
+   "no word part": 0.684,
+   "half word part": 0.76
+  },
+  "passive_2": {
+   "as it is": 0.7,
+   "mixed": 0.708,
+   "kinds guess only": 0.732,
+   "no word part": 0.598,
+   "half word part": 0.686
+  },
+  "principle_A_c_command": {
+   "as it is": 0.472,
+   "mixed": 0.51,
+   "kinds guess only": 0.576,
+   "no word part": 0.0,
+   "half word part": 0.472
+  },
+  "principle_A_case_1": {
+   "as it is": 1.0,
+   "mixed": 1.0,
+   "kinds guess only": 1.0,
+   "no word part": 0.992,
+   "half word part": 0.998
+  },
+  "principle_A_case_2": {
+   "as it is": 0.408,
+   "mixed": 0.4,
+   "kinds guess only": 0.398,
+   "no word part": 0.442,
+   "half word part": 0.438
+  },
+  "principle_A_domain_1": {
+   "as it is": 0.88,
+   "mixed": 0.888,
+   "kinds guess only": 0.88,
+   "no word part": 0.538,
+   "half word part": 0.75
+  },
+  "principle_A_domain_2": {
+   "as it is": 0.562,
+   "mixed": 0.566,
+   "kinds guess only": 0.566,
+   "no word part": 0.0,
+   "half word part": 0.562
+  },
+  "principle_A_domain_3": {
+   "as it is": 0.486,
+   "mixed": 0.498,
+   "kinds guess only": 0.512,
+   "no word part": 0.422,
+   "half word part": 0.502
+  },
+  "principle_A_reconstruction": {
+   "as it is": 0.342,
+   "mixed": 0.364,
+   "kinds guess only": 0.344,
+   "no word part": 0.35,
+   "half word part": 0.346
+  },
+  "regular_plural_subject_verb_agreement_1": {
+   "as it is": 0.738,
+   "mixed": 0.746,
+   "kinds guess only": 0.738,
+   "no word part": 0.768,
+   "half word part": 0.76
+  },
+  "regular_plural_subject_verb_agreement_2": {
+   "as it is": 0.722,
+   "mixed": 0.722,
+   "kinds guess only": 0.694,
+   "no word part": 0.812,
+   "half word part": 0.77
+  },
+  "sentential_negation_npi_licensor_present": {
+   "as it is": 0.988,
+   "mixed": 0.982,
+   "kinds guess only": 0.97,
+   "no word part": 0.79,
+   "half word part": 0.952
+  },
+  "sentential_negation_npi_scope": {
+   "as it is": 0.334,
+   "mixed": 0.316,
+   "kinds guess only": 0.304,
+   "no word part": 0.294,
+   "half word part": 0.294
+  },
+  "sentential_subject_island": {
+   "as it is": 0.402,
+   "mixed": 0.386,
+   "kinds guess only": 0.388,
+   "no word part": 0.42,
+   "half word part": 0.408
+  },
+  "superlative_quantifiers_1": {
+   "as it is": 0.606,
+   "mixed": 0.626,
+   "kinds guess only": 0.488,
+   "no word part": 0.822,
+   "half word part": 0.768
+  },
+  "superlative_quantifiers_2": {
+   "as it is": 0.604,
+   "mixed": 0.61,
+   "kinds guess only": 0.596,
+   "no word part": 0.66,
+   "half word part": 0.632
+  },
+  "tough_vs_raising_1": {
+   "as it is": 0.368,
+   "mixed": 0.354,
+   "kinds guess only": 0.348,
+   "no word part": 0.518,
+   "half word part": 0.426
+  },
+  "tough_vs_raising_2": {
+   "as it is": 0.724,
+   "mixed": 0.728,
+   "kinds guess only": 0.726,
+   "no word part": 0.472,
+   "half word part": 0.628
+  },
+  "transitive": {
+   "as it is": 0.572,
+   "mixed": 0.57,
+   "kinds guess only": 0.592,
+   "no word part": 0.522,
+   "half word part": 0.568
+  },
+  "wh_island": {
+   "as it is": 0.624,
+   "mixed": 0.616,
+   "kinds guess only": 0.6,
+   "no word part": 0.608,
+   "half word part": 0.63
+  },
+  "wh_questions_object_gap": {
+   "as it is": 0.62,
+   "mixed": 0.608,
+   "kinds guess only": 0.582,
+   "no word part": 0.636,
+   "half word part": 0.618
+  },
+  "wh_questions_subject_gap": {
+   "as it is": 0.868,
+   "mixed": 0.864,
+   "kinds guess only": 0.878,
+   "no word part": 0.886,
+   "half word part": 0.89
+  },
+  "wh_questions_subject_gap_long_distance": {
+   "as it is": 0.92,
+   "mixed": 0.924,
+   "kinds guess only": 0.918,
+   "no word part": 0.938,
+   "half word part": 0.932
+  },
+  "wh_vs_that_no_gap": {
+   "as it is": 0.904,
+   "mixed": 0.902,
+   "kinds guess only": 0.888,
+   "no word part": 0.902,
+   "half word part": 0.906
+  },
+  "wh_vs_that_no_gap_long_distance": {
+   "as it is": 0.92,
+   "mixed": 0.912,
+   "kinds guess only": 0.902,
+   "no word part": 0.904,
+   "half word part": 0.914
+  },
+  "wh_vs_that_with_gap": {
+   "as it is": 0.096,
+   "mixed": 0.094,
+   "kinds guess only": 0.1,
+   "no word part": 0.08,
+   "half word part": 0.094
+  },
+  "wh_vs_that_with_gap_long_distance": {
+   "as it is": 0.102,
+   "mixed": 0.108,
+   "kinds guess only": 0.104,
+   "no word part": 0.102,
+   "half word part": 0.1
+  }
+ }
+}
