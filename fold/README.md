@@ -60,8 +60,9 @@ each with the line 60.5 on the open half of the exam written first (all in `DEVL
 | more text and several counters: 400, 200, 300 kinds on 30M words | 61.25 | 9.0 | met (with a fourth: 60.8) |
 | transformer on 9.8M words | 58.1, 61.7, 63.8 | 120, 360, 811 | |
 
-So counting does turn compute into score, through text: 1.3 to 1.9 points for each tripling
-of the words, not levelled at 30M, and about a point more for a second and third counter.
+So counting does turn compute into score, through text: each tripling of the words adds
+points (2.8, 1.8, then 1.2 to 1.9 at 30M), still rising and a little more slowly each time,
+and a second and third counter add about a point more.
 The transformer reaches 61.25 at about 314 core-minutes. Not an equal-text race (the extra
 20M words are Wikipedia, and the transformer was not given them), the open half only, and
 several class n-grams mixed on more text is old practice. This machine stops at 30M words

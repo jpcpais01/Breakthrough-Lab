@@ -972,8 +972,9 @@ stream, open half of the exam (`final/many_big_score.txt`, `final/many_big_combi
 
 So the answer to João's question (14:53) is the opposite of what I wrote in the write-up
 at noon ("I found no way"): counting does turn more compute into score. The way is text.
-Each tripling of the words has given 1.3 to 1.9 points with no sign of levelling at 30M,
-and a second and third counter add about a point more. Rounds of fitting do not spend
+Each tripling of the words has given points (2.8 from 1M to 3M, 1.8 to 9.8M, 1.2 to 1.9
+to 30M): still rising at 30M, a little more slowly each time. A second and third counter
+add about a point more. Rounds of fitting do not spend
 anything. What stops it here is this machine: 44.6M words are all the text it can reach,
 and the count table as built holds 30M in 15 GB (the 44.4M run filled its table and gave
 no result). Whether the slope holds at 100M words and beyond is not known.
