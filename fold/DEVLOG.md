@@ -2540,7 +2540,7 @@ scored).
 - Still owed for this mark: the transformer's two more runs at 4 minutes (part H, running
   since 02:39; it plans 8,741 steps where the race's run planned 8,643).
 
-## Cloud: new text for the spotter pays at 10M words counted; the pod builds a longer stream (02:47 UTC)
+## Cloud: new text for the spotter pays at 10M words counted; the pod builds a longer stream (02:46 UTC)
 
 | run | words counted | words the spotter read | counter alone | with the spotter | held-out bits |
 |---|---|---|---|---|---|
