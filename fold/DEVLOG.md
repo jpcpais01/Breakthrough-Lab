@@ -2500,7 +2500,7 @@ minutes after a turn of mine ends, and whatever was running in it is gone when i
 (01:45 and 01:56). Cloud runs only live while I wait for them. The chains of 01:38 and
 01:51 gave nothing; this one I wait for.
 
-## The 4-minute mark with one counter: ahead as well, 65.36 on three runs (02:45 UTC)
+## The 4-minute mark with one counter: ahead as well, 65.36 on three runs (02:44 UTC)
 
 Part F on the pod: a40g0's setting (one counter of 200 kinds, 100M words, every 5th word in
 six passes, 120M reads) on the three sortings of part A, loaded from their files (without
@@ -2539,3 +2539,41 @@ scored).
   17-minute one: ahead in 27 of 67.
 - Still owed for this mark: the transformer's two more runs at 4 minutes (part H, running
   since 02:39; it plans 8,741 steps where the race's run planned 8,643).
+
+## Cloud: new text for the spotter pays at 10M words counted; the pod builds a longer stream (02:47 UTC)
+
+| run | words counted | words the spotter read | counter alone | with the spotter | held-out bits |
+|---|---|---|---|---|---|
+| ck0 | 10M | the counted 9.9M | 59.32 | 61.58 | 8.7623 to 8.4703 |
+| ck2 | 10M | on to 44.7M (34.8M never counted) | 59.32 | **63.28** | 8.7623 to 7.8601 |
+
+- **Line of 02:09** (pays if ck2 is 0.5 or more above ck0): **+1.70**, met. I expected +0.8
+  to +1.2. That is +0.78 a doubling of words read, with new words; the same counter, the
+  same sorting. By family 36 go up and 31 down (most gained: left_branch_island_echo_question
+  +22.0, superlative_quantifiers_2 +16.2, left_branch_island_simple_question +14.2; most
+  lost: complex_NP_island -8.6, wh_island -7.4).
+- **What it does not show.** The held-out end of this 45M-word stream is Wikipedia and the
+  first 10M words are not, so part of the fall in bits (0.61) is the spotter meeting the
+  kind of text it is then tested on. The same may hold for part of the exam gain. On the
+  pod the counted 100M words already hold 55M words of Wikipedia, and the counter there is
+  stronger. So: the direction is clear, the size on the pod is not. ck2a (reads on to 20M)
+  and ck0p4 (the counted words four times) are running.
+- One counter on 10M words whose spotter read 45M words (63.28) is above three counters on
+  100M words without a spotter (62.1 to 62.5 in the race), on a tenth of the counted text.
+
+**Change on the pod (sent 02:46, before its part B began).** One stream of 600M words in
+place of 300M, so that one spotter can read for the whole 17 minutes (it reads about 33M
+words a minute on the layout that reads uncounted text: 31 s + 1.84 s per million). The
+first 300M words are the same text; parts B, E and G keep their counted words and lines.
+Order: a40d100 (makes the sorting `s5`), a40k0, a40k2, **a40k3 (new: 100M words counted,
+the spotter reads on to 500M, about 15.9 minutes)**, then a40d300, a40k1, a40d100f, then
+the transformer for 16 minutes on the first 300M words and once more on all 600M.
+
+**Lines for a40k3, written before it runs:** new text keeps paying beyond 300M words if
+a40k3 is 0.3 or more above a40k2 (0.3 is what one spotter moves between two runs on the
+same counters). **The 17-minute mark is met on one run at 66.2 or more inside 17.03
+minutes**; then three fresh runs, and the claim stands against the best of the
+transformer's 17-minute scores (100M, 300M, 600M words). Expected: a40k0 about 65.0, a40k2
+65.8 to 66.2, a40k3 66.2 to 66.8. If a40k2 is under +0.5 over a40k0, new text does not pay
+at 100M words counted, a40k3 will say the same, and the 17-minute mark is not reachable
+this way.
