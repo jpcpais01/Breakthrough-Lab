@@ -1,0 +1,16 @@
+step 0/1363 loss 7.9150 0s
+step 100/1363 loss 4.1294 25s
+step 200/1363 loss 3.5420 57s
+step 300/1363 loss 3.2862 93s
+step 400/1363 loss 3.1022 127s
+step 500/1363 loss 3.1306 158s
+step 600/1363 loss 3.1252 185s
+step 700/1363 loss 3.0692 212s
+step 800/1363 loss 2.9266 236s
+step 900/1363 loss 2.8580 261s
+step 1000/1363 loss 2.7903 286s
+step 1100/1363 loss 2.7486 311s
+step 1200/1363 loss 2.6881 336s
+step 1300/1363 loss 2.7834 360s
+step 1362/1363 loss 2.7512 375s
+{"dev|1": 0.0, "dev|128": 0.0, "dev|16": 0.0, "dev|2": 0.0, "dev|32": 0.0, "dev|320": 0.0, "dev|4": 0.0, "dev|64": 0.0, "dev|8": 0.0, "test|1": 0.0, "test|128": 0.0, "test|16": 0.0, "test|2": 0.0, "test|32": 0.0, "test|320": 0.0, "test|4": 0.0, "test|64": 0.0, "test|8": 0.0}

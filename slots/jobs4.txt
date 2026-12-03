@@ -1,0 +1,1 @@
+Cfix_b1e5_s0 --arm C --lr 1e-3 --beta 1e5 --seed 0 --fixkeys 1

@@ -1,0 +1,7 @@
+B_v1_s0 --arm B --lr 1e-3 --vmult 1 --seed 0
+C_b1e4_s0 --arm C --lr 1e-3 --beta 1e4 --seed 0
+B_v10_s0 --arm B --lr 1e-3 --vmult 10 --seed 0
+C_b1e3_s0 --arm C --lr 1e-3 --beta 1e3 --seed 0
+B_v30_s0 --arm B --lr 1e-3 --vmult 30 --seed 0
+C_b1e5_s0 --arm C --lr 1e-3 --beta 1e5 --seed 0
+A_lr3e-4_s0 --arm A --lr 3e-4 --seed 0

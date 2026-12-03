@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "/home/claude/lab/slots/counter.py", line 35, in <module>
+    for q, ans, k, split, a in W["exam"]:
+        ^^^^^^^^^^^^^^^^^^^
+ValueError: too many values to unpack (expected 5)
