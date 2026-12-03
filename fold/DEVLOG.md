@@ -2721,3 +2721,50 @@ took longer only because the check of the bug fix shared the cores.)
 places back, see 7, see 11). Its two starts died with the cloud container, and what it
 could buy is small: 15% more words read in the same time is worth under 0.1 points at the
 slope measured on the pod. Left open, not decided.
+
+## Pod: new text for the spotter does NOT pay at 100M words counted (04:01 UTC)
+
+Early word from part E (600M-word stream, one counter of 200 kinds on the first 100M words,
+sorting `s5`, every word read once; full report after a40k3):
+
+| run | the spotter reads | counter alone | with the spotter | minutes |
+|---|---|---|---|---|
+| a40k0 | the counted 99M | 61.74 | 65.21 | 3.75 |
+| a40k2 | on to 300M (201M never counted) | 61.74 | 65.28 | 9.26 |
+
+- **Line of 01:48 (new text for the spotter pays if a40k2 is 0.5 or more above a40k0):
+  +0.07. Not met.** I expected 65.8 to 66.2. By what was written at 02:46: new text does
+  not pay at 100M words counted, a40k3 (reading on to 500M, started 03:59, predicted 14.98
+  minutes) will say the same, and the 17-minute mark is not reachable this way. a40k3 runs
+  to its end and is reported as it comes out.
+- **The cloud's small test pointed the wrong way** (+1.70 for 4.5 times the reading at 10M
+  words counted). I had written that its size would not carry over; its direction did not
+  either. The reading that fits both: on a weak counter the spotter learns from more text
+  what a larger counter would have known anyway; on the 100M-word counter that is already
+  in the counts, and the spotter itself is full at about 100M words read (40M 64.8, 100M
+  65.0 to 65.2, 120M 65.36 on three sortings, 300M 65.28). Cost of the wrong pointer: the
+  stream was built twice as long as needed (6 minutes) and a40k3's 15 minutes.
+- The uncounted text is not read slower on the card (1.68 s per million against 1.77 on
+  counted text), unlike on the processor.
+- The pair after the fix (`a40d100`, sorting `s5` made): 62.18 alone, 64.54 with the
+  spotter, 3.09 minutes.
+
+**What is left to lift it: more text counted, which is João's point about scale.** The
+counter reads 100M words in about half a minute; the spotter then needs about 3.5 minutes
+for 100M words whatever was counted. So 17 minutes hold 600M words counted and more, and
+the transformer cannot read that much in 17 minutes (444M words). Never measured above
+100M words. **Lines, written before the runs (one counter of 200 kinds, sorting `s5`, the
+spotter reads the same first 99M words as a40k0, so only the counted text differs):**
+
+- `a40k1s`: 300M words counted (4 heaps, runs of 3 to 5 words seen once left out).
+  **Counting more text pays for this design if it is 0.3 or more above a40k0's 65.21**
+  (0.3 is what one spotter moves between two runs).
+- `a40k6`: 600M words counted (8 heaps). **Still pays if 0.3 or more above a40k1s.**
+- The 17-minute mark is met on one run at 66.2 or more inside 17.03 minutes. Both runs
+  should take 5 to 8 minutes.
+- Expected, with little to go on: the counter alone +0.5 for 300M and +0.8 for 600M (it
+  gained 0.8 from 30M to 100M); with the spotter 65.5 to 65.8 and 65.8 to 66.2. From 10M to
+  100M words counted the gain with the spotter was about 0.45 a doubling. If a40k1s is
+  under +0.3, counting has flattened too and this design ends near 65.3 on this exam.
+- The run a40k1 as first written (300M counted and 300M read) is dropped: the long reading
+  is what a40k2 has just shown not to pay. Part B's pair runs (a40d300, a40d100f) follow.
