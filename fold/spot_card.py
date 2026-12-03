@@ -45,6 +45,7 @@ class Lay:
         self.C, self.N, self.real, self.dev = C, len(ks), real, dev
         none = 2 * C
         v = FA.Views(ks, is_end, none, K.salt)
+        v.ks = v.ks.long()
         self.ks = v.ks
         pos = torch.arange(self.N, device=dev)
         cc = torch.full_like(pos, C)

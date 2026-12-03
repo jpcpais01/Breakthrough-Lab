@@ -2275,7 +2275,7 @@ order. The sentence starts are a short list and a search (`Starts`), the text st
 A context that was never counted is simply not there, so the same layout serves text beyond
 the counted text; the script does not offer that yet.
 
-**One counter instead of two (line written 01:22 UTC, before the runs; added to step 5 as
+**One counter instead of two (line written 01:20 UTC, before the runs; added to step 5 as
 part D).** Read off step 4: the counter with 199 kinds scored with its own spotter 64.76
 (40M words read) and 64.96 (100M words read) alone, against 64.71 and 65.29 for the pair,
 and its spotter reads 100M words in 172 s (the 399-kind one in 222 s). Alone it would have

@@ -511,13 +511,20 @@ class Views:
     kinds of the words before it, back to the last sentence end. view(lev, at) = chain.view_key
     of the nearest `lev` of them, for the words at places `at`."""
 
-    def __init__(self, ks, is_end, none, salt=0):
-        pos = torch.arange(len(ks), device=ks.device)
-        e = torch.where(is_end[ks], pos, torch.full_like(pos, -1))
-        self.floor = torch.empty_like(pos)         # the farthest word in sight: the last sentence end before each word
-        self.floor[0] = 0
-        self.floor[1:] = torch.cummax(e, 0)[0][:-1].clamp(min=0)
-        self.ks = ks.long()
+    def __init__(self, ks, is_end, none, salt=0, piece=50_000_000):
+        """ks may be 32-bit: it is kept as it comes, and the floor is a 32-bit array made a piece
+        of the text at a time (12 bytes a word less than before, the same views)."""
+        N = len(ks)
+        self.floor = torch.empty(N, dtype=torch.int32, device=ks.device)      # the farthest word in sight: the last sentence end before each word
+        last = 0
+        for a in range(0, N, piece):
+            b = min(N, a + piece)
+            pos = torch.arange(a, b, device=ks.device)
+            e = torch.cummax(torch.where(is_end[ks[a:b].long()], pos, torch.full_like(pos, -1)), 0)[0].clamp_(min=last)
+            self.floor[a] = last
+            self.floor[a + 1:b] = e[:-1]
+            last = int(e[-1])
+        self.ks = ks
         self.none = none
         self.salt = salt
 
@@ -528,7 +535,7 @@ class Views:
         lo = self.floor[at]
         for j in range(lev, 0, -1):
             p = at - j
-            item = torch.where(p >= lo, self.ks[p.clamp(min=0)], torch.full_like(at, self.none))
+            item = torch.where(p >= lo, self.ks[p.clamp(min=0)].long(), torch.full_like(at, self.none))
             h = step(h, item)
         return fix0(h)
 
@@ -554,10 +561,10 @@ class Kinds:
         ev = torch.arange(N, device=dev)
         for lev in range(levels, -1, -1):
             if piece and len(ev) > piece:
-                keys, cnt, first = level_in_pieces(lambda e: with_kind(v.view(lev, e), v.ks[e]) ^ SIGN, ev, piece)
+                keys, cnt, first = level_in_pieces(lambda e: with_kind(v.view(lev, e), v.ks[e].long()) ^ SIGN, ev, piece)
             else:
                 ck = v.view(lev, ev)
-                keys, cnt, first = level(with_kind(ck, v.ks[ev]) ^ SIGN, ev)
+                keys, cnt, first = level(with_kind(ck, v.ks[ev].long()) ^ SIGN, ev)
                 del ck
             del ev
             count_of_counts(nk, lev + 1, cnt)
