@@ -2145,3 +2145,45 @@ times with fresh sortings, everything on the clock; the 4-minute mark is met if 
 of the three is 64.3 or more and every run is inside 4.27 minutes, and "ahead" is said
 only at a mean of 64.8 or more.** Expected: c1 +0.3 to +0.6, c2 +0.1 to +0.4, c3 +0.6 to
 +1.2 over c0 (so about 65 at 8 minutes: still under the 17-minute transformer's 66.19).
+
+## More text than the card holds: heaps, and runs seen once left out (written 00:42 UTC)
+
+The race stopped at 100M words because the card was full, and "more text" was the one thing
+never measured (RACE.md, correction of 20:04). With the spotter learned in under a minute
+per counter there is time for it now, so the count has to fit.
+
+- **Heaps** (`fast.Words(sym, parts=…)`, `Words.big`): the sightings of a level are dealt
+  into heaps by their context (the words before the last one). Every run and every context
+  is whole inside one heap, so a heap is counted exactly as the whole level was, and only
+  one heap is sorted at a time. The kinds' counts are sorted a piece of the text at a time
+  and the pieces merged (`level_in_pieces`).
+- **Forgetting** (`forget=(3, 4, 5)`): the test of 20:30 only switched the first discount
+  to 1 on a full table. Now the table really leaves the runs out. Kept: runs counted twice
+  or more, and every context the look-up of such a run passes through (its own context and
+  the shorter endings of it). That second part matters: a context whose followers were all
+  seen once passes its whole count down, but the look-up stops at a context it does not
+  find, and a longer kept run behind it would never be reached.
+- Leave-one-out (the spotter learns on counted text): a run of the counted text that the
+  table does not hold was seen once (`spot.loo_chain`).
+
+**Checked (`tests/big_same.py`): 3M words with 100 kinds in 4 heaps, and 9.8M words with 400
+kinds in 5 heaps.** In heaps and pieces every table is identical to the one sort (exact
+words of every length, sums over a kind, kinds after kinds, counts of counts). With
+forgetting the word table has 16% of its entries (3.73M of 23.2M) and the sums over a kind
+12%; held-out scores against the full table with the switch differ by at most 3.6e-15 bits
+on a word, and the word part's shares, with and without leave-one-out, by exactly 0.
+The pod script takes it as `SPOT_HEAPS`, `SPOT_FORGET`; `SPOT_SORT_FROM` sorts the words
+into kinds from the first so many words and `SPOT_READ` lets the spotter read only the
+first so many, so that the card holds one text-long layout less.
+
+**Line for the first run above 100M words (pod, a stream of 300M words; same sorting into
+kinds for both runs, made from the first 100M words; spotter with 128 hidden units reading
+every 4th of the first 100M words in both):** counting all 300M words (4 heaps,
+forgetting) against counting the first 100M (as until now).
+- Two counters without the spotter: **+0.8 or more = text still pays as it did (+1.2 per
+  3.3 times so far, forgetting cost 0.1 at 9.8M words); under +0.4 = the gain from text has
+  flattened**, and the 17-minute mark is not reachable this way.
+- With the spotter, on the race clock: 65.0 or more inside 4.27 minutes would put
+  counting clearly ahead at the 4-minute mark (transformer 64.28 from 100M words; text is
+  free under the rule of equal cost).
+Expected: +1.0 without the spotter, 65.2 with it at about 3.5 minutes.

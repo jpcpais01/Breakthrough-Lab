@@ -13,7 +13,11 @@ and the word part from them as they come (spot_card.learn_both), with or without
     SPOT_PASSES  passes (default 1; each takes the next words, so with every 4th word four passes read all of them once)
     SPOT_BATCH   words per batch on the card (default 16384)
     SPOT_WARM    words of an untimed first go that compiles everything (default 2000000; 0 = none)
-    SPOT_KINDS   a name: the sorting into kinds is saved under it (runs/kinds_<name>_<words>_<kinds>.pkl) and used again by
+    SPOT_HEAPS   count the exact words in this many heaps, each sorted by itself (default 1): for texts over 100M words
+    SPOT_FORGET  1 = leave out runs of 3 to 5 words that were seen once (tables about six times smaller)
+    SPOT_SORT_FROM  sort the words into kinds by their neighbours in the first so many words (default: all)
+    SPOT_READ    the spotter learns from the first so many words (default: all)
+    SPOT_KINDS   a name: the sorting into kinds is saved under it (runs/kinds_<name>_<words sorted from>_<kinds>.pkl) and used again by
                  later runs with the same name, so that two settings of the spotter are compared on the same counters;
                  the sorting's seconds, as measured when it was made, stay on the clock
     SPOT_LR      step of the rows' weights (default 0.05); SPOT_WLR a step of its own for the word part
@@ -42,6 +46,11 @@ HLR = float(os.environ.get("SPOT_HLR", "0.002"))
 PASSES = int(os.environ.get("SPOT_PASSES", "1"))
 WARM = int(os.environ.get("SPOT_WARM", "2000000"))
 CHUNK = int(os.environ.get("SPOT_CHUNK", "1000000"))
+HEAPS = int(os.environ.get("SPOT_HEAPS", "1"))          # the exact words are counted in this many heaps (fast.Words.big): for texts over 100M words
+FORGET = (3, 4, 5) if os.environ.get("SPOT_FORGET", "0") == "1" else ()     # leave out runs of 3 to 5 words that were seen once
+PIECE = int(os.environ.get("SPOT_PIECE", "100000000"))  # sightings sorted at a time when the kinds are counted, places looked at at a time
+SORT_FROM = int(os.environ.get("SPOT_SORT_FROM", "0"))  # the words are sorted into kinds by their neighbours in the first so many words (0 = all)
+READ = int(os.environ.get("SPOT_READ", "0"))            # the spotter learns from the first so many words (0 = all)
 KINDS = os.environ.get("SPOT_KINDS", "")      # a name: the sorting into kinds is kept under it and used again by later runs
 
 
@@ -55,24 +64,31 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
     for p in (".", "?", "!"):
         is_end_w[wid[p]] = True
     train = np.asarray(train, dtype=np.int32)
+    ns = min(n, READ) if READ else n                # the spotter reads the first ns words
+    nc = min(n, SORT_FROM) if SORT_FROM else n      # the sorting into kinds looks at the neighbours in the first nc words
     t0 = time.time()
     sym = torch.from_numpy(train).to(dev)
     counts = np.bincount(train, minlength=len(words))
-    w = FA.Words(sym)
-    co = KF.Company(sym, counts, words, seed=int(os.environ.get("FAST_SEED", "0")))
-    sent = torch.from_numpy(S.sentence_starts(train, is_end_w, starts)).to(dev)
+    w = FA.Words(sym, parts=HEAPS, forget=FORGET, piece=PIECE)
+    sync()
+    t_words = time.time() - t0
+    co = KF.Company(sym[:nc], counts if nc == n else np.bincount(train[:nc], minlength=len(words)), words, seed=int(os.environ.get("FAST_SEED", "0")))
+    sent = torch.from_numpy(S.sentence_starts(train[:ns], is_end_w, starts[starts < ns])).to(dev)
+    sym_s = sym[:ns].long()
     sync()
     t_shared = time.time() - t0
-    say("exact words counted and neighbours gathered: %.1f s" % t_shared)
+    say("exact words counted (%.1f s, %d entries%s) and neighbours gathered: %.1f s" % (
+        t_words, w.keys, ", %d heaps, runs of 3 to 5 words seen once left out" % HEAPS if FORGET else "", t_shared))
     W = w.table()
     t_table = time.time() - t0 - t_shared
     res = {"tag": tag, "words": n, "counters": Cs, "step": step, "cores": threads, "device": str(dev), "lr": LR, "word_lr": WLR, "a0": A0,
            "kinds_kept_as": KINDS, "parts": PARTS, "T": T, "batch": BATCH, "hidden": HIDDEN, "word_hidden": WHIDDEN, "hidden_lr": HLR, "passes": PASSES,
-           "seconds_shared": t_shared, "seconds_word_table_to_host": t_table, "per": {}}
+           "heaps": HEAPS, "forget": list(FORGET), "sorted_from_words": nc, "spotter_reads_words": ns, "word_entries": int(w.keys),
+           "seconds_words": t_words, "seconds_shared": t_shared, "seconds_word_table_to_host": t_table, "per": {}}
     base_e, mine_e, base_h, mine_h = [], [], [], []
     for C in Cs:
         t1 = time.time()
-        kf = os.path.join(HERE, "runs", "kinds_%s_%d_%d.pkl" % (KINDS, n, C)) if (KINDS and score) else None
+        kf = os.path.join(HERE, "runs", "kinds_%s_%d_%d.pkl" % (KINDS, nc, C)) if (KINDS and score) else None      # by the words it was sorted from
         if kf and os.path.exists(kf):               # the same sorting as an earlier run: its seconds go on the clock as measured then
             kind, end, t_sort = pickle.load(open(kf, "rb"))
         else:
@@ -87,15 +103,15 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
         is_end = FA.ends(kind, words, CC)
         is_end_t = torch.from_numpy(is_end).to(dev)
         g = w.sums(tk)
-        ks = tk[sym.long()]
-        K = FA.Kinds(ks, is_end_t, 2 * CC)
+        ks = torch.cat([tk[sym[a:a + PIECE].long()] for a in range(0, n, PIECE)])
+        K = FA.Kinds(ks, is_end_t, 2 * CC, piece=PIECE if n > PIECE else 0)
         sync()
         t_count = t_sort + time.time() - t1
         t2 = time.time()
         m = FA.counter(words, counts, kind, W, g.table(), K.table(), is_end, end)
         del g
         sp = S.Spotter(m, T=T, a0=A0, parts=3, bits=8, kbits=8)          # its own weight tables are not used: the weights live on the card
-        ks_np = m.kind[train].astype(np.int32)
+        ks_np = m.kind[train[:ns]].astype(np.int32)
         t_host = time.time() - t2
         t3 = time.time()
         q = queue.Queue(maxsize=8)
@@ -103,16 +119,16 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
         def feeder():                               # the counter's shares for the word part, a chunk of words at a time, on the cores
             for ps in range(PASSES):
                 lo = 1 + (ps % step)
-                total = len(range(lo, n, step))
+                total = len(range(lo, ns, step))
                 cuts = np.linspace(0, total, max(1, total // CHUNK) + 1).astype(np.int64)
                 for c in range(len(cuts) - 1):
                     a, b = lo + int(cuts[c]) * step, lo + int(cuts[c + 1]) * step
-                    q.put((a, min(b, n), sp.word_bases(train, a, min(b, n), step, True, threads=max(1, threads - 1), ks=ks_np)))
+                    q.put((a, min(b, ns), sp.word_bases(train[:ns], a, min(b, ns), step, True, threads=max(1, threads - 1), ks=ks_np)))
             q.put(None)
 
         th = threading.Thread(target=feeder)
         th.start()
-        lay = SC.Lay(K, ks, is_end_t, CC)
+        lay = SC.Lay(K, ks[:ns], is_end_t, CC)
         del K
         slot_t = torch.from_numpy(sp.slot.astype(np.int64)).to(dev)
         sync()
@@ -128,7 +144,7 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
                 break
             a, b, bases = item
             places = torch.arange(a, b, step, device=dev)
-            net, wh, st = SC.learn_both(lay, sym, sent, places, bases, slot_t, net=net, wh=wh, hidden=HIDDEN, T=T, lr=LR, lr2=HLR, a0=A0,
+            net, wh, st = SC.learn_both(lay, sym_s, sent, places, bases, slot_t, net=net, wh=wh, hidden=HIDDEN, T=T, lr=LR, lr2=HLR, a0=A0,
                                         batch=BATCH, kind_part=bool(PARTS & 2), word_hidden=bool(WHIDDEN), lr_w=WLR)
             tot += np.array([st[0], st[0] * st[1], st[0] * st[2], st[0] * st[3], st[0] * st[4]])
         th.join()
@@ -192,7 +208,7 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
             len(Cs), last["together"][0], last["together"][1], last["clock_so_far"] / 60))
         res["minutes"] = last["clock_so_far"] / 60
         json.dump(res, open(os.path.join(HERE, "runs", "spot_race2_%s.json" % tag), "w"), indent=1)
-    del w, co, sym, sent
+    del w, co, sym, sym_s, sent
     if dev.type == "cuda":
         torch.cuda.empty_cache()
 

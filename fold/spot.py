@@ -112,7 +112,7 @@ def loo_chain(keys, cnt, sym, i, lo, cold, aff):
     a = True
     for n in range(min(ORDER, i - lo + 1), 0, -1):
         slot = kn.find(keys, kn.gram_key(sym, i, n))
-        c = cnt[slot] if keys[slot] != ZERO else 0
+        c = cnt[slot] if keys[slot] != ZERO else 1     # a run of the counted text that the table does not hold was seen once and left out (fast.Words.big)
         cold[n] = c
         aff[n] = a
         a = a and c == 1

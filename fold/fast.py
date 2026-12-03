@@ -209,6 +209,46 @@ def merge(blocks, width):
     return sk, fields
 
 
+# ---------------------------------------------------------------- more text than one sort can hold
+
+def member(keys, want):
+    """Which of `want` are in `keys` (a list in order, no key twice)."""
+    if len(keys) == 0:
+        return torch.zeros(len(want), dtype=torch.bool, device=want.device)
+    i = torch.searchsorted(keys, want).clamp_(max=len(keys) - 1)
+    return keys[i] == want
+
+
+def places(mask, a, b):
+    """The marked places of mask[a:b], as places of the whole text."""
+    return mask[a:b].nonzero().squeeze(1) + a
+
+
+def level_in_pieces(key_of, ev, piece):
+    """level() for more sightings than one sort should hold: the sightings a piece at a time, in
+    text order, and the pieces' results put together (the first sighting of a key is its first in
+    the earliest piece, because the sort keeps equal keys in the order they came)."""
+    if len(ev) <= piece:
+        return level(key_of(ev), ev)
+    keys = cnt = first = None
+    for a in range(0, len(ev), piece):
+        e = ev[a:a + piece]
+        k, c, f = level(key_of(e), e)
+        if keys is None:
+            keys, cnt, first = k, c, f
+            continue
+        k, perm = torch.sort(torch.cat([keys, k]), stable=True)
+        c = torch.cat([cnt, c])[perm]
+        f = torch.cat([first, f])[perm]
+        del perm
+        idx, _ = runs(k)
+        ends = torch.cat([idx[1:], torch.tensor([len(k)], device=k.device)]) - 1
+        cs = torch.cumsum(c, 0)[ends]
+        keys, cnt, first = k[idx], torch.diff(cs, prepend=torch.zeros(1, dtype=cs.dtype, device=cs.device)), f[idx]
+        del k, c, f, cs
+    return keys, cnt, first
+
+
 # ---------------------------------------------------------------- exact words
 
 class Words:
@@ -219,7 +259,11 @@ class Words:
     a context of the level above, the total and how many followers were seen 1, 2, 3+ times.
     """
 
-    def __init__(self, sym):
+    def __init__(self, sym, parts=1, forget=(), piece=100_000_000):
+        """parts > 1 or forget: see big() (more text than one sort can hold; runs seen once left out)."""
+        if parts > 1 or forget:
+            self.big(sym, max(1, parts), tuple(sorted(forget)), piece)
+            return
         dev = sym.device
         N = len(sym)
         nk = np.zeros((ORDER + 1, 6), dtype=np.int64)
@@ -254,6 +298,131 @@ class Words:
                 empty_context(nk, cnt)
                 self.single = (last, cnt)
             del first, cnt, keys
+        self.nk = nk
+        self.keys = sum(len(v[0]) for v in self.lv.values())
+
+    def big(self, sym, parts, forget, piece):
+        """The same counts for a text too long to sort at once, and, for the orders in `forget`
+        (the longest ones), without the runs seen once.
+
+        In parts: the sightings of a level are dealt into `parts` heaps by their context (the
+        words before the last one), so every run and every context is whole inside one heap, and
+        a heap is counted as the whole level was. Nothing is approximate: with forget = () the
+        tables are those of the one sort.
+
+        Forgetting (tests/forget.py, DEVLOG "Forgetting runs seen once"): a run of a forgetting
+        order that was seen once gives its whole count to the shorter run (the first discount of
+        that order is 1, switched by column 5 of the counts of counts), so the table need not
+        hold it. Kept are the runs counted twice or more, and every context that the look-up of
+        such a run passes through: its own context, and the shorter endings of that context
+        (`need` marks the places where such contexts end). Scores are the same as with the full
+        table and the switch."""
+        dev = sym.device
+        N = len(sym)
+        assert all(n in forget for n in range(min(forget), ORDER + 1)) if forget else True, "forgetting orders must be the longest ones"
+        assert not forget or min(forget) >= 2
+        nk = np.zeros((ORDER + 1, 6), dtype=np.int64)
+        for n in forget:
+            nk[n, 5] = 1
+        self.lv = {}
+        self.levels = []
+        zero = lambda n, dt: torch.zeros(n, dtype=dt, device=dev)       # noqa: E731
+        sight = zero(N, torch.bool)                # the sightings of the level being counted
+        sight[ORDER - 1:] = True
+        need = zero(N, torch.bool)                 # places where a context ends that the kept runs above need
+        pend = None
+
+        def need_keys(m):                          # the runs of m words that end at the needed places, in key order
+            out = [zero(0, torch.int64)]
+            for a in range(0, N, piece):
+                q = places(need, a, min(N, a + piece))
+                if len(q):
+                    out.append(torch.unique(word_keys(sym, q, m) ^ SIGN))
+            return torch.unique(torch.cat(out))
+
+        def heap(n, b):                            # the sightings of level n whose context falls into heap b, in text order
+            out = []
+            for a in range(0, N, piece):
+                q = places(sight, a, min(N, a + piece))
+                if parts > 1 and len(q):
+                    h = word_keys(sym, q - 1, n - 1)
+                    q = q[((h >> 21) & 0xFFFFF) % parts == b]
+                out.append(q)
+            return torch.cat(out)
+
+        def attach(keys, pend):                    # this level's runs are the contexts of the level above
+            if pend is None:
+                return [None] * 4
+            at = torch.searchsorted(keys, pend[0])
+            stats = []
+            for v in pend[1:]:
+                f = zero(len(keys), torch.int32)
+                f[at] = v
+                stats.append(f)
+            return stats
+
+        for n in range(ORDER, 1, -1):
+            fg = n in forget
+            nxt = zero(N, torch.bool)
+            nxt[n - 2] = True                      # the text starts here: the first n - 1 words are counted once as they are
+            as_gram = need_keys(n) if fg else None
+            as_ctx = need_keys(n - 1) if fg else None
+            p_lv, p_lev, p_ctx = [], [], []
+            for b in range(parts):
+                e = heap(n, b)
+                if len(e) == 0:
+                    continue
+                keys, cnt, first = level(word_keys(sym, e, n) ^ SIGN, e)
+                del e
+                for c in range(1, 5):
+                    nk[n, c] += int((cnt == c).sum())
+                nxt[first] = True
+                ck = word_keys(sym, first - 1, n - 1)
+                last = sym[first]
+                ctx = group(ck ^ SIGN, cnt)
+                cnt = cnt.int()
+                if fg:
+                    two = cnt >= 2
+                    need[first[two] - 1] = True
+                    keep = two | member(as_gram, keys)
+                    p_lv.append((keys[keep], cnt[keep]))
+                    p_lev.append((ck[two], last[two], cnt[two]))
+                    keep = (ctx[1] > ctx[2]) | member(as_ctx, ctx[0])
+                    p_ctx.append([x[keep] for x in ctx])
+                    del two, keep
+                else:
+                    p_lv.append((keys, cnt))
+                    p_lev.append((ck, last, cnt))
+                    p_ctx.append(ctx)
+                del keys, cnt, first, ck, last, ctx
+            del as_gram, as_ctx
+            keys, perm = torch.sort(torch.cat([x[0] for x in p_lv]))
+            cnt = torch.cat([x[1] for x in p_lv])[perm]
+            del p_lv, perm
+            self.lv[n] = (keys, cnt, *attach(keys, pend))
+            self.levels.append((n, torch.cat([x[0] for x in p_lev]), torch.cat([x[1] for x in p_lev]), torch.cat([x[2] for x in p_lev])))
+            del p_lev
+            ck, perm = torch.sort(torch.cat([x[0] for x in p_ctx]))
+            pend = [ck] + [torch.cat([x[j] for x in p_ctx])[perm] for j in range(1, 5)]
+            del p_ctx, perm, ck
+            sight = nxt
+        del need
+        # single words: how many of the sightings left each of them has
+        V = 0
+        for a in range(0, N, piece):
+            V = max(V, int(sym[a:a + piece].max()) + 1)
+        per = zero(V, torch.int64)
+        for a in range(0, N, piece):
+            q = places(sight, a, min(N, a + piece))
+            per += torch.bincount(sym[q].long(), minlength=V)
+        del sight
+        ids = per.nonzero().squeeze(1)
+        keys, perm = torch.sort(word_keys(ids, torch.arange(len(ids), device=dev), 1) ^ SIGN)
+        last, cnt = ids[perm].to(sym.dtype), per[ids][perm]
+        count_of_counts(nk, 1, cnt)
+        empty_context(nk, cnt)
+        self.lv[1] = (keys, cnt.int(), *attach(keys, pend))
+        self.single = (last, cnt)
         self.nk = nk
         self.keys = sum(len(v[0]) for v in self.lv.values())
 
@@ -328,7 +497,9 @@ class Kinds:
     ks: the kind of every word of the text, on the device. is_end[k]: kind k ends a sentence.
     """
 
-    def __init__(self, ks, is_end, none, levels=4, salt=0):
+    def __init__(self, ks, is_end, none, levels=4, salt=0, piece=0):
+        """piece > 0: the sightings are sorted that many at a time (level_in_pieces), for a text
+        too long to sort at once. The counts are the same."""
         dev = ks.device
         N = len(ks)
         v = Views(ks, is_end, none, salt)
@@ -337,9 +508,13 @@ class Kinds:
         self.gram, self.ctx = {}, {}
         ev = torch.arange(N, device=dev)
         for lev in range(levels, -1, -1):
-            ck = v.view(lev, ev)
-            keys, cnt, first = level(with_kind(ck, v.ks[ev]) ^ SIGN, ev)
-            del ck, ev
+            if piece and len(ev) > piece:
+                keys, cnt, first = level_in_pieces(lambda e: with_kind(v.view(lev, e), v.ks[e]) ^ SIGN, ev, piece)
+            else:
+                ck = v.view(lev, ev)
+                keys, cnt, first = level(with_kind(ck, v.ks[ev]) ^ SIGN, ev)
+                del ck
+            del ev
             count_of_counts(nk, lev + 1, cnt)
             self.gram[lev] = (keys, cnt.int())
             if lev > 0:
