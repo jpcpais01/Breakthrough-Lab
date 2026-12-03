@@ -2368,3 +2368,57 @@ but only 4 places back. **A set of rows can go if without it the exam stays with
 the bits within 0.005 while the pass gets 15% faster or more.** Expected: "anywhere earlier"
 is where the far words come from and cannot go (more than 0.5 lost); 4 places back instead
 of 8 loses little, because the counter itself already looks 4 back.
+
+## One counter: 65.28 at 4.06 minutes; reading the same words again buys nothing (01:48 UTC)
+
+**Part D (pod, 01:22 to 01:44 UTC), one counter with 199 kinds on the kept sorting `s4`
+(61.63 without the spotter, to the last digit as in step 4):**
+
+| run | spotter reads | race clock | with the spotter | held-out bits | bits as it learned, kind / word |
+|---|---|---|---|---|---|
+| a40g0 | every 5th word, six passes (120M reads: every word once, a fifth twice) | **4.06 min** | **65.28** | 7.8884 | 4.4055 / 3.0036 |
+| a40g1 | every word, five passes (500M reads) | 14.51 min | 64.95 | 7.9036 | 4.2447 / 2.9341 |
+| (a40c3's second counter) | every word once (100M reads) | (3.4 min alone) | 64.96 | 7.8911 | 4.4399 / 3.0172 |
+
+- **a40g0 meets its line** (64.9 or more inside 4.27 minutes; the pair on the same sorting
+  64.71 at 3.77): 65.28 at 4.06, a point above the transformer's 4-minute score, on one
+  run. Expected 64.9 to 65.1 at 3.95 minutes. Its clock has 12 s of margin, the clock's own
+  noise is about 4 s. It is run three times on the fresh sortings of part A (below).
+- **a40g1 fails its line (66.2) and my expectation (65.6 to 66.2): 64.95, no better than
+  one pass.** Four more passes over the same 100M words made the bits on that text fall
+  from 4.44 to 4.24 and 3.02 to 2.93, and the held-out bits rise from 7.8911 to 7.9036.
+  The spotter has some 280M weights and no brake: read again, it learns the text it reads
+  rather than the language. "About +0.6 for twice the words read" holds for **new** words
+  only. I had read a40c1's two passes as passes over the same words; they were over
+  different words.
+- So the 17-minute mark is not reached by reading 100M words longer. The spotter needs new
+  text, and reads 35M words a minute: 300M in about 8.6 minutes, 550M in 16.
+- Part C (the pair, every word twice) would only say the same again: dropped.
+- The card held at most 17.5 GB in these runs (kinds counted), the host 18.4 GB.
+
+**Lines for the next runs, written before them (01:48 UTC). All with one counter of 200
+kinds, 128 hidden units on the kind part, on the 300M-word stream and the sorting `s5` of
+part B (made from the first 99M words), code as of this commit (the layout that keeps
+nothing per word; the spotter may read on past the counted words).**
+
+- `a40c0s`, a check of the new code on the old counters: as the second counter of a40c0
+  (sorting `s4`, every 4th word). Without the spotter 61.6328 to the last digit; with it
+  63.9 to 64.1 and 7.988 bits, as a40c0 and a40c0r.
+- `a40k0`: 100M words counted, every word of the first 99M read once. The base of the
+  three (about 64.9 to 65.3 on `s4`).
+- `a40k2`: 100M words counted, **the spotter reads all 300M** (the first 100M with each
+  sighting left out, the other 200M were never counted). **New text for the spotter pays
+  if a40k2 is 0.5 or more above a40k0.** Expected +0.7 (about 65.7), at about 9.1 minutes.
+- `a40k1`: **all 300M words counted** (4 heaps, runs seen once left out) and read once.
+  **Counting the text too pays if a40k1 is 0.5 or more above a40k2.** Expected +0.7 (about
+  66.4), at about 9.6 minutes; part B's pair runs measure the same thing without the
+  reading and come first.
+- **The 17-minute mark is met on one run by any of these at 66.2 or more inside 17.03
+  minutes.** It is then run three times on fresh sortings, and the transformer is run for
+  its 16-minute budget on the 300M-word stream (`a40t300`), because by 17 minutes it has
+  read 444M words, 4.4 times through its 100M, and new text may help it too. The claim
+  stands against the better of its two 17-minute scores.
+- **The 4-minute mark with one counter:** a40g0's setting on the three fresh sortings of
+  part A (`a40g0f1` to `a40g0f3`, 100M-word stream). Same rule as for the pair: met at a
+  mean of 64.3 or more with every run inside 4.27 minutes, "ahead" at a mean of 64.8 or
+  more. Expected mean 65.0 to 65.3; one run over 4.27 minutes is possible (12 s of margin).
