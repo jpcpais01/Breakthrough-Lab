@@ -2661,3 +2661,29 @@ Line of 01:38 (a larger step goes to the pod at +0.3 on the exam with the bits n
 **Not met; the pod's 0.002 stays.** Both gains are the size of what one spotter moves
 between two runs. I expected +0.1 to +0.4 at 0.006: it is inside that, and it is too small
 to tell from noise with one run.
+
+**Cloud: rows for pairs of kinds do not pay (03:24 UTC).** `ck0s79`: 61.53 and 8.4671 bits
+against ck0's 61.58 and 8.4703, and the pass took 29% longer (380 s against 294 s). Line
+of 03:08 (worth a long run if the bits fall by 0.02 or more): 0.003. **Not met, not kept**
+(the option stays in the code, off). I expected 0.02 to 0.04. With this, every change to
+what the spotter is that was tried tonight has come out inside the noise: a wider hidden
+layer, its step, the hidden layer on the word part, more top words per kind, rows for the
+sentence's first places, rows for pairs. What moves it is how many new words it reads.
+
+## Rare words as words seen before: the line before the test (03:25 UTC)
+
+The kind part gives a word a row of its own (as "this word stood d places back") only if
+it is among the 30,000 most frequent. Of the exam's 2,486 different words, 643 are rarer
+than that in the 45M-word stream (6.2% of the exam's words as they run: smiled, blinked,
+irritate, bothers, stuns, names with 's), and the stream on the pod, mostly Wikipedia, will
+push such verbs further down. Those are the words whose own habits decide the families on
+what a verb takes (transitive, causative, animate subject), where we are 6 to 8 points
+behind. With 10M words read a rare word is seen too seldom for a row to learn anything;
+with hundreds of millions it is not. It costs no time: the rows are worked out anyway and
+only then dropped.
+
+Test (`SPOT_MAXW=100000`, the long run: 10M words counted, reading on to 44.7M, against
+ck2's 63.28 and 7.8601): **line: it goes into the pod's 17-minute design if the bits fall
+by 0.01 or more and the exam is not more than 0.3 lower.** Expected: bits better by 0.01
+to 0.03, exam +0.0 to +0.4. The table of rows stays at 2^20; if it crowds, that shows as
+worse bits.
