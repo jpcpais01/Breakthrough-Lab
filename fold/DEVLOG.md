@@ -2577,3 +2577,10 @@ transformer's 17-minute scores (100M, 300M, 600M words). Expected: a40k0 about 6
 65.8 to 66.2, a40k3 66.2 to 66.8. If a40k2 is under +0.5 over a40k0, new text does not pay
 at 100M words counted, a40k3 will say the same, and the 17-minute mark is not reachable
 this way.
+
+**a40k3's clock, a rule fixed before the run (02:48 UTC).** In the cloud the spotter learned
+about 20% slower per word on text that was not counted (35.9 s against 29.7 s per million
+on the processor). If that holds on the card, 500M words do not fit into 17.03 minutes. So
+a40k3 reads as far as a40k2's own speed on uncounted text predicts a clock of 16.4 minutes
+or less, in steps of 10M words and at most 500M. If it still comes out over 17.03 minutes
+it is reported as it is and not rerun to fit.
