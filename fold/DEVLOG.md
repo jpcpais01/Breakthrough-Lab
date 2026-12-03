@@ -2336,3 +2336,22 @@ a little the right way (subject-verb agreement +0.4 over 6 families, anaphors an
 A +0.5 over 9, "ever/any" +2.3 over 7), others lost (determiner and noun -0.4, islands
 -0.3). Too small to tell from the exam's own grain at this size. The rows stay in the code
 as see bits 16 and 32, off. Expected +0.3 to +0.8: wrong on the high side.
+
+## The hidden layer's step with the pod's large batches (line written 01:39 UTC, before the runs)
+
+On the pod a batch is 16,384 words, so 25M words read are 1,526 steps of the hidden layer
+(Adam, step 0.002, chosen in the cloud with batches of 2,048). Words read are what buys
+points, so a hidden layer that learns faster per word would be worth minutes. **Test
+(cloud, the standing one, but with batches of 16,384: one counter with 399 kinds, 9.8M
+words, one pass of every word, 128 hidden units on the kind part): hidden step 0.002, 0.006
+and 0.012 on the same counter.** A larger step goes to the pod (paired, on kept sortings)
+if it gains 0.3 or more on the exam with the bits no worse than at 0.002. Expected: +0.1 to
++0.4 at 0.006, and 0.012 no better than 0.006.
+
+Also read off the two cloud runs of 23:40 (hidden layer on both parts against on the kind
+part only, 61.51 against 61.64): with the layer on the word part too, anaphor gender is
+48.2 against 39.4, anaphor number 75.8 against 69.6, npi_present_1 40.4 against 36.6. That
+is the one place where what is learned for one kind of word (she or he after a name) can
+carry over to another (herself or himself). The mean did not gain at 9.8M words, so it was
+left off on the pod and never measured there. It goes into the next pod step as a paired
+run on the kept sorting.
