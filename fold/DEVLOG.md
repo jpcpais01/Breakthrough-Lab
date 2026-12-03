@@ -2706,7 +2706,7 @@ worse bits.
 - Lessons: a change to the pod's script is checked with two counters and with one before it
   goes; nothing may wait without a limit on a thread that can die.
 
-**Cloud: rows for rarer words make the bits better and the exam no better (03:58 UTC).**
+**Cloud: rows for rarer words make the bits better and the exam no better (03:57 UTC).**
 `ck2m` (the 100,000 most frequent words get rows, against 30,000): held-out **7.8225**
 against ck2's 7.8601, 0.038 better, the largest gain in bits of anything tried on the
 spotter tonight. Exam 62.94 against 63.28, 0.34 lower. Line of 03:24 (into the pod's design
