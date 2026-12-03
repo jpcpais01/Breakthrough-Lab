@@ -2470,3 +2470,32 @@ three runs. "Ahead at 4 minutes" stands if our mean is 0.5 or more above it with
 of ours inside the slowest of its three clocks; "met" if our mean is above it at all; if
 its mean is above 65.10 the claim is withdrawn.** Expected: its seeds within 0.4 of 64.28,
 so the claim stands. The same holds for the one-counter design of part F.
+
+## New text for the spotter, a small look in the cloud ahead of the pod (lines written 02:10 UTC)
+
+The pod reaches this question (part E) in about an hour and a half. The cloud can give the
+direction and the slope sooner, at a tenth of the size, with the pod's own script on the
+processor: the first 45M words of the pod's stream, **10M words counted**, one counter of
+200 kinds, one sorting kept for all runs (`cl`, sorted from the first 9.9M words), 128
+hidden units on the kind part, every word read once unless said.
+
+    FOLD_STREAM=pod FOLD_POD_WORDS=45000000 SPOT_KINDS=cl SPOT_SORT_FROM=9900000 SPOT_HIDDEN=128 SPOT_WHIDDEN=0 SPOT_READ=<end> python3 -W ignore pod/spot_race2.py 10000000 200 1 <name>
+
+- `ck0`: reads the counted 9.9M words. The base.
+- `ck2`: reads on to word 44.7M (34.8M words that were never counted).
+- `ck2a`: reads on to word 20M. `ck0p4`: the counted 9.9M four times (as many reads as ck2).
+- **Line: new text for the spotter pays at this size if ck2 is 0.5 or more above ck0 on the
+  exam.** Expected +0.8 to +1.2 (2.2 doublings of words read), ck2a in between, and ck0p4
+  within 0.2 of ck0 (on the pod five passes over the same words bought nothing).
+- What it cannot say: the counter at 10M words is far weaker than at 100M, it is one
+  sorting, and here the new text is of the same mix as the counted text while on the pod
+  the words from 100M on are all Wikipedia. It decides nothing for the pod. It tells early
+  whether a stream longer than 300M words is worth building there.
+- Then the hidden layer's step in the same script (`SPOT_HLR` 0.006 and 0.012 against
+  ck0's 0.002), line as written at 01:38: a larger step goes to the pod at +0.3 on the exam
+  with the bits no worse.
+
+**A fact about the cloud container, learned twice tonight:** it is put to sleep a few
+minutes after a turn of mine ends, and whatever was running in it is gone when it wakes
+(01:45 and 01:56). Cloud runs only live while I wait for them. The chains of 01:38 and
+01:51 gave nothing; this one I wait for.
