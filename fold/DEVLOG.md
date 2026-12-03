@@ -2578,9 +2578,47 @@ transformer's 17-minute scores (100M, 300M, 600M words). Expected: a40k0 about 6
 at 100M words counted, a40k3 will say the same, and the 17-minute mark is not reachable
 this way.
 
-**a40k3's clock, a rule fixed before the run (02:48 UTC).** In the cloud the spotter learned
+**a40k3's clock, a rule fixed before the run (02:47 UTC).** In the cloud the spotter learned
 about 20% slower per word on text that was not counted (35.9 s against 29.7 s per million
 on the processor). If that holds on the card, 500M words do not fit into 17.03 minutes. So
 a40k3 reads as far as a40k2's own speed on uncounted text predicts a clock of 16.4 minutes
 or less, in steps of 10M words and at most 500M. If it still comes out over 17.03 minutes
 it is reported as it is and not rerun to fit.
+
+## The 4-minute mark made fair: the transformer's three seeds average 64.66 (02:53 UTC)
+
+Part H on the pod: the race's 4-minute run twice more, seeds 1 and 2, the same text,
+tokenizer (8000 pieces, 1.298 pieces a word), settings and budget.
+
+| transformer run | seed | minutes | steps | exam | held-out bits |
+|---|---|---|---|---|---|
+| race4 (2 Dec) | 0 | 4.27 | 8,643 | 64.28 | 7.676 |
+| race4s1 | 1 | 4.34 | 8,741 | 65.12 | 7.654 |
+| race4s2 | 2 | 4.41 | 8,685 | 64.58 | 7.660 |
+| mean | | slowest 4.41 | | **64.66** (standard deviation 0.43) | 7.663 |
+
+**Line of 02:05** (the mark is the mean of its three runs; ahead at 0.5 or more above it
+with every run of ours inside its slowest clock; met if above at all):
+
+| ours, three runs each | mean | above 64.66 by | by the line |
+|---|---|---|---|
+| one counter (a40g0f1z to f3z, at most 4.14 min) | 65.36 | +0.70 | **ahead** |
+| pair of counters (a40f1 to a40f3, 3.7 min) | 65.10 | +0.44 | **met, not ahead** (0.06 short) |
+
+- **My expectation was wrong and the old mark flattered us.** I wrote that its seeds would
+  stay within 0.4 of 64.28; seed 1 came out 0.84 higher. Seed 0 was the lowest of the three,
+  so every "ahead by" written tonight against 64.28 was 0.38 too large. What I told João at
+  02:06 ("ahead at 4 minutes", pair 65.10 against 64.28, with the note that its side was one
+  run) is corrected to this table.
+- How sure: the difference for one counter is 0.70 with a standard error of about 0.27
+  (three runs a side, standard deviations 0.20 and 0.43). That is ahead by the line, and not
+  a wide margin. Family by family the transformer's seeds move a lot (2.6 points per family
+  on average; only_npi_licensor_present 84.2 / 74.2 / 55.2), ours less.
+- In held-out bits the transformer is ahead at this mark: 7.66 against 7.89 (one counter)
+  and 7.77 (pair).
+- The pod ran light one-core commands of its own while these two runs trained; their
+  clocks are 2 to 3% longer than seed 0's. Every run of ours the line is read on is also
+  inside the fastest of the three clocks (256.0 s), so nothing depends on it.
+- A slip in the report's copy of one number (wh_vs_that_with_gap of seed 2: 0.064, not
+  0.046) was caught by the pod's own check against its files; the file here has 0.064 and
+  its families average to the reported mean.
