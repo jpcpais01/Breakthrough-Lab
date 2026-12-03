@@ -80,6 +80,7 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
     say("exact words counted (%.1f s, %d entries%s) and neighbours gathered: %.1f s" % (
         t_words, w.keys, ", %d heaps, runs of 3 to 5 words seen once left out" % HEAPS if FORGET else "", t_shared))
     W = w.table()
+    w.lv = None                                     # the sums over a kind need only the runs' own list (w.levels)
     t_table = time.time() - t0 - t_shared
     res = {"tag": tag, "words": n, "counters": Cs, "step": step, "cores": threads, "device": str(dev), "lr": LR, "word_lr": WLR, "a0": A0,
            "kinds_kept_as": KINDS, "parts": PARTS, "T": T, "batch": BATCH, "hidden": HIDDEN, "word_hidden": WHIDDEN, "hidden_lr": HLR, "passes": PASSES,
@@ -108,8 +109,10 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
         sync()
         t_count = t_sort + time.time() - t1
         t2 = time.time()
-        m = FA.counter(words, counts, kind, W, g.table(), K.table(), is_end, end)
+        gt = g.table()
         del g
+        m = FA.counter(words, counts, kind, W, gt, K.table(), is_end, end)
+        del gt
         sp = S.Spotter(m, T=T, a0=A0, parts=3, bits=8, kbits=8)          # its own weight tables are not used: the weights live on the card
         ks_np = m.kind[train[:ns]].astype(np.int32)
         t_host = time.time() - t2

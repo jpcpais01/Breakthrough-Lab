@@ -197,6 +197,24 @@ def pack(sk, fields):
     return keys, out
 
 
+def merge_pack(blocks, width):
+    """merge() and then pack(), with one field on the device at a time: for tables that would
+    not fit there twice. The same arrays."""
+    dev = blocks[0][0].device
+    sk, perm = torch.sort(torch.cat([b[0] for b in blocks]))
+    keys, _ = pack(sk, [])
+    ne = len(sk)
+    del sk
+    out = []
+    for j in range(1, width + 1):
+        f = torch.cat([b[j] if b[j] is not None else torch.zeros(len(b[0]), dtype=torch.int32, device=dev) for b in blocks])[perm]
+        a = np.zeros(ne + 1, dtype=np.int32)
+        a[1:] = f.cpu().numpy()
+        out.append(a)
+        del f
+    return keys, out
+
+
 def merge(blocks, width):
     """blocks: (keys in order, field, field, ...) lists; a missing field is None (zeros).
     Returns all keys in order and the fields beside them."""
@@ -428,9 +446,8 @@ class Words:
 
     def table(self):
         """The same counts as one table that kn.find reads (for the scoring code of fold.py)."""
-        sk, fields = merge([self.lv[n] for n in sorted(self.lv)], 5)
         W = Table()
-        W.keys, (W.cnt, W.tot, W.n1, W.n2, W.n3) = pack(sk, fields)
+        W.keys, (W.cnt, W.tot, W.n1, W.n2, W.n3) = merge_pack([self.lv[n] for n in sorted(self.lv)], 5)
         W.nk = self.nk
         return W
 
@@ -455,8 +472,7 @@ class Sums:
         self.keys = sum(len(v[0]) for v in self.lv.values())
 
     def table(self):
-        sk, fields = merge([self.lv[n] for n in sorted(self.lv)], 4)
-        gkeys, (gsum, g1, g2, g3) = pack(sk, fields)
+        gkeys, (gsum, g1, g2, g3) = merge_pack([self.lv[n] for n in sorted(self.lv)], 4)
         return gkeys, gsum, g1, g2, g3, self.usum
 
 
@@ -536,9 +552,8 @@ class Kinds:
     def table(self):
         blocks = [(k, c, None, None, None, None) for k, c in self.gram.values()]
         blocks += [(k, None, t, a1, a2, a3) for k, t, a1, a2, a3 in self.ctx.values()]
-        sk, fields = merge(blocks, 5)
         T = Table()
-        T.keys, (T.cnt, T.tot, T.n1, T.n2, T.n3) = pack(sk, fields)
+        T.keys, (T.cnt, T.tot, T.n1, T.n2, T.n3) = merge_pack(blocks, 5)
         T.nk = self.nk
         return T
 
