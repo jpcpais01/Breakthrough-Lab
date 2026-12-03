@@ -2422,3 +2422,8 @@ nothing per word; the spotter may read on past the counted words).**
   part A (`a40g0f1` to `a40g0f3`, 100M-word stream). Same rule as for the pair: met at a
   mean of 64.3 or more with every run inside 4.27 minutes, "ahead" at a mean of 64.8 or
   more. Expected mean 65.0 to 65.3; one run over 4.27 minutes is possible (12 s of margin).
+
+**01:51 UTC.** The cloud container restarted at about 01:46 and stopped the two test chains
+(the hidden layer's step at batches of 16,384 was in its first run; the rows test had not
+begun). Both restarted as one chain at 01:51, same commands, same lines. Nothing on the pod
+was touched by this.
