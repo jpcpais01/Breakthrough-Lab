@@ -2716,3 +2716,8 @@ for did not move (transitive 67.8 to 69.6, intransitive 53.0 to 53.6, causative 
 52.2, animate subject 76.2 to 75.2). Once more the bits and the exam part ways: the rows
 help to guess the next word after a rare word, which is not what the exam asks. (Its pass
 took longer only because the check of the bug fix shared the cores.)
+
+**Not run (03:58 UTC):** the test of which rows earn their time (line of 01:39; see 3, 4
+places back, see 7, see 11). Its two starts died with the cloud container, and what it
+could buy is small: 15% more words read in the same time is worth under 0.1 points at the
+slope measured on the pod. Left open, not decided.
