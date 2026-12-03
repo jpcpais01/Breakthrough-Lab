@@ -2387,7 +2387,7 @@ of 8 loses little, because the counter itself already looks 4 back.
 - **a40g1 fails its line (66.2) and my expectation (65.6 to 66.2): 64.95, no better than
   one pass.** Four more passes over the same 100M words made the bits on that text fall
   from 4.44 to 4.24 and 3.02 to 2.93, and the held-out bits rise from 7.8911 to 7.9036.
-  The spotter has some 280M weights and no brake: read again, it learns the text it reads
+  The spotter has some 400M weights and no brake: read again, it learns the text it reads
   rather than the language. "About +0.6 for twice the words read" holds for **new** words
   only. I had read a40c1's two passes as passes over the same words; they were over
   different words.
