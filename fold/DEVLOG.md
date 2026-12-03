@@ -2356,7 +2356,7 @@ carry over to another (herself or himself). The mean did not gain at 9.8M words,
 left off on the pod and never measured there. It goes into the next pod step as a paired
 run on the kept sorting.
 
-## Which rows earn their time (line written 01:41 UTC, before the runs)
+## Which rows earn their time (line written 01:39 UTC, before the runs)
 
 A word has about 33 rows: a bias, where the sentence began, the kind and the word at each
 of 8 places back (16 rows), and each kind and each word anywhere earlier in the sentence
