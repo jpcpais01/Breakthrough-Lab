@@ -2585,7 +2585,7 @@ a40k3 reads as far as a40k2's own speed on uncounted text predicts a clock of 16
 or less, in steps of 10M words and at most 500M. If it still comes out over 17.03 minutes
 it is reported as it is and not rerun to fit.
 
-## The 4-minute mark made fair: the transformer's three seeds average 64.66 (02:53 UTC)
+## The 4-minute mark made fair: the transformer's three seeds average 64.66 (02:52 UTC)
 
 Part H on the pod: the race's 4-minute run twice more, seeds 1 and 2, the same text,
 tokenizer (8000 pieces, 1.298 pieces a word), settings and budget.
