@@ -153,19 +153,23 @@ def go(text, n, held, starts, words, Cs, step, tag, half, say, score=True):
         q = queue.Queue(maxsize=8)
 
         def feeder():                               # the counter's shares for the word part, a chunk of words at a time, on the cores
-            for ps in range(PASSES):
-                lo = r0 + 1 + (ps % step)
-                segs = [(lo, min(ns, n), True)] if lo < n else []       # counted text: each sighting left out of the counts as it is read
-                if ns > n:                                              # text that was not counted: nothing to leave out
-                    segs.append((lo if lo >= n else lo + -(-(n - lo) // step) * step, ns, False))
-                for s0, s1, loo in segs:
-                    total = len(range(s0, s1, step))
-                    if total <= 0:
-                        continue
-                    cuts = np.linspace(0, total, max(1, total // CHUNK) + 1).astype(np.int64)
-                    for c in range(len(cuts) - 1):
-                        a, b = s0 + int(cuts[c]) * step, min(s0 + int(cuts[c + 1]) * step, s1)
-                        q.put((a, b, loo, sp.word_bases(text[:ns], a, b, step, loo, threads=max(1, threads - 1), ks=ks_np)))
+            try:
+                for ps in range(PASSES):
+                    lo = r0 + 1 + (ps % step)
+                    segs = [(lo, min(ns, n), True)] if lo < n else []       # counted text: each sighting left out of the counts as it is read
+                    if ns > n:                                              # text that was not counted: nothing to leave out
+                        segs.append((lo if lo >= n else lo + -(-(n - lo) // step) * step, ns, False))
+                    for s0, s1, loo in segs:
+                        total = len(range(s0, s1, step))
+                        if total <= 0:
+                            continue
+                        cuts = np.linspace(0, total, max(1, total // CHUNK) + 1).astype(np.int64)
+                        for c in range(len(cuts) - 1):
+                            a, b = s0 + int(cuts[c]) * step, min(s0 + int(cuts[c + 1]) * step, s1)
+                            q.put((a, b, loo, sp.word_bases(text[:ns], a, b, step, loo, threads=max(1, threads - 1), ks=ks_np)))
+            except BaseException as e:           # a feeder that dies must not leave the card waiting for ever
+                q.put(e)
+                return
             q.put(None)
 
         th = threading.Thread(target=feeder)
@@ -185,6 +189,8 @@ def go(text, n, held, starts, words, Cs, step, tag, half, say, score=True):
             waited += time.time() - tw
             if item is None:
                 break
+            if isinstance(item, BaseException):
+                raise item
             a, b, loo, bases = item
             places = torch.arange(a, b, step, device=dev)
             net, wh, st = SC.learn_both(lay, sym_s, sent, places, bases, slot_t, net=net, wh=wh, hidden=HIDDEN, T=T, lr=LR, lr2=HLR, a0=A0,
@@ -227,15 +233,15 @@ def go(text, n, held, starts, words, Cs, step, tag, half, say, score=True):
         hm = sp.held_logs(held)
         names, sizes, eb, em = SC.exam_logs(sp, half, kinds_fn, within_fn=within_fn)
         base_e.append(eb); mine_e.append(em); base_h.append(hb); mine_h.append(hm)
-        r0, r1 = P.right([eb], names, sizes), P.right([em], names, sizes)
+        x0, x1 = P.right([eb], names, sizes), P.right([em], names, sizes)      # not r0: that is where the spotter starts reading, and the next counter needs it
         t0g, t1g = P.right(base_e, names, sizes), P.right(mine_e, names, sizes)
         say("   alone: open half %.2f, with the spotter %.2f | held-out %.4f, with the spotter %.4f bits per word | scored in %.0f s" % (
-            100 * r0["MEAN"], 100 * r1["MEAN"], -hb.mean(), -hm.mean(), time.time() - t5))
+            100 * x0["MEAN"], 100 * x1["MEAN"], -hb.mean(), -hm.mean(), time.time() - t5))
         say("   counters so far together: open half %.2f, with the spotter %.2f | held-out %.4f, %.4f" % (
             100 * t0g["MEAN"], 100 * t1g["MEAN"], -P.mixed(base_h).mean(), -P.mixed(mine_h).mean()))
         res["per"][str(C)] = {"kinds": CC, "seconds_count": t_count, "seconds_tables_to_host": t_host, "seconds_layout": t_lay, "seconds_spotter": t_spot,
                               "seconds_card_waited": waited, "words_learned_from": int(nw), "kind_bits": [tot[1] / nw, tot[2] / nw], "word_bits": [tot[3] / nw, tot[4] / nw],
-                              "alone": [100 * r0["MEAN"], 100 * r1["MEAN"]], "together": [100 * t0g["MEAN"], 100 * t1g["MEAN"]],
+                              "alone": [100 * x0["MEAN"], 100 * x1["MEAN"]], "together": [100 * t0g["MEAN"], 100 * t1g["MEAN"]],
                               "held_alone": [float(-hb.mean()), float(-hm.mean())],
                               "held_together": [float(-P.mixed(base_h).mean()), float(-P.mixed(mine_h).mean())],
                               "families_together": {f: [100 * t0g[f], 100 * t1g[f]] for f in names}}

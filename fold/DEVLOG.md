@@ -2687,3 +2687,21 @@ ck2's 63.28 and 7.8601): **line: it goes into the pod's 17-minute design if the 
 by 0.01 or more and the exam is not more than 0.3 lower.** Expected: bits better by 0.01
 to 0.03, exam +0.0 to +0.4. The table of rows stays at 2^20; if it crowds, that shows as
 worse bits.
+
+## A bug of mine cost the pod 35 minutes (03:47 UTC)
+
+- The pod built the 600M-word stream in 348 s (600,201,261 words, 555.6M of them from
+  1,171,259 Wikipedia articles; 3,461,863 spellings) and started a40d100, the first run
+  with two counters on the code of 01:26 and after. Its second counter's feeder died:
+  `r0`, where the spotter starts reading (added at 01:26), was used again further down for
+  an exam result, so the second counter found a table where it expected a number. The main
+  loop then waited on the feeder for ever, and the card sat idle from 03:00 to 03:35.
+- Why it got through: every check of the new code I ran in the cloud, and the pod's check
+  a40c0s, had one counter. Part A's pairs ran on the code before.
+- Fixed here as on the pod (the exam results have names of their own), and a feeder that
+  dies now hands its error to the main loop, which stops. Checked in the cloud with a pair
+  on 3M words reading on to 4M: both counters run and score, exit 0.
+- The pod restarted its queue at 03:36 with the same run lines. The first counter of the
+  crashed run had come out at 61.96 alone and 63.82 with the spotter (400 kinds).
+- Lessons: a change to the pod's script is checked with two counters and with one before it
+  goes; nothing may wait without a limit on a thread that can die.
