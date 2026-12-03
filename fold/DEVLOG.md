@@ -2471,7 +2471,7 @@ of ours inside the slowest of its three clocks; "met" if our mean is above it at
 its mean is above 65.10 the claim is withdrawn.** Expected: its seeds within 0.4 of 64.28,
 so the claim stands. The same holds for the one-counter design of part F.
 
-## New text for the spotter, a small look in the cloud ahead of the pod (lines written 02:10 UTC)
+## New text for the spotter, a small look in the cloud ahead of the pod (lines written 02:09 UTC)
 
 The pod reaches this question (part E) in about an hour and a half. The cloud can give the
 direction and the slope sooner, at a tenth of the size, with the pod's own script on the
@@ -2499,3 +2499,43 @@ hidden units on the kind part, every word read once unless said.
 minutes after a turn of mine ends, and whatever was running in it is gone when it wakes
 (01:45 and 01:56). Cloud runs only live while I wait for them. The chains of 01:38 and
 01:51 gave nothing; this one I wait for.
+
+## The 4-minute mark with one counter: ahead as well, 65.36 on three runs (02:45 UTC)
+
+Part F on the pod: a40g0's setting (one counter of 200 kinds, 100M words, every 5th word in
+six passes, 120M reads) on the three sortings of part A, loaded from their files (without
+the spotter each scores to the last digit what the 200-kind counter of a40f1 to a40f3
+scored).
+
+| run | sorting | counter alone | with the spotter | held-out bits | minutes | inside 4.27? |
+|---|---|---|---|---|---|---|
+| a40g0f1z | f1 | 61.94 | **65.14** | 7.8819 | 3.94 | yes |
+| a40g0f2z | f2 | 61.59 | **65.51** | 7.8848 | 3.94 | yes |
+| a40g0f3z | f3 | 62.38 | **65.42** | 7.8900 | 4.14 | yes |
+| mean, the layout a40g0 ran on | | 61.97 | **65.36** | 7.8856 | 4.01 | |
+| a40g0f1 | f1 | 61.94 | 65.39 | 7.8833 | 4.30 | **no, 1.8 s over** |
+| a40g0f2 | f2 | 61.59 | 65.20 | 7.8828 | 4.33 | **no, 3.8 s over** |
+| a40g0f3 | f3 | 62.38 | 65.52 | 7.8891 | 4.18 | yes |
+| mean, the layout of 01:48 | | 61.97 | 65.37 | 7.8851 | 4.27 | |
+
+- **What happened.** The runs first went out on the code of 01:48, whose layout keeps
+  nothing per word and learns 7% slower (226 s against 211 s for the 120M reads). Two of the
+  three came out over the clock. That slowdown was mine and not part of the setting the
+  line names, so at 02:17 (the first over-time run was known, the others were not) I had
+  all three repeated with `SPOT_LAZY=0`, the layout a40g0 itself ran on. Both sets stand
+  here. The scores are the same on both layouts (new minus old +0.25, -0.31, +0.10).
+- **Line of 01:48** (a40g0's setting; met at a mean of 64.3 or more with every run inside
+  4.27 minutes, "ahead" at 64.8 or more), read on the three runs of a40g0's own layout:
+  mean 65.36, lowest 65.14, slowest 4.14 minutes (7 s of margin). **Ahead**, by 1.08 over
+  the transformer's one run. Expected 65.0 to 65.3. On the layout of 01:48 the same design
+  does not hold the clock and would have to read about 6% fewer words.
+- One counter gives +0.26 over the pair of part A (65.10 at 3.73 min) for 17 s more, and is
+  the simpler machine: one sorting, one table of counts, one spotter.
+- **Noise, now measured:** the spotter on identical counters moves by up to 0.3 on the exam
+  between two runs (six pairs tonight: 0.06, 0.20, 0.14, 0.25, 0.31, 0.10), and three
+  sortings spread 0.37 with it (0.79 without). A difference under 0.3 between two single
+  runs says nothing. The clock itself moves by 9 s between runs of the same thing.
+- By family against the 4-minute transformer: ahead in 37, behind in 30. Against the
+  17-minute one: ahead in 27 of 67.
+- Still owed for this mark: the transformer's two more runs at 4 minutes (part H, running
+  since 02:39; it plans 8,741 steps where the race's run planned 8,643).
