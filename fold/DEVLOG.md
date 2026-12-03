@@ -2059,3 +2059,89 @@ setting is also at 64.3 or more.** Under 63.8, or over 4.27 minutes, the mark is
 Expected: run 1 at 64.0 to 64.6 in 3.3 to 3.9 minutes; run 2 0.2 to 0.5 higher and 10 to
 25% slower. The 17-minute attempt (four passes, so every word once) is set after these
 two, from their seconds.
+
+## The spotter's step, looked at on the exam (written 00:02 UTC)
+
+The rows' step (0.05) and the floor of its history (1) were chosen on held-out bits. Bits
+are decided by the frequent rows. The families where the transformer is ahead hang on rows
+that fire rarely ("only" earlier in the sentence and now a word of the kind of "ever"), and
+with a floor of 1 a rare row moves by 0.05 times its push and no faster. While the pod
+runs step 3: one counter of 399 kinds, 9.8M words, a quarter pass (what the pod's 4-minute
+run does), both parts, rows alone, T = 16, batches of 16,384; step 0.05 or 0.15, floor 1 or
+0.1. Four looks at the open half.
+
+**Line: a setting 0.5 or more above the baseline (0.05, 1) on the open half, and no worse
+than 0.01 bits on held-out text, goes to the pod as a run of its own. Less than that: the
+step stays.** Expected: the floor of 0.1 gains 0.3 to 0.8, the larger step loses bits.
+
+**Result (six looks at the open half; the cloud machine restarted at 00:05 in the middle,
+the runs after it were started again): no setting meets the line. The step stays.**
+
+| step, kind part | step, word part | floor | open half | held-out bits |
+|---|---|---|---|---|
+| 0.05 | 0.05 | 1 | 59.83 | 7.2831 |
+| 0.05 | 0.05 | 0.1 | 60.08 | 7.3067 |
+| 0.15 | 0.15 | 1 | 60.44 | 7.3709 |
+| 0.15 | 0.15 | 0.1 | 60.47 | 7.4818 |
+| 0.05 | 0.15 | 1 | 60.16 | 7.3080 |
+| 0.05 | 0.4 | 1 | 60.08 | 7.4708 |
+
+(The counter alone: 58.51 and 7.4523. The last two rows were added after the first four:
+a step of its own for the word part, `SPOT_WLR`.) Larger steps do raise the exam, by 0.3 to
+0.6, and every one of them costs more than 0.01 bits; two end worse than the counter on
+held-out text. The exam and the bits pull apart again: the exam likes the rare rows loud,
+the bits pay for the noise in the common ones. I had expected the floor to gain 0.3 to
+0.8 (it gained 0.25) and was right that the larger step loses bits. Also seen: a quarter
+pass gives 59.83 where the whole pass gave 60.80, so at this size reading four times as
+many words is worth a point.
+
+## Pod, step 3: result (run 00:02 to 00:15 UTC; `runs/spot_race2_a40j.json`, `spot_race2_a40jh.json`)
+
+**Not met, by 0.05: 64.25 at 2.59 minutes with the hidden layer on the kind part; 63.21 at
+2.15 minutes with the rows alone (under 63.8: missed).** Both runs ended clean, nothing
+changed on the pod.
+
+| | race clock | two counters | with the spotters | gain | held-out bits |
+|---|---|---|---|---|---|
+| rows alone (`a40j`) | 2.15 min | 61.53 | 63.21 | +1.68 | 8.1855 to 7.8679 |
+| 128 hidden units on the kind part (`a40jh`) | 2.59 min | 61.87 | 64.25 | +2.38 | 8.1857 to 7.8098 |
+
+- **The time is solved.** Both parts of a counter's spotter are learned from 25M words in
+  47 and 34 s (rows) or 59 and 45 s (hidden layer), against 121 and 117 s in step 2. The
+  card is about 90% busy and did not wait for the cores. 127 and 101 seconds of the 4.27
+  minutes were not used. I had expected 3.3 to 3.9 minutes.
+- **The score of the rows alone is lower than in step 2** (63.21 against 64.47), on
+  counters that themselves came out lower (61.53 against 62.63 without the spotter; the
+  400-kind counter's 60.99 is the lowest of six runs). The gain is +1.68 against +1.84:
+  batches and 16 words per kind cost little. I had expected 64.0 to 64.6.
+- **The hidden layer is worth more here than in the cloud**: +1.04 on the score, +0.70 on
+  the gain (expected 0.2 to 0.5), for 20% more time. "only" as licensor 56.0 against 92.0,
+  but its base also differs (30.8 against 50.2), so part of that is the counters.
+- The counters' own run-to-run spread (two together: 61.53, 61.87, 62.14, 62.17, 62.63) is
+  as large as the differences I am trying to read. Two settings of the spotter have to be
+  compared on the same counters.
+
+Still behind the 17-minute transformer by the most, with the hidden layer: the missing
+noun 58.6 against 79.8, "ever" after a negation 44.6 against 64.6, extraction out of a
+coordination 40.0 against 56.4, case of the reflexive 58.2 against 73.4, gender 54.4
+against 69.2.
+
+## Pod, step 4: the unused 100 seconds, on the same counters (written 00:21 UTC)
+
+`SPOT_KINDS=<name>` keeps the sorting into kinds of a run and later runs use it again (its
+seconds stay on the clock as measured), so that settings are compared on the same two
+counters. Four runs, 100M words, counters of 400 and 200 kinds, 128 hidden units on the
+kind part unless said:
+
+- `a40c0`: every 4th word, one pass (as `a40jh`; makes the sorting);
+- `a40c1`: every 5th word, two passes (40M words per counter; about 3.6 minutes);
+- `a40c2`: 512 hidden units, every 4th word, one pass;
+- `a40c3`: every word, one pass (100M words per counter; about 8 minutes): what reading
+  everything buys, for the 17-minute mark.
+
+**Line: `a40c1` or `a40c2` is a better use of the time if it is 0.3 or more above `a40c0`
+on the same counters and inside 4.27 minutes. The best of the three is then run three
+times with fresh sortings, everything on the clock; the 4-minute mark is met if the mean
+of the three is 64.3 or more and every run is inside 4.27 minutes, and "ahead" is said
+only at a mean of 64.8 or more.** Expected: c1 +0.3 to +0.6, c2 +0.1 to +0.4, c3 +0.6 to
++1.2 over c0 (so about 65 at 8 minutes: still under the 17-minute transformer's 66.19).

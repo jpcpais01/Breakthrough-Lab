@@ -21,6 +21,10 @@ kind_part = bool(int(sys.argv[5])) if len(sys.argv) > 5 else True
 batch = int(sys.argv[6]) if len(sys.argv) > 6 else 2048
 word_hidden = bool(int(sys.argv[7])) if len(sys.argv) > 7 else True
 STEP = 4
+LR = float(os.environ.get("LR", "0.05"))           # step of the rows' weights
+A0 = float(os.environ.get("A0", "1.0"))            # floor of their step history
+TAG = os.environ.get("TAG", "")
+LRW = float(os.environ.get("LRW", "0")) or None     # a step of its own for the word part
 
 fsym, starts, words = D.full_stream()
 train, held = D.split(fsym, starts)
@@ -41,7 +45,7 @@ sent_t = torch.from_numpy(sent_np).to(dev)
 slot_t = torch.from_numpy(sp.slot.astype(np.int64)).to(dev)
 net = wh = None
 n = len(train)
-print("%d hidden units (%s), %d top words per kind, kind part %s, batches of %d" % (H, "both parts" if word_hidden else "kind part only", T, "on" if kind_part else "off", batch), flush=True)
+print("%d hidden units (%s), %d top words per kind, kind part %s, batches of %d, step %g, floor %g" % (H, "both parts" if word_hidden else "kind part only", T, "on" if kind_part else "off", batch, LR, A0), flush=True)
 
 
 def kinds_fn(sym, sent):
@@ -74,7 +78,7 @@ for q in range(quarters):
     bases = sp.word_bases(train, 1 + (q % STEP), n, STEP, True, threads=4)
     t1 = time.time()
     places = torch.arange(1 + (q % STEP), n, STEP, device=dev)
-    net, wh, st = SC.learn_both(lay, sym_t, sent_t, places, bases, slot_t, net=net, wh=wh, hidden=H, T=T, batch=batch, kind_part=kind_part, word_hidden=word_hidden)
+    net, wh, st = SC.learn_both(lay, sym_t, sent_t, places, bases, slot_t, net=net, wh=wh, hidden=H, T=T, lr=LR, a0=A0, batch=batch, kind_part=kind_part, word_hidden=word_hidden, lr_w=LRW)
     t2 = time.time()
     del bases
     t_base += t1 - t0; t_learn += t2 - t1
@@ -88,6 +92,6 @@ if do_exam:
     moved = sorted((100 * (r1[f] - r0[f]), f) for f in names)
     print("   most lost: " + ", ".join("%s %+.1f" % (f, d) for d, f in moved[:6]))
     print("   most gained: " + ", ".join("%s %+.1f" % (f, d) for d, f in moved[-10:]))
-    json.dump({"hidden": H, "T": T, "quarters": quarters, "kind_part": kind_part, "batch": batch, "seconds_shares": t_base, "seconds_learning": t_learn, "held": list(hb),
+    json.dump({"hidden": H, "T": T, "quarters": quarters, "kind_part": kind_part, "batch": batch, "lr": LR, "a0": A0, "lr_word": LRW, "seconds_shares": t_base, "seconds_learning": t_learn, "held": list(hb),
                "open_half": [100 * r0["MEAN"], 100 * r1["MEAN"]], "families": {f: [100 * r0[f], 100 * r1[f]] for f in names}},
-              open(os.path.join(F.HERE, "runs", "deep2_%d_%d_%d_%d%d.json" % (H, T, quarters, int(kind_part), int(word_hidden))), "w"), indent=1)
+              open(os.path.join(F.HERE, "runs", "deep2_%d_%d_%d_%d%d%s.json" % (H, T, quarters, int(kind_part), int(word_hidden), TAG)), "w"), indent=1)

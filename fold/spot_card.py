@@ -532,7 +532,7 @@ def step_rows(W, A, flat, per, g, lr, real):
 
 
 def learn_both(lay, sym, sent, places, bases, slot, net=None, wh=None, hidden=0, T=64, lr=0.05, lr2=0.002, a0=1.0, batch=2048,
-               D=8, see=15, maxw=30000, kind_part=True, linear=True, word_hidden=True, warm=256):
+               D=8, see=15, maxw=30000, kind_part=True, linear=True, word_hidden=True, warm=256, lr_w=None):
     """One pass of the kind part and the word part together over the words at `places`.
     bases = (PW, PM, MINE) from spot.Spotter.word_bases for the same places (numpy, on the host);
     slot: for every word its place among its kind's top words, or -1 (spot.Spotter.slot, on the device).
@@ -603,7 +603,7 @@ def learn_both(lay, sym, sent, places, bases, slot, net=None, wh=None, hidden=0,
             st[4] -= torch.log2((new / z).clamp(min=1e-30, max=1.0)).sum()
             g = (e / z.reshape(-1, 1)).detach()
             g[ar[y >= 0], y[y >= 0]] -= 1.0
-            step_rows(wh.W, wh.A, flat_w, per_w, g, lr, real)
+            step_rows(wh.W, wh.A, flat_w, per_w, g, lr if lr_w is None else lr_w, real)      # lr_w: a step of its own for the word part
     n = float(st[0])
     return net, wh, (int(n), float(st[1]) / n, float(st[2]) / n, float(st[3]) / n, float(st[4]) / n)
 

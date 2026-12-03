@@ -13,6 +13,10 @@ and the word part from them as they come (spot_card.learn_both), with or without
     SPOT_PASSES  passes (default 1; each takes the next words, so with every 4th word four passes read all of them once)
     SPOT_BATCH   words per batch on the card (default 16384)
     SPOT_WARM    words of an untimed first go that compiles everything (default 2000000; 0 = none)
+    SPOT_KINDS   a name: the sorting into kinds is saved under it (runs/kinds_<name>_<words>_<kinds>.pkl) and used again by
+                 later runs with the same name, so that two settings of the spotter are compared on the same counters;
+                 the sorting's seconds, as measured when it was made, stay on the clock
+    SPOT_LR      step of the rows' weights (default 0.05); SPOT_WLR a step of its own for the word part
 
 The clock (RACE.md): from putting the text on the card to the end of the last pass, counters one after
 another; it stops while a counter is scored. Results: runs/spot_race2_<name>.json and a .pkl per counter.
@@ -28,6 +32,7 @@ import spot_pod as P                                # noqa: E402
 
 LR = float(os.environ.get("SPOT_LR", "0.05"))
 A0 = float(os.environ.get("SPOT_A0", "1.0"))
+WLR = float(os.environ.get("SPOT_WLR", "0")) or None      # a step of its own for the word part (default: SPOT_LR)
 PARTS = int(os.environ.get("SPOT_PARTS", "3"))
 T = int(os.environ.get("SPOT_T", "16"))
 BATCH = int(os.environ.get("SPOT_BATCH", "16384"))
@@ -37,6 +42,7 @@ HLR = float(os.environ.get("SPOT_HLR", "0.002"))
 PASSES = int(os.environ.get("SPOT_PASSES", "1"))
 WARM = int(os.environ.get("SPOT_WARM", "2000000"))
 CHUNK = int(os.environ.get("SPOT_CHUNK", "1000000"))
+KINDS = os.environ.get("SPOT_KINDS", "")      # a name: the sorting into kinds is kept under it and used again by later runs
 
 
 def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
@@ -60,13 +66,22 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
     say("exact words counted and neighbours gathered: %.1f s" % t_shared)
     W = w.table()
     t_table = time.time() - t0 - t_shared
-    res = {"tag": tag, "words": n, "counters": Cs, "step": step, "cores": threads, "device": str(dev), "lr": LR, "a0": A0,
-           "parts": PARTS, "T": T, "batch": BATCH, "hidden": HIDDEN, "word_hidden": WHIDDEN, "hidden_lr": HLR, "passes": PASSES,
+    res = {"tag": tag, "words": n, "counters": Cs, "step": step, "cores": threads, "device": str(dev), "lr": LR, "word_lr": WLR, "a0": A0,
+           "kinds_kept_as": KINDS, "parts": PARTS, "T": T, "batch": BATCH, "hidden": HIDDEN, "word_hidden": WHIDDEN, "hidden_lr": HLR, "passes": PASSES,
            "seconds_shared": t_shared, "seconds_word_table_to_host": t_table, "per": {}}
     base_e, mine_e, base_h, mine_h = [], [], [], []
     for C in Cs:
         t1 = time.time()
-        kind, end, _ = co.learn(C, threads, log=lambda *a: None)
+        kf = os.path.join(HERE, "runs", "kinds_%s_%d_%d.pkl" % (KINDS, n, C)) if (KINDS and score) else None
+        if kf and os.path.exists(kf):               # the same sorting as an earlier run: its seconds go on the clock as measured then
+            kind, end, t_sort = pickle.load(open(kf, "rb"))
+        else:
+            kind, end, _ = co.learn(C, threads, log=lambda *a: None)
+            sync()
+            t_sort = time.time() - t1
+            if kf:
+                pickle.dump((kind, end, t_sort), open(kf, "wb"))
+        t1 = time.time()
         tk = torch.from_numpy(kind.astype(np.int32)).to(dev)
         CC = int(kind.max()) + 1
         is_end = FA.ends(kind, words, CC)
@@ -75,7 +90,7 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
         ks = tk[sym.long()]
         K = FA.Kinds(ks, is_end_t, 2 * CC)
         sync()
-        t_count = time.time() - t1
+        t_count = t_sort + time.time() - t1
         t2 = time.time()
         m = FA.counter(words, counts, kind, W, g.table(), K.table(), is_end, end)
         del g
@@ -114,7 +129,7 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
             a, b, bases = item
             places = torch.arange(a, b, step, device=dev)
             net, wh, st = SC.learn_both(lay, sym, sent, places, bases, slot_t, net=net, wh=wh, hidden=HIDDEN, T=T, lr=LR, lr2=HLR, a0=A0,
-                                        batch=BATCH, kind_part=bool(PARTS & 2), word_hidden=bool(WHIDDEN))
+                                        batch=BATCH, kind_part=bool(PARTS & 2), word_hidden=bool(WHIDDEN), lr_w=WLR)
             tot += np.array([st[0], st[0] * st[1], st[0] * st[2], st[0] * st[3], st[0] * st[4]])
         th.join()
         sync()
