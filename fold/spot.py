@@ -810,15 +810,16 @@ class Spotter:
         self.top = np.zeros((C, T), dtype=np.int32)
         self.ntop = np.zeros(C, dtype=np.int32)
         self.slot = np.full(model.V, -1, dtype=np.int32)
-        kind = model.kind
-        for w in range(model.V):                               # ids come in order of falling frequency
-            if model.counts[w] < minc:
-                continue
-            k = kind[w]
-            if self.ntop[k] < T:
-                self.slot[w] = self.ntop[k]
-                self.top[k, self.ntop[k]] = w
-                self.ntop[k] += 1
+        # the first T words of every kind that were seen minc times or more (ids come in order of falling frequency)
+        elig = np.nonzero(np.asarray(model.counts[:model.V]) >= minc)[0]
+        ke = np.asarray(model.kind)[elig].astype(np.int64)
+        order = np.argsort(ke, kind="stable")
+        rank = np.empty(len(elig), dtype=np.int64)
+        rank[order] = np.arange(len(elig)) - np.searchsorted(ke[order], np.arange(C))[ke[order]]
+        sel = rank < T
+        self.slot[elig[sel]] = rank[sel]
+        self.top[ke[sel], rank[sel]] = elig[sel]
+        self.ntop[:] = np.minimum(np.bincount(ke, minlength=C), T)
         self.W = np.zeros((1 << bits, T), dtype=np.float32)
         self.acc = np.full(self.W.shape, a0, dtype=np.float32)
         self.is_end = np.zeros(model.V, dtype=bool)
