@@ -52,9 +52,18 @@ Not done, in order
 
 Folder `$FB_DATA` (default `/home/claude/fbdata`) with `fd/ tm/ us/ pm/ gh/`.
 `python fetch_data.py fd tm us --out $FB_DATA` needs open internet to football-data.co.uk, the
-Transfermarkt bucket and Understat; the Polymarket steps are in the docstring. The copy of
-`fetch_data.py` on João's PC has fixes to the Polymarket paging and market parsing that are
-not in this branch yet: take that copy.
+Transfermarkt bucket and Understat. Polymarket, exactly as run on João's PC on 2026-12-03
+(9,949 matches; the file now matches the PC copy byte for byte):
+
+    python fetch_data.py pm_sports --out $FB_DATA
+    python fetch_data.py pm_events --out $FB_DATA --pm-sports epl,lal,bun,sea,fl1,por,ere,bel1,tur,scop,gre1,elc,el1,el2,enl,bl2,itsb,es2,fr2,pt2,ned2,bel2,tur2,aut,den,sui,pol,rou1,rus,swe,nor,fin1,irl1,ire
+    python fetch_data.py pm_prices --out $FB_DATA
+
+`pm_prices` writes one line per market to `pm/prices.jsonl`: `side` (home, draw, away), `kickoff`
+(UTC epoch seconds), `history` (10-minute bars from 48 h before kickoff) and `history_fine`
+(1-minute bars over the last 2 h). It runs at 7 requests a second (`PM_RATE`), about 2.3 hours for
+29,043 markets, and is resumable. Three-way markets go back to Aug 2024 for the Premier League;
+most other leagues start with 2025/26.
 `gh/` comes straight from GitHub:
 `raw.githubusercontent.com/salimt/football-datasets/main/datalake/transfermarkt/player_injuries/player_injuries.csv`.
 
