@@ -1943,7 +1943,7 @@ both its parts had 60.80 on this counter.
 Numbers: `runs/deep_128_1_2.json`. Next: the same on the card on 100M words, with the word
 part beside it.
 
-**Pod, step 2, result (runs 22:51 to 23:13 UTC; written 23:21): the line is not met.** Both
+**Pod, step 2, result (runs 22:51 to 23:13 UTC; written 23:19): the line is not met.** Both
 runs clean, commands as written. Open half, counters added one after another:
 
 | | on the race clock | without | with the spotter |
@@ -1972,3 +1972,90 @@ minute after it. What the runs say:
   0.17 over its line was inside the noise, and "ahead" needs a margin of half a point or
   several runs.
 Numbers as reported: `runs/spot_race_a40r.json`, `runs/spot_race_a40k.json`.
+
+## Fewer words re-weighed per kind, and the word part with the hidden layer (written 23:22 UTC)
+
+The word part re-weighs the T most frequent words of the kind and has to look up the
+counter's share of each of them; that is its cost. One counter of 399 kinds, 9.8M words,
+word part only, open half (58.51 by the counter) and processor seconds of the pass:
+
+| T | open half | seconds | held-out bits |
+|---|---|---|---|
+| 64 (as run so far) | 59.41 | 96 | 7.4133 |
+| 32 | 59.41 | 72 | 7.4165 |
+| 16 | 59.48 | 54 | 7.4210 |
+| 8 | 59.39 | 43 | 7.4268 |
+
+(Four looks at the open half; T was not picked on it beforehand, so 16 is a choice made on
+the exam and its 0.07 is nothing. What the table says is that the exam points of the word
+part are in a kind's few most frequent words; T = 16 costs 0.008 bits and saves 44% of the
+time.) Almost all of the word part's gain is three families: herself/themselves +22.6,
+"only" as licensor +21.0, c-command +17.6.
+
+Since the points are in the word part, it gets the hidden layer too: the same hidden
+numbers as the kind part, and per kind a table from them to its top words
+(`spot_card.learn_both`, `tests/deep2.py`). The counter's shares are looked up on the cores
+once per word (`spot.word_base`) and handed over; the weights are learned in batches.
+
+Line, one counter of 399 kinds, 9.8M words, one pass, both parts, T = 16: the rows alone
+gave 60.80 this evening, the hidden layer on the kind part alone 61.18. **62.0 or more with
+the hidden layer on both parts is a gain worth taking to the pod; under 61.5 the hidden
+layer adds nothing to the word part.** Run beside it: hidden layer on the kind part only,
+rows for the word part, to see which part the gain is in. Expected: 62.2 and 61.9.
+
+**Result (run 23:34 to 23:50 UTC; `runs/deep2_128_16_4_11.json`, `_10.json`): 61.51 with the
+hidden layer on both parts, 61.64 with it on the kind part only. The hidden layer adds
+nothing to the word part.** Two more looks at the open half.
+
+| one counter of 399 kinds, 9.8M words, one pass, T = 16 | open half | held-out bits | learning, s by the clock (4 cores) |
+|---|---|---|---|
+| the counter | 58.51 | 7.4523 | |
+| rows alone, both parts (earlier this evening, T = 64, word by word) | 60.80 | | |
+| hidden layer on both parts | 61.51 | 7.1743 | 417 |
+| hidden layer on the kind part, rows for the word part | 61.64 | 7.1617 | 354 |
+
+- The first run sat on the lower line (61.5) and the run without the word part's hidden
+  table is above it on both measures, so the table from the hidden numbers to a kind's top
+  words is dropped. As it learned, the word part's bits were the same to the fourth place
+  with and without it (2.0017 and 2.0017 in the third quarter).
+- I had expected 62.2 and 61.9. Both came in lower, and the order is the other way round.
+- Against the rows alone the hidden layer on the kind part is worth +0.84 here. At 100M
+  words the kind part is the smaller half of the gain, so this may be worth less there.
+- (The first try at 23:22 learned and then stopped in the scoring: the held-out text has
+  words the counter never saw, and the card's word part looked up their place in a table
+  that ends at the last seen word. They now get "no place", as on the slow path.)
+
+Where the 17-minute transformer is still ahead of this (one counter, 9.8M words, hidden
+layer on both parts; the transformer's numbers are from the hidden half, so two points of
+noise each): "only" as licensor 52.8 against 96.6, the missing noun (ellipsis_n_bar_2) 51.2
+against 79.8, case of the reflexive 45.0 against 73.4, "ever" after a negation
+(npi_present_2) 36.8 against 64.6, this/these across an adjective 59 to 62 against 79 to 86,
+the noun that only looks like the subject 39.4 against 62.6. Still one word answering to
+another at a distance. Where the counter is ahead by ten or more: islands, the echo
+question, "no" scope, irregular nouns.
+
+## Pod, step 3: both parts of the spotter on the card (written 00:00 UTC, 3 December)
+
+`pod/spot_race2.py`: per counter the cores only look up the counter's shares for the word
+part, a million words at a time, and the card learns both parts from them in batches of
+16,384 words, 16 top words per kind. Checked in the cloud before it goes: it runs end to
+end on 3M words in three settings; on a quarter of the 9.8M words batches of 16,384, 8,192
+and 2,048 give 7.2831, 7.2825 and 7.2825 held-out bits (the first batches are small and
+double, otherwise a weight that a whole large batch pushes one way takes one far too long
+step: without that the kind part got worse as it learned). What is not known: whether the
+word part learned in batches and from 16 words per kind keeps its +1.6 at 100M words, and
+how fast the card is with both parts on it.
+
+Two runs, 100M words, counters of 400 and 200 kinds, every 4th word, one pass, race clock
+as in step 2:
+
+1. rows alone (`a40j`);
+2. the same with 128 hidden units on the kind part (`a40jh`).
+
+**Line for the 4-minute mark (transformer 64.28 at 4.27 minutes): 64.3 or more within 4.27
+minutes in either run meets it. Because the same counters differ by about half a point
+from run to run, "ahead" is only said at 64.8 or more, or when a second run of the same
+setting is also at 64.3 or more.** Under 63.8, or over 4.27 minutes, the mark is missed.
+Expected: run 1 at 64.0 to 64.6 in 3.3 to 3.9 minutes; run 2 0.2 to 0.5 higher and 10 to
+25% slower. The 17-minute attempt (four passes, so every word once) is set after these
+two, from their seconds.

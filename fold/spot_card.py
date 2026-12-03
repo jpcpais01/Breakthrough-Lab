@@ -16,20 +16,20 @@ import torch
 import torch.nn.functional as TF
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import kn                                          # noqa: E402
-import fast as FA                                  # noqa: E402
+import fast as FA                                  # noqa: E402  (it puts kn.py on the path)
 import spot as S                                   # noqa: E402
+import kn                                          # noqa: E402
 
 M1, M2, SIGN, LOW31 = FA.M1, FA.M2, FA.SIGN, FA.LOW31
 MASK64 = (1 << 64) - 1
 
 
-def row_of(typ, d, x, mask):
-    """spot.row_of with k = 0, for a whole tensor of x."""
+def row_of(typ, d, x, mask, k=None):
+    """spot.row_of for a whole tensor of x (k: the kind being chosen from, for the word part's rows; none = 0)."""
     h = ((typ * 64 + d + int(kn.M1)) * int(kn.M2)) & MASK64
     h ^= h >> 33
     h = FA.step(torch.full_like(x, FA.s64(h)), x)
-    h = FA.step(h, torch.zeros_like(x))
+    h = FA.step(h, torch.zeros_like(x) if k is None else k)
     return h & mask
 
 
@@ -166,23 +166,23 @@ class Lay:
         return out
 
 
-def rows(sym, ks, sent, idx, mask, D=8, see=15, maxw=30000):
+def rows(sym, ks, sent, idx, mask, D=8, see=15, maxw=30000, k=None):
     """spot.features (bits 1, 2, 4, 8 of see) for the words idx: the rows of all of them in one list,
-    and how many belong to each word."""
-    cols, valid = [row_of(0, 0, torch.zeros_like(idx), mask)], [torch.ones_like(idx, dtype=torch.bool)]
+    and how many belong to each word. k: the kind of each of those words, for the word part's rows."""
+    cols, valid = [row_of(0, 0, torch.zeros_like(idx), mask, k)], [torch.ones_like(idx, dtype=torch.bool)]
     s = sent[idx]
     for d in range(1, D + 1):
         j = idx - d
-        cols.append(row_of(1, d, torch.zeros_like(idx), mask))        # the sentence began d places back
+        cols.append(row_of(1, d, torch.zeros_like(idx), mask, k))     # the sentence began d places back
         valid.append(j == s - 1)
         jj = j.clamp(min=0)
         inside = j >= s
         if see & 1:
-            cols.append(row_of(2, d, ks[jj], mask))
+            cols.append(row_of(2, d, ks[jj], mask, k))
             valid.append(inside)
         if see & 2:
             w = sym[jj]
-            cols.append(row_of(3, d, w, mask))
+            cols.append(row_of(3, d, w, mask, k))
             valid.append(inside & (w < maxw))
     back = torch.arange(1, S.MAXH + 1, device=idx.device).reshape(1, -1)
     J = idx.reshape(-1, 1) - back
@@ -199,11 +199,72 @@ def rows(sym, ks, sent, idx, mask, D=8, see=15, maxw=30000):
         if top is not None:
             first &= x < top
         for q in range(x.shape[1]):
-            cols.append(row_of(typ, 0, x[:, q], mask))
+            cols.append(row_of(typ, 0, x[:, q].clamp(min=0), mask, k))
             valid.append(first[:, q])
     R = torch.stack(cols, 1)
     V = torch.stack(valid, 1)
     return R[V], V.sum(1)
+
+
+_H0 = {}
+
+
+def _col_hash(typs, ds, dev):
+    """The first hashing step of row_of (type and distance) for a list of columns, as one tensor."""
+    key = (tuple(typs), tuple(ds), str(dev))
+    if key not in _H0:
+        hs = []
+        for typ, d in zip(typs, ds):
+            h = ((typ * 64 + d + int(kn.M1)) * int(kn.M2)) & MASK64
+            hs.append(FA.s64(h ^ (h >> 33)))
+        _H0[key] = torch.tensor(hs, dtype=torch.int64, device=dev)
+    return _H0[key]
+
+
+def rows2(sym, ks, sent, idx, masks, D=8, see=15, maxws=(30000,), kinds=(None,)):
+    """rows for the same words under several settings at once (the kind part's rows and the word
+    part's differ only in the last hashing step, the table size and the rarest word that gets a row):
+    one (rows, rows per word) per entry of masks / maxws / kinds. The same rows as `rows`, with a few
+    large tensor steps instead of some hundred small ones."""
+    dev = idx.device
+    B = len(idx)
+    s = sent[idx]
+    dd = torch.arange(1, D + 1, device=dev).reshape(1, -1)
+    J = idx.reshape(-1, 1) - dd
+    inside = J >= s.reshape(-1, 1)
+    Jc = J.clamp(min=0)
+    zero = torch.zeros((B, 1), dtype=torch.int64, device=dev)
+    xs, vs, typs, ds, isw = [zero], [torch.ones((B, 1), dtype=torch.bool, device=dev)], [0], [0], [torch.zeros(1, dtype=torch.bool)]
+    xs.append(torch.zeros((B, D), dtype=torch.int64, device=dev)); vs.append(J == (s.reshape(-1, 1) - 1))
+    typs += [1] * D; ds += list(range(1, D + 1)); isw.append(torch.zeros(D, dtype=torch.bool))
+    if see & 1:
+        xs.append(ks[Jc]); vs.append(inside); typs += [2] * D; ds += list(range(1, D + 1)); isw.append(torch.zeros(D, dtype=torch.bool))
+    if see & 2:
+        xs.append(sym[Jc]); vs.append(inside); typs += [3] * D; ds += list(range(1, D + 1)); isw.append(torch.ones(D, dtype=torch.bool))
+    back = torch.arange(1, S.MAXH + 1, device=dev).reshape(1, -1)
+    Jh = idx.reshape(-1, 1) - back
+    ok = Jh >= s.reshape(-1, 1)
+    Jhc = Jh.clamp(min=0)
+    for bit, typ, src, word in ((4, 4, ks, False), (8, 5, sym, True)):
+        if not see & bit:
+            continue
+        x = torch.where(ok, src[Jhc], torch.full_like(Jh, -1))
+        x, _ = torch.sort(x, dim=1)
+        first = torch.ones_like(x, dtype=torch.bool)
+        first[:, 1:] = x[:, 1:] != x[:, :-1]
+        first &= x >= 0
+        xs.append(x.clamp(min=0)); vs.append(first); typs += [typ] * S.MAXH; ds += [0] * S.MAXH
+        isw.append(torch.full((S.MAXH,), word, dtype=torch.bool))
+    X = torch.cat(xs, 1)
+    V = torch.cat(vs, 1)
+    isw = torch.cat(isw).to(dev).reshape(1, -1)
+    h = FA.step(_col_hash(typs, ds, dev).reshape(1, -1).expand(B, -1), X)
+    out = []
+    for mask, maxw, k in zip(masks, maxws, kinds):
+        hk = FA.step(h, torch.zeros_like(X) if k is None else k.reshape(-1, 1).expand(-1, X.shape[1])) & mask
+        Vk = V & ~(isw & (X >= maxw))
+        out.append((hk[Vk], Vk.sum(1)))
+    return out
 
 
 def learn(lay, sym, sent, places, lr=0.05, a0=1.0, kbits=20, batch=8192, warm=256, D=8, see=15, maxw=30000, W=None, A=None, log=None):
@@ -362,11 +423,13 @@ def kinds_deep(net, sp, sym, sent):
         return (lq[torch.arange(len(idx)), kt[1:]] / math.log(2)).double().numpy()
 
 
-def exam_logs(sp, half, kinds_fn=None, chunk=40000):
+def exam_logs(sp, half, kinds_fn=None, chunk=40000, within_fn=None):
     """Word-by-word log2 guesses of every exam sentence, by the counter and with the spotter (as
     pod/spot_pod.exam_logs), the kind part worked out for many sentences at once: the sentences are
     laid end to end, each behind its own "." as when scored alone, and kinds_fn(sym, sent) is asked
-    once per chunk (default: the spotter's own kind part)."""
+    once per chunk (default: the spotter's own kind part). within_fn(sym, sent, bases), if given,
+    does the same for the word part; the counter's shares it starts from are still looked up one
+    sentence at a time, because the exact words before a sentence must not be the sentence before."""
     import data as D
     if kinds_fn is None:
         kinds_fn = sp.kinds
@@ -377,12 +440,16 @@ def exam_logs(sp, half, kinds_fn=None, chunk=40000):
         for g, b in pairs:
             ids.append(np.asarray(sp.m.ids(["."] + g), dtype=np.int32))
             ids.append(np.asarray(sp.m.ids(["."] + b), dtype=np.int32))
-    base, mine, wd = [], [], []
+    base, mine, wd, bases = [], [], [], []
+    T = sp.top.shape[1]
     for s in ids:
         parts = np.empty((len(s) - 1, 2))
         sp.m.score_ids(s, parts)
         base.append(parts[:, 0] + parts[:, 1])
-        wd.append(sp.within(s, np.ones(len(s), dtype=np.int64)) if sp.parts & 1 else parts[:, 1].copy())
+        if within_fn is not None:
+            bases.append(sp.word_bases(s, 1, len(s), 1, False, threads=1))
+        else:
+            wd.append(sp.within(s, np.ones(len(s), dtype=np.int64)) if sp.parts & 1 else parts[:, 1].copy())
     at = 0
     while at < len(ids):
         j, n = at, 0
@@ -391,9 +458,174 @@ def exam_logs(sp, half, kinds_fn=None, chunk=40000):
             j += 1
         lens = np.array([len(x) for x in ids[at:j]])
         first = np.cumsum(lens) - lens
-        kd = kinds_fn(np.concatenate(ids[at:j]), np.repeat(first + 1, lens))
+        sym = np.concatenate(ids[at:j])
+        sent = np.repeat(first + 1, lens)
+        kd = kinds_fn(sym, sent)
+        if within_fn is not None:                  # shares of the whole chunk; the "." between sentences gets a dummy row
+            PW = np.zeros((len(sym) - 1, T), dtype=np.float32)
+            PM = np.ones(len(sym) - 1, dtype=np.float32)
+            MINE = np.ones(len(sym) - 1, dtype=np.float32)
+            for q in range(at, j):
+                a, L = first[q - at], lens[q - at]
+                PW[a:a + L - 1], PM[a:a + L - 1], MINE[a:a + L - 1] = bases[q]
+            wdc = within_fn(sym, sent, (PW, PM, MINE))
         for q in range(at, j):
             a, L = first[q - at], lens[q - at]
-            mine.append(kd[a:a + L - 1] + wd[q])
+            mine.append(kd[a:a + L - 1] + (wdc[a:a + L - 1] if within_fn is not None else wd[q]))
         at = j
     return names, sizes, base, mine
+
+
+# ---------------------------------------------------------------- the word part on the device
+
+class WordHead:
+    """The spotter's word part on the device: the rows' weights (W, the table of spot.Spotter.W: one
+    weight per row and top word of the kind) and, when the kind part has a hidden layer, a table U
+    that turns the same hidden numbers into a push on each top word of the kind.
+    The counter's shares it starts from come from the host (spot.Spotter.word_bases)."""
+
+    def __init__(self, C, T, dev, bits=22, a0=1.0, hidden=0, lr2=0.002, real=torch.float32):
+        self.T, self.dev, self.real, self.mask = T, dev, real, (1 << bits) - 1
+        self.W = torch.zeros((1 << bits, T), dtype=real, device=dev)
+        self.A = torch.full((1 << bits, T), a0, dtype=real, device=dev)
+        self.U = self.opt = None
+        if hidden:
+            self.U = torch.zeros((C, T, hidden), dtype=real, device=dev, requires_grad=True)
+            self.opt = torch.optim.Adam([self.U], lr=lr2)
+
+    def pushes(self, flat, per, k, h):
+        f = TF.embedding_bag(flat, self.W, torch.cumsum(per, 0) - per, mode="sum")
+        if self.U is not None and h is not None:
+            f = f + torch.bmm(self.U[k], h.unsqueeze(2)).squeeze(2)
+        return f.clamp(-30.0, 30.0)
+
+    def to_host(self):
+        wh = object.__new__(WordHead)
+        wh.__dict__.update(self.__dict__)
+        wh.dev = torch.device("cpu")
+        wh.W, wh.A, wh.opt = self.W.cpu(), None, None
+        wh.U = self.U.detach().cpu() if self.U is not None else None
+        return wh
+
+
+def word_guess(pw, pm, mine, y, f):
+    """The word part's guess from the counter's shares and the pushes f: (share of the word that is
+    there after the pushes, the sum everything is rescaled by, the top words' new shares)."""
+    e = pw * torch.exp(f)
+    z = pm + (e - pw).sum(1)
+    ar = torch.arange(len(y), device=y.device)
+    new = torch.where(y >= 0, e[ar, y.clamp(min=0)], mine)
+    return new, z, e
+
+
+def step_rows(W, A, flat, per, g, lr, real):
+    """One batch's step of the rows' weights: each weight gets the sum of its words' pushes g, its
+    step history the sum of their squares (as in learn)."""
+    B = len(per)
+    ar = torch.arange(B, device=g.device)
+    uniq, inv = torch.unique(flat, return_inverse=True)
+    M = torch.sparse_coo_tensor(torch.stack([inv, torch.repeat_interleave(ar, per)]), torch.ones(len(flat), dtype=real, device=g.device),
+                                (len(uniq), B)).coalesce()
+    a = A[uniq] + torch.sparse.mm(M, g * g)
+    A[uniq] = a
+    W[uniq] -= lr * torch.sparse.mm(M, g) / torch.sqrt(a + 1e-12)
+
+
+def learn_both(lay, sym, sent, places, bases, slot, net=None, wh=None, hidden=0, T=64, lr=0.05, lr2=0.002, a0=1.0, batch=2048,
+               D=8, see=15, maxw=30000, kind_part=True, linear=True, word_hidden=True, warm=256):
+    """One pass of the kind part and the word part together over the words at `places`.
+    bases = (PW, PM, MINE) from spot.Spotter.word_bases for the same places (numpy, on the host);
+    slot: for every word its place among its kind's top words, or -1 (spot.Spotter.slot, on the device).
+    With hidden > 0 both parts share one hidden layer (see Net); the rows' weights are stepped as in learn.
+    With fresh weights the first batches are small (warm, doubling), as in learn: a weight that a whole
+    large batch pushes the same way would otherwise take one far too long step."""
+    dev, real, C = lay.dev, lay.real, lay.C
+    size = min(warm, batch) if wh is None else batch
+    if net is None and (hidden or kind_part):
+        net = Net(C, max(hidden, 1), dev, a0=a0, lr2=lr2, linear=linear, real=real)
+    if wh is None:
+        wh = WordHead(C, T, dev, a0=a0, hidden=hidden if word_hidden else 0, lr2=lr2, real=real)
+    PW, PM, MINE = bases
+    sym = sym.long()
+    sent = sent.long()
+    st = torch.zeros(5, dtype=torch.float64, device=dev)
+    nxt = 0
+    while nxt < len(places):
+        at = nxt
+        idx = places[at:at + size]
+        nxt = at + size
+        size = min(batch, size * 2)
+        B = len(idx)
+        ar = torch.arange(B, device=dev)
+        k = lay.ks[idx]
+        wi = sym[idx]
+        y = torch.where(wi < len(slot), slot[wi.clamp(max=len(slot) - 1)].long(), torch.full_like(wi, -1))
+        pw = torch.from_numpy(PW[at:at + B]).to(dev)
+        pm = torch.from_numpy(PM[at:at + B]).to(dev)
+        mine = torch.from_numpy(MINE[at:at + B]).to(dev)
+        (flat, per), (flat_w, per_w) = rows2(sym, lay.ks, sent, idx, (net.mask if net is not None else (1 << 20) - 1, wh.mask), D, see,
+                                             (maxw, 1 << 30), (None, k))
+        offs = torch.cumsum(per, 0) - per
+        h = None
+        loss = 0.0
+        if hidden:
+            h = TF.relu(net.E(flat & net.emask, offs) + net.b1)
+        if kind_part:
+            p = lay.base(idx, True)
+            f = TF.embedding_bag(flat, net.W, offs, mode="sum") if net.linear else 0.0
+            if hidden:
+                f = f + h @ net.U.T
+            lq = torch.log_softmax(torch.log(p.clamp(min=1e-30)) + f.clamp(-30.0, 30.0), 1)
+            loss = loss - lq[ar, k].sum()
+        fw = wh.pushes(flat_w, per_w, k, h)
+        new, z, e = word_guess(pw, pm, mine, y, fw)
+        loss = loss - torch.log((new / z).clamp(min=1e-30)).sum()
+        if hidden:
+            net.opt_e.zero_grad()
+            net.opt_u.zero_grad()
+            if wh.opt is not None:
+                wh.opt.zero_grad()
+            (loss / B).backward()
+            net.opt_e.step()
+            net.opt_u.step()
+            if wh.opt is not None:
+                wh.opt.step()
+        with torch.no_grad():
+            st[0] += B
+            if kind_part:
+                st[1] -= torch.log2(p[ar, k].clamp(min=1e-30)).sum()
+                st[2] -= lq[ar, k].sum() / math.log(2)
+                if net.linear:
+                    q = torch.exp(lq.detach())
+                    q[ar, k] -= 1.0
+                    step_rows(net.W, net.A, flat, per, q, lr, real)
+            st[3] -= torch.log2((mine / pm).clamp(min=1e-30, max=1.0)).sum()
+            st[4] -= torch.log2((new / z).clamp(min=1e-30, max=1.0)).sum()
+            g = (e / z.reshape(-1, 1)).detach()
+            g[ar[y >= 0], y[y >= 0]] -= 1.0
+            step_rows(wh.W, wh.A, flat_w, per_w, g, lr, real)
+    n = float(st[0])
+    return net, wh, (int(n), float(st[1]) / n, float(st[2]) / n, float(st[3]) / n, float(st[4]) / n)
+
+
+def within_deep(net, wh, sp, sym, sent, bases=None):
+    """log2 P(word | kind, sentence so far) for sym[1:] by a WordHead on the processor (what
+    spot.Spotter.within gives for the rows alone). bases: the counter's shares if already worked out."""
+    sym = np.asarray(sym, dtype=np.int32)
+    if bases is None:
+        bases = sp.word_bases(sym, 1, len(sym), 1, False, threads=1)
+    PW, PM, MINE = (torch.from_numpy(x) for x in bases)
+    kt = torch.from_numpy(sp.m.kind[sym].astype(np.int64))
+    st = torch.from_numpy(sym).long()
+    sent = torch.from_numpy(np.asarray(sent, dtype=np.int64))
+    idx = torch.arange(1, len(sym))
+    with torch.no_grad():
+        h = None
+        if wh.U is not None:
+            flat, per = rows(st, kt, sent, idx, net.mask, sp.D, sp.ksee, sp.maxw)
+            h = TF.relu(net.E(flat & net.emask, torch.cumsum(per, 0) - per) + net.b1)
+        flat_w, per_w = rows(st, kt, sent, idx, wh.mask, sp.D, sp.see, 1 << 30, kt[1:])
+        slot = torch.from_numpy(sp.slot.astype(np.int64))
+        y = torch.where(st[1:] < len(slot), slot[st[1:].clamp(max=len(slot) - 1)], torch.full_like(st[1:], -1))   # a word the counter never saw has no place
+        new, z, _ = word_guess(PW, PM, MINE, y, wh.pushes(flat_w, per_w, kt[1:], h))
+        return torch.log2((new / z).clamp(min=1e-30, max=1.0)).double().numpy()

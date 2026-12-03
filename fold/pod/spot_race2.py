@@ -1,0 +1,206 @@
+"""The counters with their spotters on the race clock, both parts of the spotter learned on the card.
+
+Per counter: counting on the card; its tables to the host; then the pod's cores look up the counter's
+shares for the word part (spot.word_base), a million words at a time, and the card learns the kind part
+and the word part from them as they come (spot_card.learn_both), with or without a hidden layer.
+
+    FOLD_STREAM=pod FOLD_POD_WORDS=100000000 python pod/spot_race2.py 100000000 400,200 4 a40j
+        words to count | kinds of the counters | the spotter learns from every 4th word | a name for the files
+
+    SPOT_PARTS   3 = kind part and word part (default), 1 = word part only
+    SPOT_T       top words per kind that the word part re-weighs (default 16)
+    SPOT_HIDDEN  hidden units shared by both parts (default 0 = the rows alone); SPOT_WHIDDEN=0 keeps them from the word part
+    SPOT_PASSES  passes (default 1; each takes the next words, so with every 4th word four passes read all of them once)
+    SPOT_BATCH   words per batch on the card (default 16384)
+    SPOT_WARM    words of an untimed first go that compiles everything (default 2000000; 0 = none)
+
+The clock (RACE.md): from putting the text on the card to the end of the last pass, counters one after
+another; it stops while a counter is scored. Results: runs/spot_race2_<name>.json and a .pkl per counter.
+"""
+import os, sys, time, json, pickle, threading, queue
+import numpy as np
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "pod"))
+import torch                                        # noqa: E402
+import data as D, fast as FA, kinds_fast as KF, spot as S, spot_card as SC       # noqa: E402
+import spot_pod as P                                # noqa: E402
+
+LR = float(os.environ.get("SPOT_LR", "0.05"))
+A0 = float(os.environ.get("SPOT_A0", "1.0"))
+PARTS = int(os.environ.get("SPOT_PARTS", "3"))
+T = int(os.environ.get("SPOT_T", "16"))
+BATCH = int(os.environ.get("SPOT_BATCH", "16384"))
+HIDDEN = int(os.environ.get("SPOT_HIDDEN", "0"))
+WHIDDEN = int(os.environ.get("SPOT_WHIDDEN", "1"))
+HLR = float(os.environ.get("SPOT_HLR", "0.002"))
+PASSES = int(os.environ.get("SPOT_PASSES", "1"))
+WARM = int(os.environ.get("SPOT_WARM", "2000000"))
+CHUNK = int(os.environ.get("SPOT_CHUNK", "1000000"))
+
+
+def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
+    n = len(train)
+    dev = FA.device()
+    threads = FA.use_cores()
+    sync = (lambda: torch.cuda.synchronize()) if dev.type == "cuda" else (lambda: None)
+    wid = {w: i for i, w in enumerate(words)}
+    is_end_w = np.zeros(len(words), dtype=bool)
+    for p in (".", "?", "!"):
+        is_end_w[wid[p]] = True
+    train = np.asarray(train, dtype=np.int32)
+    t0 = time.time()
+    sym = torch.from_numpy(train).to(dev)
+    counts = np.bincount(train, minlength=len(words))
+    w = FA.Words(sym)
+    co = KF.Company(sym, counts, words, seed=int(os.environ.get("FAST_SEED", "0")))
+    sent = torch.from_numpy(S.sentence_starts(train, is_end_w, starts)).to(dev)
+    sync()
+    t_shared = time.time() - t0
+    say("exact words counted and neighbours gathered: %.1f s" % t_shared)
+    W = w.table()
+    t_table = time.time() - t0 - t_shared
+    res = {"tag": tag, "words": n, "counters": Cs, "step": step, "cores": threads, "device": str(dev), "lr": LR, "a0": A0,
+           "parts": PARTS, "T": T, "batch": BATCH, "hidden": HIDDEN, "word_hidden": WHIDDEN, "hidden_lr": HLR, "passes": PASSES,
+           "seconds_shared": t_shared, "seconds_word_table_to_host": t_table, "per": {}}
+    base_e, mine_e, base_h, mine_h = [], [], [], []
+    for C in Cs:
+        t1 = time.time()
+        kind, end, _ = co.learn(C, threads, log=lambda *a: None)
+        tk = torch.from_numpy(kind.astype(np.int32)).to(dev)
+        CC = int(kind.max()) + 1
+        is_end = FA.ends(kind, words, CC)
+        is_end_t = torch.from_numpy(is_end).to(dev)
+        g = w.sums(tk)
+        ks = tk[sym.long()]
+        K = FA.Kinds(ks, is_end_t, 2 * CC)
+        sync()
+        t_count = time.time() - t1
+        t2 = time.time()
+        m = FA.counter(words, counts, kind, W, g.table(), K.table(), is_end, end)
+        del g
+        sp = S.Spotter(m, T=T, a0=A0, parts=3, bits=8, kbits=8)          # its own weight tables are not used: the weights live on the card
+        ks_np = m.kind[train].astype(np.int32)
+        t_host = time.time() - t2
+        t3 = time.time()
+        q = queue.Queue(maxsize=8)
+
+        def feeder():                               # the counter's shares for the word part, a chunk of words at a time, on the cores
+            for ps in range(PASSES):
+                lo = 1 + (ps % step)
+                total = len(range(lo, n, step))
+                cuts = np.linspace(0, total, max(1, total // CHUNK) + 1).astype(np.int64)
+                for c in range(len(cuts) - 1):
+                    a, b = lo + int(cuts[c]) * step, lo + int(cuts[c + 1]) * step
+                    q.put((a, min(b, n), sp.word_bases(train, a, min(b, n), step, True, threads=max(1, threads - 1), ks=ks_np)))
+            q.put(None)
+
+        th = threading.Thread(target=feeder)
+        th.start()
+        lay = SC.Lay(K, ks, is_end_t, CC)
+        del K
+        slot_t = torch.from_numpy(sp.slot.astype(np.int64)).to(dev)
+        sync()
+        t_lay = time.time() - t3
+        net = wh = None
+        tot = np.zeros(5)
+        waited = 0.0
+        while True:
+            tw = time.time()
+            item = q.get()
+            waited += time.time() - tw
+            if item is None:
+                break
+            a, b, bases = item
+            places = torch.arange(a, b, step, device=dev)
+            net, wh, st = SC.learn_both(lay, sym, sent, places, bases, slot_t, net=net, wh=wh, hidden=HIDDEN, T=T, lr=LR, lr2=HLR, a0=A0,
+                                        batch=BATCH, kind_part=bool(PARTS & 2), word_hidden=bool(WHIDDEN))
+            tot += np.array([st[0], st[0] * st[1], st[0] * st[2], st[0] * st[3], st[0] * st[4]])
+        th.join()
+        sync()
+        t_spot = time.time() - t3
+        del lay, ks, tk
+        if not score:
+            del net, wh
+            if dev.type == "cuda":
+                torch.cuda.empty_cache()
+            continue
+        net_h = net.to_host() if net is not None else None
+        wh_h = wh.to_host()
+        del net, wh
+        if dev.type == "cuda":
+            torch.cuda.empty_cache()
+        nw = tot[0]
+        say("%d kinds: sorted and counted in %.1f s | tables to the host %.1f s | laid out %.1f s, both parts learned from %d words in %.1f s (the card waited %.1f s for the cores) | kind %.4f to %.4f bits, word inside its kind %.4f to %.4f" % (
+            CC, t_count, t_host, t_lay, nw, t_spot, waited, tot[1] / nw, tot[2] / nw, tot[3] / nw, tot[4] / nw))
+        t5 = time.time()
+
+        def kinds_fn(s_, sent_):
+            if PARTS & 2:
+                return SC.kinds_deep(net_h, sp, s_, sent_)
+            parts = np.empty((len(s_) - 1, 2))
+            m.score_ids(np.asarray(s_, dtype=np.int32), parts)
+            return parts[:, 0]
+
+        def within_fn(s_, sent_, bases=None):
+            return SC.within_deep(net_h, wh_h, sp, s_, sent_, bases)
+
+        sp.kinds = kinds_fn
+        sp.within = within_fn
+        hs = FA.held_spans(len(held))
+        hb = FA.score_all(m, held, hs)[1:]
+        hm = sp.held_logs(held)
+        names, sizes, eb, em = SC.exam_logs(sp, half, kinds_fn, within_fn=within_fn)
+        base_e.append(eb); mine_e.append(em); base_h.append(hb); mine_h.append(hm)
+        r0, r1 = P.right([eb], names, sizes), P.right([em], names, sizes)
+        t0g, t1g = P.right(base_e, names, sizes), P.right(mine_e, names, sizes)
+        say("   alone: open half %.2f, with the spotter %.2f | held-out %.4f, with the spotter %.4f bits per word | scored in %.0f s" % (
+            100 * r0["MEAN"], 100 * r1["MEAN"], -hb.mean(), -hm.mean(), time.time() - t5))
+        say("   counters so far together: open half %.2f, with the spotter %.2f | held-out %.4f, %.4f" % (
+            100 * t0g["MEAN"], 100 * t1g["MEAN"], -P.mixed(base_h).mean(), -P.mixed(mine_h).mean()))
+        res["per"][str(C)] = {"kinds": CC, "seconds_count": t_count, "seconds_tables_to_host": t_host, "seconds_layout": t_lay, "seconds_spotter": t_spot,
+                              "seconds_card_waited": waited, "words_learned_from": int(nw), "kind_bits": [tot[1] / nw, tot[2] / nw], "word_bits": [tot[3] / nw, tot[4] / nw],
+                              "alone": [100 * r0["MEAN"], 100 * r1["MEAN"]], "together": [100 * t0g["MEAN"], 100 * t1g["MEAN"]],
+                              "held_alone": [float(-hb.mean()), float(-hm.mean())],
+                              "held_together": [float(-P.mixed(base_h).mean()), float(-P.mixed(mine_h).mean())],
+                              "families_together": {f: [100 * t0g[f], 100 * t1g[f]] for f in names}}
+        clock = t_shared + t_table + sum(v["seconds_count"] + v["seconds_tables_to_host"] + v["seconds_spotter"] for v in res["per"].values())
+        res["per"][str(C)]["clock_so_far"] = clock
+        say("   on the race clock so far: %.1f s (%.2f minutes)" % (clock, clock / 60))
+        pickle.dump({"names": names, "sizes": sizes, "exam_base": eb, "exam_spot": em, "held_base": hb, "held_spot": hm},
+                    open(os.path.join(HERE, "runs", "spot_race2_%s_%d.pkl" % (tag, C)), "wb"))
+        json.dump(res, open(os.path.join(HERE, "runs", "spot_race2_%s.json" % tag), "w"), indent=1)
+        del sp, m, net_h, wh_h
+    if score:
+        last = res["per"][str(Cs[-1])]
+        say("ALL: %d counters together, open half %.2f without and %.2f with the spotter | %.2f minutes on the race clock" % (
+            len(Cs), last["together"][0], last["together"][1], last["clock_so_far"] / 60))
+        res["minutes"] = last["clock_so_far"] / 60
+        json.dump(res, open(os.path.join(HERE, "runs", "spot_race2_%s.json" % tag), "w"), indent=1)
+    del w, co, sym, sent
+    if dev.type == "cuda":
+        torch.cuda.empty_cache()
+
+
+def main():
+    words_n = int(sys.argv[1])
+    Cs = [int(x) for x in sys.argv[2].split(",")]
+    step = int(sys.argv[3]) if len(sys.argv) > 3 else 4
+    tag = sys.argv[4] if len(sys.argv) > 4 else "run"
+    half = sys.argv[5] if len(sys.argv) > 5 else "dev"
+    say = lambda *a: print(time.strftime("%H:%M:%S"), *a, flush=True)      # noqa: E731
+    fsym, starts, words = D.full_stream()
+    train, held = D.split(fsym, starts, words_n)
+    dev = FA.device()
+    say("%d words, counters with %s kinds, spotter on every %s word (parts %d, %d top words, batches of %d, %d hidden units%s, %d pass%s), on %s and %d cores" % (
+        len(train), Cs, "" if step == 1 else "%dth" % step, PARTS, T, BATCH, HIDDEN, "" if WHIDDEN or not HIDDEN else " for the kind part only",
+        PASSES, "" if PASSES == 1 else "es", torch.cuda.get_device_name(0) if dev.type == "cuda" else "the processor", FA.use_cores()))
+    if WARM and WARM < len(train):
+        t0 = time.time()
+        go(train[:WARM], held[:2000], starts[starts < WARM], words, [100], step, tag + "_warm", half, lambda *a: None, score=False)
+        say("first go on %d words, not timed (compiling): %.0f s" % (WARM, time.time() - t0))
+    go(train, held, starts, words, Cs, step, tag, half, say)
+
+
+if __name__ == "__main__":
+    main()

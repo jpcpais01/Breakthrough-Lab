@@ -451,6 +451,46 @@ def run_kinds(keys, cnt, tot, n1, n2, n3, nk, X, off, gran, gmap, lens, C, sym, 
                         row[c] -= lr * g[c] / math.sqrt(a + 1e-12)
 
 
+@njit(cache=True, nogil=True)
+def word_base(wk, wc, wt, w1, w2, w3, wnk, gkeys, gsum, g1, g2, g3, usum, sym, ks, V, tshare,
+              top, ntop, slot, start, end, step, loo, PW, PM, MINE, j):
+    """What the word part starts from, without its weights, for positions start, start+step, ... < end,
+    written from row j on: the counter's share of each of the kind's top words (PW), of the whole kind
+    (PM) and of the word that is there (MINE). loo as in run. This is all of the word part that needs
+    the counter's tables; the weights can then be learned elsewhere (spot_card.py)."""
+    T = top.shape[1]
+    pw = np.zeros(T)
+    one = np.zeros(1)
+    onec = np.zeros(1, dtype=np.int32)
+    cold = np.zeros(ORDER + 1, dtype=np.int64)
+    aff = np.zeros(ORDER + 1, dtype=np.bool_)
+    for i in range(start, end, step):
+        k = ks[i]
+        w = sym[i]
+        nc = ntop[k]
+        wtrue = -1
+        if loo:
+            loo_chain(wk, wc, sym, i, 0, cold, aff)
+            wtrue = w
+            pm = kind_mass_loo(wk, wc, wt, w1, w2, w3, wnk, gkeys, gsum, g1, g2, g3, usum, sym, i, 0, k, tshare[k], cold, aff)
+        else:
+            pm = F.kind_mass(wk, wc, wt, w1, w2, w3, wnk, gkeys, gsum, g1, g2, g3, usum, sym, i, 0, k, tshare[k])
+        top_probs(wk, wc, wt, w1, w2, w3, wnk, sym, i, 0, top[k], nc, V, pw, wtrue, cold, aff)
+        for t in range(nc):
+            PW[j, t] = pw[t]
+        for t in range(nc, T):
+            PW[j, t] = 0.0
+        PM[j] = pm
+        y = slot[w] if w < slot.shape[0] else -1
+        if y >= 0:
+            MINE[j] = pw[y]
+        else:
+            onec[0] = w
+            top_probs(wk, wc, wt, w1, w2, w3, wnk, sym, i, 0, onec, 1, V, one, wtrue, cold, aff)
+            MINE[j] = one[0]
+        j += 1
+
+
 # ---------------------------------------------------------------- the chain's guess for all kinds, fast
 # kinds_all asks the chain's table 2,000 times per word. The same numbers come much faster from the
 # counts laid out for it once: every kind after nothing, after one kind and after two kinds as plain
@@ -826,6 +866,28 @@ class Spotter:
         s = np.sum(stats, axis=0) + 1e-9
         q = np.sum(kstats, axis=0) + 1e-9
         return int(max(s[0], q[0])), s[1] / s[0], s[2] / s[0], q[1] / q[0], q[2] / q[0]
+
+    def word_bases(self, sym, start, end, step, loo, threads=4, ks=None):
+        """word_base for the positions start, start+step, ... < end of sym, on several cores.
+        Returns (PW [n, T], PM [n], MINE [n]) as float32. ks: the kinds of sym, if at hand."""
+        sym = np.asarray(sym, dtype=np.int32)
+        if ks is None:
+            ks = self.m.kind[sym].astype(np.int32)
+        n = len(range(start, end, step))
+        PW = np.zeros((n, self.top.shape[1]), dtype=np.float32)
+        PM = np.zeros(n, dtype=np.float32)
+        MINE = np.zeros(n, dtype=np.float32)
+        cuts = np.linspace(0, n, threads + 1).astype(np.int64)
+        m = self.m
+
+        def work(q):
+            a, b = int(cuts[q]), int(cuts[q + 1])
+            if b > a:
+                word_base(*m.W.t(), *m.G(), sym, ks, m.V, m.tshare, self.top, self.ntop, self.slot,
+                          start + a * step, start + b * step, step, loo, PW, PM, MINE, a)
+        with ThreadPoolExecutor(threads) as ex:
+            list(ex.map(work, range(threads)))
+        return PW, PM, MINE
 
     def kinds(self, sym, sent):
         """log2 P(kind | sentence so far) for sym[1:]."""
