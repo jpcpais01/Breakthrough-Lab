@@ -2258,7 +2258,7 @@ family identical). 100M words, 128 hidden units on the kind part unless said.
   more inside 17.03 minutes would meet the mark on one run. The run for the mark is designed
   from B and C: text counted, words read, passes.
 
-**The spotter can read a text of any length, also text that was not counted (01:17 UTC).**
+**The spotter can read a text of any length, also text that was not counted (01:16 UTC).**
 The card's layout for the kind part kept arrays as long as the text read (the item one and
 two back, where the contexts of 3 and 4 kinds are in the lists, the word's own counts: 32
 bytes a word, and the text and the sentence starts as 64-bit numbers on top). Reading all
@@ -2274,3 +2274,21 @@ order. The sentence starts are a short list and a search (`Starts`), the text st
   digit on 3M words (56.76 and 57.26, 8.1403 and 8.0732 bits).
 A context that was never counted is simply not there, so the same layout serves text beyond
 the counted text; the script does not offer that yet.
+
+**One counter instead of two (line written 01:22 UTC, before the runs; added to step 5 as
+part D).** Read off step 4: the counter with 199 kinds scored with its own spotter 64.76
+(40M words read) and 64.96 (100M words read) alone, against 64.71 and 65.29 for the pair,
+and its spotter reads 100M words in 172 s (the 399-kind one in 222 s). Alone it would have
+needed about 1.8 and 3.4 minutes. So the second counter buys +0.3 for 4 minutes, and the
+same minutes spent on reading buy more if the trend of step 4 holds (about +0.6 for twice
+the words read). The transformer reads 26M words a minute; one spotter on 199 kinds reads
+35M a minute on top of what the counter knows.
+- `a40g0`, the 4-minute design: one counter (200 kinds, sorting `s4`), every 5th word, six
+  passes (every word once and a fifth of them again, 120M words read). Expected 64.9 to 65.1
+  at about 3.95 minutes. **The better 4-minute design if 64.9 or more inside 4.27 minutes**
+  (the pair on the same sorting: 64.71); then it is run three times with fresh sortings.
+- `a40g1`, the 17-minute mark at 100M words: the same counter, every word, five passes
+  (500M words read, about 14.9 minutes). The passes after the first read the same words
+  again, which has not been measured on the pod (a40c1's two passes were over different
+  words). If reading again counted like new words it would give about 66.3; I expect less:
+  65.6 to 66.2. **66.2 or more inside 17.03 minutes meets the mark on one run.**
