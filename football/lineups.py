@@ -48,14 +48,43 @@ class AsOf:
         return r[1][i] if i >= 0 else default
 
 
-def build(verbose=True):
+class Roll:
+    """Per player: goals + assists and minutes inside a window that ends the day before a match."""
+
+    def __init__(self, ap):
+        self.d = {}
+        ap = ap.dropna(subset=["day"]).sort_values(["player_id", "day"])
+        ga = (ap["goals"].fillna(0) + ap["assists"].fillna(0)).to_numpy(dtype=float)
+        mn = ap["minutes_played"].fillna(0).to_numpy(dtype=float)
+        pid, day = ap["player_id"].to_numpy(), ap["day"].to_numpy()
+        cut = np.flatnonzero(np.diff(pid)) + 1
+        for a, b in zip(np.r_[0, cut], np.r_[cut, len(pid)]):
+            self.d[pid[a]] = (day[a:b].tolist(), np.r_[0.0, np.cumsum(ga[a:b])], np.r_[0.0, np.cumsum(mn[a:b])])
+
+    def get(self, p, day, window):
+        """(goals + assists, minutes) in [day - window, day)."""
+        r = self.d.get(p)
+        if r is None:
+            return 0.0, 0.0
+        hi = bisect.bisect_left(r[0], day)
+        lo = bisect.bisect_left(r[0], day - window)
+        return r[1][hi] - r[1][lo], r[2][hi] - r[2][lo]
+
+
+def build(verbose=True, v2=False):
+    """v2=True adds position-split values, star power and player form (goals, assists, minutes) and
+    writes lineup_features_v2.parquet; the registered round used v2=False."""
     tm = os.path.join(DATA, "tm")
     rd = lambda name, cols=None: pd.read_csv(os.path.join(tm, name + ".csv.gz"), usecols=cols, low_memory=False)
     games = rd("games")
     games["day"] = _day(games["date"])
     games = games.dropna(subset=["day", "home_club_id", "away_club_id"])
     lu = rd("game_lineups", ["game_id", "club_id", "player_id", "type", "position"])
-    ap = rd("appearances", ["game_id", "player_id", "player_club_id", "minutes_played"])
+    ap = rd("appearances", ["game_id", "player_id", "player_club_id", "minutes_played", "date", "goals", "assists"])
+    roll = None
+    if v2:
+        ap["day"] = _day(ap["date"])
+        roll = Roll(ap)
     val = rd("player_valuations", ["player_id", "date", "market_value_in_eur"])
     val["day"] = _day(val["date"])
     pl = rd("players", ["player_id", "date_of_birth", "position"])
@@ -175,6 +204,26 @@ def build(verbose=True):
                         tot_sv = sum(sv[p] for p in squad)
                         r["inj_n"] = float(len(hurt))
                         r["inj_val_share"] = sum(sv[p] for p in hurt) / tot_sv
+                if v2:
+                    by_pos = [NO_VALUE / 10] * 4
+                    for p in S:
+                        by_pos[pos_of.get(p, 2)] += v[p]
+                    for name, x in zip(("gk", "def", "mid", "att"), by_pos):
+                        r["xi_val_" + name] = np.log(x)
+                    r["xi_top3_val"] = np.log(sum(sorted((v[p] for p in S), reverse=True)[:3]))
+                    ga, mn365, mn30 = 0.0, 0.0, 0.0
+                    for p in S:
+                        g_, m_ = roll.get(p, day, 365)
+                        ga += g_ / max(m_, 900.0) * 90.0           # per 90, shrunk for players with few minutes
+                        mn365 += m_
+                        mn30 += roll.get(p, day, 30)[1]
+                    r["xi_ga90"], r["xi_min365"], r["xi_min30"] = ga, mn365 / len(S) / 90.0, mn30 / len(S) / 90.0
+                    if len(win) >= 3 and len(reg) == 11:
+                        miss_ga = 0.0
+                        for p in miss:
+                            g_, m_ = roll.get(p, day, 365)
+                            miss_ga += g_ / max(m_, 900.0) * 90.0
+                        r["miss_ga90"] = miss_ga
                 ages = [(day - birth[p]) / 365.25 for p in S if birth.get(p) == birth.get(p) and birth.get(p) is not None]
                 r["xi_age"] = float(np.mean(ages)) if ages else np.nan
                 r["n_changes"] = float(len(Sset - prev_xi)) if prev_xi is not None else np.nan
@@ -220,9 +269,18 @@ def build(verbose=True):
         part.columns = ["lu_%s_%s" % (c, side) for c in feat_cols]
         out = pd.concat([out, part], axis=1)
     for c in ("xi_val", "xi_val_meanlog", "bench_val", "xi_vs_reg", "xi_vs_best", "squad18_val", "miss_val_share",
-              "absent_val_share", "n_reg_missing", "rest_all", "xi_share", "inj_val_share"):
+              "absent_val_share", "n_reg_missing", "rest_all", "xi_share", "inj_val_share",
+              "xi_top3_val", "xi_ga90", "xi_min30", "miss_ga90"):
         if "lu_%s_h" % c in out:
             out["lu_%s_d" % c] = out["lu_%s_h" % c] - out["lu_%s_a" % c]
+    if v2:
+        # attack against the other side's defence and goalkeeper, in value terms
+        out["lu_att_vs_def_h"] = out["lu_xi_val_att_h"] - out["lu_xi_val_def_a"]
+        out["lu_att_vs_def_a"] = out["lu_xi_val_att_a"] - out["lu_xi_val_def_h"]
+        out.to_parquet(os.path.join(DATA, "lineup_features_v2.parquet"), index=False)
+        if verbose:
+            print("lineup features v2: %d matches, %d columns" % (len(out), out.shape[1] - 1), flush=True)
+        return out
     out.to_parquet(os.path.join(DATA, "lineup_features.parquet"), index=False)
 
     # ---- player arrays for the neural net: index 0 = no player, 1 = rare player
@@ -251,4 +309,4 @@ def build(verbose=True):
 
 
 if __name__ == "__main__":
-    build()
+    build(v2="--v2" in sys.argv)

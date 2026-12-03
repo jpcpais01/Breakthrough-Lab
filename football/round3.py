@@ -121,18 +121,28 @@ def train_net(arrs, tr, va, y, n_div, epochs, seed, kind, n_players, log=None):
     sc = Scaler(arrs["tab"][tr])
     T = lambda idx: torch.from_numpy(sc(arrs["tab"][idx]))
     full = kind == "full"
+    # a player gets his own vector only if he started at least 20 of the TRAINING matches; everyone
+    # else (including players who first appear in the season being predicted) shares vector 1
+    remap = np.arange(max(n_players, 2))
+    if full:
+        cnt = np.bincount(arrs["ids"][tr].ravel(), minlength=len(remap))
+        remap = np.where(cnt >= 20, remap, 1)
+        remap[0] = 0
     net = Net(T(tr[:2]).shape[1], n_div, arrs["seq"].shape[-1] if full else 0, n_players if full else 0)
     opt = torch.optim.AdamW(net.parameters(), lr=2e-3, weight_decay=1e-3)
     steps = epochs * (len(tr) // 256 + 1)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=2e-3, total_steps=steps)
     lossf = nn.CrossEntropyLoss()
 
+    # every array becomes one tensor up front; a batch is then a plain index
+    full_t = {"tab": torch.from_numpy(sc(arrs["tab"])), "div": torch.from_numpy(arrs["div"])}
+    if full:
+        full_t.update(seq=torch.from_numpy(arrs["seq"]), ids=torch.from_numpy(remap[arrs["ids"]]).long(),
+                      num=torch.from_numpy(arrs["num"]), pos=torch.from_numpy(arrs["pos"]).long())
+
     def batch(idx):
-        b = {"tab": T(idx), "div": torch.from_numpy(arrs["div"][idx])}
-        if full:
-            b.update(seq=torch.from_numpy(arrs["seq"][idx]), ids=torch.from_numpy(arrs["ids"][idx]).long(),
-                     num=torch.from_numpy(arrs["num"][idx]), pos=torch.from_numpy(arrs["pos"][idx]).long())
-        return b
+        i = torch.from_numpy(np.asarray(idx))
+        return {k: v[i] for k, v in full_t.items()}
 
     def predict(idx):
         net.eval()

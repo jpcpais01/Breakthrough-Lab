@@ -1,0 +1,12 @@
+{
+ "pure": "r2_gbm_lineups",
+ "devig": "power",
+ "valid_ll": {
+  "r1_elo": 0.9590953577939545,
+  "r1_dixon_coles": 0.9597590055438261,
+  "r2_gbm_pure": 0.9518238313843399,
+  "r2_gbm_lineups": 0.9465025090550092,
+  "blend_pure_no_lineups": 0.9527540802497905,
+  "blend_pure_all": 0.9481161561501829
+ }
+}
