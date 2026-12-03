@@ -2204,3 +2204,56 @@ numbers.**
 If the card still runs out at 300M words, the run is repeated at 200M and the log says so.
 The pod script now writes the most the card held in each stage (`card_gb_by_stage`) and the
 host's peak, so that a run that does not fit says where.
+
+**Pod, step 4, result (runs 00:26 to 01:00 UTC; written 01:06).** Four settings on the same
+two counters (sorting kept as `s4`; without the spotter 62.27 together in all four, every
+family identical). 100M words, 128 hidden units on the kind part unless said.
+
+| run | spotter reads | race clock | with the spotter | against c0 | held-out bits |
+|---|---|---|---|---|---|
+| a40c0 | every 4th word, one pass (25M) | 2.65 min | 64.04 | | 7.8133 |
+| a40c1 | every 5th word, two passes (40M) | 3.77 min | **64.71** | +0.67 | 7.7701 |
+| a40c2 | every 4th word, 512 hidden units | 3.26 min | 63.96 | -0.08 | 7.7910 |
+| a40c3 | every word, one pass (100M) | 7.55 min | **65.29** | +1.25 | 7.7072 |
+
+- **By the line: two passes are the better use of the 100 seconds** (+0.67, line 0.3, inside
+  4.27 minutes). Expected +0.3 to +0.6 at 3.6 minutes: a little better and a little slower.
+- **512 hidden units do not pay** (expected +0.1 to +0.4): fewer bits on held-out text
+  (7.7910 against 7.8133) and nothing on the exam, 37 seconds slower. The exam's points come
+  from reading more words, not from a wider layer.
+- **Every word read: 65.29 at 7.55 minutes** (expected +0.6 to +1.2 at about 8 minutes).
+  Against the transformer at the same minutes (64.49 at 8) that is 0.8 ahead; against its
+  17-minute score (66.19) 0.90 short with 9.5 minutes unused.
+- Words read against score on these counters: 25M 64.04, 40M 64.71, 100M 65.29.
+- The clock's own noise: the same tables took 9.0 to 12.0 s to reach the host, shared
+  counting 6.9 to 8.1 s. About 4 s, against a40c1's 30 s of margin.
+- Family by family against the 17-minute transformer, a40c3: behind on families worth 3.94
+  points of the mean, ahead on families worth 3.04. Furthest behind: ellipsis_n_bar_2
+  (58.8 against 79.8), coordinate_structure_constraint_object_extraction (38.2 / 56.4),
+  npi_present_2 (47.8 / 64.6), determiner_noun_agreement_with_adjective_1 (73.8 / 86.2),
+  npi_present_1 (40.8 / 52.8), anaphor_gender_agreement (57.6 / 69.2). The same families as
+  before: far words.
+- One run each. 64.71 is above the transformer's 64.28 at 4.27 minutes, but by the rule set
+  before step 4 "ahead" is said only on the mean of three fresh runs.
+
+**Pod, step 5 (sent 01:05 UTC), three parts, lines as already written.**
+- **A, the 4-minute mark.** First a40c0 again on the code as it is now (`a40c0r`: the tables
+  go to the host differently and the layout is made from the counts, so the counters must
+  again score 62.27 with every family the same; it also shows how much the spotter alone
+  moves between two runs on identical counters). Then a40c1's setting three times with
+  fresh sortings (`a40f1` to `a40f3`, seeds 1 to 3, everything on the clock). Line of 00:21:
+  met if the mean is 64.3 or more and every run is inside 4.27 minutes; "ahead" at 64.8 or
+  more. Expected: mean 64.5 to 64.7 (62.27 was a usual score for the two counters, they
+  have run from 61.53 to 62.63): met, not ahead.
+- **B, more text.** Line of 00:42. One change to what was written there: the sorting into
+  kinds and the spotter's reading use the first 99M words (not 100M), because the kept
+  sorting is named by the words it was made from and the 100M-word run holds 99,999,995
+  words; with 99M both runs load the same file. Runs: `a40d100` (first 100M words of the
+  300M-word stream), `a40d300` (all 300M in 4 heaps, runs seen once left out; 200M if the
+  card or the host runs out), `a40d100f` (100M with runs left out: the cost of forgetting
+  by itself).
+- **C, the 17-minute mark at 100M words:** every word read twice on the `s4` counters
+  (`a40e`). Expected 65.6 to 65.9 at about 14 minutes (words read against score above: about
+  +0.6 per doubling), so **not expected to reach 66.19 from 100M words alone**. 66.2 or
+  more inside 17.03 minutes would meet the mark on one run. The run for the mark is designed
+  from B and C: text counted, words read, passes.
