@@ -38,14 +38,14 @@ class Lay:
     plain arrays after 0, 1 and 2 kinds, and after 3 and 4 kinds the list of the kinds that did follow
     (as spot.Lists; here made on the device from fast.Kinds)."""
 
+    lazy = False
+
     def __init__(self, K, ks, is_end, C, real=torch.float32):
         dev = ks.device
         self.C, self.N, self.real, self.dev = C, len(ks), real, dev
         none = 2 * C
         v = FA.Views(ks, is_end, none, K.salt)
         self.ks = v.ks
-        self.nk = K.nk
-        self.d = [tuple(float(x) for x in kn._discounts(K.nk, lev + 1)) for lev in range(5)]
         pos = torch.arange(self.N, device=dev)
         cc = torch.full_like(pos, C)
         a1 = torch.where(pos - 1 >= v.floor, v.ks[(pos - 1).clamp(min=0)], cc)      # the item one back; C = no word there
@@ -53,6 +53,41 @@ class Lay:
         self.a1 = a1.int()
         self.j2 = (a2 * (C + 1) + a1).int()
         del a1, a2, cc
+        stats = self.plain(K)
+        self.far = []
+        for lev in (3, 4):
+            ck = v.view(lev, pos)
+            uk, inv = torch.unique(ck, return_inverse=True)
+            del ck
+            st = stats(lev, uk)
+            # the kinds that followed each of these contexts anywhere in the counted text (ks may be
+            # only the first part of it): from the counts themselves, not from the words laid out here
+            gck, gk, gc = K.far[lev]
+            j, ok = FA.look(uk, gck)
+            key, order = torch.sort(j[ok] * C + gk[ok])
+            fc = gc[ok][order]
+            del j, ok, order
+            u = torch.div(key, C, rounding_mode="floor")
+            fk = key - u * C
+            pinv = torch.searchsorted(key, inv * C + v.ks)
+            off = torch.zeros(len(uk) + 1, dtype=torch.int64, device=dev)
+            off[1:] = torch.cumsum(torch.bincount(u, minlength=len(uk)), 0)
+            self.far.append((inv.int(), off, fk.int(), fc, st, fc[pinv]))
+            del uk, inv, pinv, u, key
+        self.followers = [len(f[2]) for f in self.far]
+
+    def where(self, idx):
+        """For the words idx: their kinds, the items one and two back, where their contexts of 3 and 4
+        kinds are among the lists, and how often their own runs of 4 and 5 kinds were counted."""
+        return (self.ks[idx], self.a1[idx].long(), self.j2[idx].long(),
+                [self.far[0][0][idx].long(), self.far[1][0][idx].long()], [self.far[0][5][idx], self.far[1][5][idx]])
+
+    def plain(self, K):
+        """The arrays after 0, 1 and 2 kinds, and the discounts. Returns the look-up of a context's totals."""
+        C, real, dev = self.C, self.real, self.dev
+        none = 2 * C
+        self.nk = K.nk
+        self.d = [tuple(float(x) for x in kn._discounts(K.nk, lev + 1)) for lev in range(5)]
         kk = torch.arange(C, device=dev)
         items = torch.cat([kk, torch.tensor([none], device=dev)])
         s64 = FA.s64
@@ -81,27 +116,7 @@ class Lay:
         dead = (self.s2[:, 0] == 0)
         self.c2[dead] = 0
         del h1, ha, h2, dead
-        self.far = []
-        for lev in (3, 4):
-            ck = v.view(lev, pos)
-            uk, inv = torch.unique(ck, return_inverse=True)
-            del ck
-            st = stats(lev, uk)
-            # the kinds that followed each of these contexts anywhere in the counted text (ks may be
-            # only the first part of it): from the counts themselves, not from the words laid out here
-            gck, gk, gc = K.far[lev]
-            j, ok = FA.look(uk, gck)
-            key, order = torch.sort(j[ok] * C + gk[ok])
-            fc = gc[ok][order]
-            del j, ok, order
-            u = torch.div(key, C, rounding_mode="floor")
-            fk = key - u * C
-            pinv = torch.searchsorted(key, inv * C + v.ks)
-            off = torch.zeros(len(uk) + 1, dtype=torch.int64, device=dev)
-            off[1:] = torch.cumsum(torch.bincount(u, minlength=len(uk)), 0)
-            self.far.append((inv.int(), off, fk.int(), fc, st, fc[pinv]))
-            del uk, inv, pinv, u, key
-        self.followers = [len(f[2]) for f in self.far]
+        return stats
 
     def base(self, idx, loo=True):
         """The chain's guess for every kind at the words idx (spot.kinds_all_fast, a batch at once).
@@ -109,11 +124,8 @@ class Lay:
         C, real = self.C, self.real
         B = len(idx)
         ar = torch.arange(B, device=self.dev)
-        k = self.ks[idx]
-        a1 = self.a1[idx].long()
-        j2 = self.j2[idx].long()
-        u = [self.far[0][0][idx].long(), self.far[1][0][idx].long()]
-        cold = [self.c0[k], self.c1[a1, k], self.c2[j2, k], self.far[0][5][idx], self.far[1][5][idx]]
+        k, a1, j2, u, own = self.where(idx)
+        cold = [self.c0[k], self.c1[a1, k], self.c2[j2, k], own[0], own[1]]
         aff = [None] * 5
         a = torch.ones(B, dtype=torch.bool, device=self.dev)
         for lev in range(4, -1, -1):
@@ -150,7 +162,7 @@ class Lay:
                                    torch.where(c == 2, torch.full_like(c, d2), torch.full_like(c, d3))))
                 new = ((c - disc).clamp(min=0) + gamma.reshape(-1, 1) * out) / tt.reshape(-1, 1)
             else:
-                _, off, fk, fc, _, _ = self.far[lev - 3]
+                off, fk, fc = self.far[lev - 3][1:4]
                 uu = u[lev - 3]
                 new = out * (gamma / tt).reshape(-1, 1)
                 lo = off[uu]
@@ -158,7 +170,7 @@ class Lay:
                 b = torch.repeat_interleave(ar, n)
                 first = torch.cumsum(n, 0) - n
                 j = lo[b] + torch.arange(len(b), device=self.dev) - first[b]
-                kf = fk[j].long()
+                kf = fk[j] - uu[b] * C if self.lazy else fk[j].long()      # lazy: the list holds context * C + kind
                 c = fc[j].to(real)
                 if loo:
                     c = c - (aff[lev][b] & (kf == k[b])).to(real)
@@ -167,6 +179,84 @@ class Lay:
                 new.index_put_((b, kf), (c - disc).clamp(min=0) / tt[b], accumulate=True)
             out = torch.where(alive.reshape(-1, 1), new, out)
         return out
+
+
+class Lay2(Lay):
+    """The same guesses as Lay with nothing kept per word of the text that is read: where a word's
+    contexts are among the counts is looked up when its batch comes (a search in the contexts in
+    order). So the text read can be of any length, and it need not be the counted text (loo=False
+    then: a context that was never counted is simply not there)."""
+    lazy = True
+
+    def __init__(self, K, is_end, C, real=torch.float32):
+        dev = is_end.device
+        self.C, self.real, self.dev = C, real, dev
+        self.none, self.salt, self.is_end = 2 * C, K.salt, is_end
+        self.plain(K)
+        self.far = []
+        for lev in (3, 4):
+            keys, tot, n1, n2, n3 = K.ctx[lev]      # the contexts in order (as key ^ SIGN)
+            nc = len(keys)
+            st = torch.zeros((nc + 1, 4), dtype=real, device=dev)      # row nc: a context that is not there
+            for q, x in enumerate((tot, n1, n2, n3)):
+                st[:nc, q] = x
+            gck, gk, gc = K.far[lev]
+            j, ok = FA.look(keys, gck ^ SIGN)
+            assert bool(ok.all())
+            cnt = torch.bincount(j, minlength=nc)
+            key, order = torch.sort(j * C + gk)
+            del j, ok
+            fc = gc[order]
+            del order
+            off = torch.zeros(nc + 2, dtype=torch.int64, device=dev)
+            off[1:nc + 1] = torch.cumsum(cnt, 0)
+            off[nc + 1] = off[nc]
+            self.far.append((keys, off, key, fc, st))
+        self.followers = [len(f[2]) for f in self.far]
+
+    def read(self, ks, piece=50_000_000):
+        """ks: the kind of every word of the text to be read, on the device."""
+        self.ks, self.N = ks, len(ks)
+        self.ends = torch.cat([self.is_end[ks[a:a + piece].long()].nonzero().squeeze(1) + a for a in range(0, len(ks), piece)])
+        if len(self.ends) == 0:                     # no sentence end in the text: everything back to its first word is in sight
+            self.ends = torch.zeros(1, dtype=torch.int64, device=ks.device)
+        return self
+
+    def where(self, idx):
+        C, ks = self.C, self.ks
+        k = ks[idx].long()
+        r = torch.searchsorted(self.ends, idx)      # sentence ends before each word; the last one is the farthest word in sight
+        lo = torch.where(r > 0, self.ends[(r - 1).clamp(min=0)], torch.zeros_like(idx))
+        back = [torch.where(idx - j >= lo, ks[(idx - j).clamp(min=0)].long(), torch.full_like(idx, -1)) for j in (1, 2, 3, 4)]
+        a1 = torch.where(back[0] >= 0, back[0], torch.full_like(idx, C))
+        a2 = torch.where(back[1] >= 0, back[1], torch.full_like(idx, C))
+        u, own = [], []
+        for lev in (3, 4):
+            h = torch.full_like(idx, FA.s64((lev + 1 + self.salt) * int(kn.M2)))
+            for j in range(lev, 0, -1):
+                h = FA.step(h, torch.where(back[j - 1] >= 0, back[j - 1], torch.full_like(idx, self.none)))
+            keys, _, key, fc, _ = self.far[lev - 3]
+            i, ok = FA.look(keys, FA.fix0(h) ^ SIGN)
+            uu = torch.where(ok, i, torch.full_like(i, len(keys)))
+            want = uu * C + k
+            q = torch.searchsorted(key, want).clamp_(max=len(key) - 1)
+            own.append(torch.where(ok & (key[q] == want), fc[q], torch.zeros_like(fc[q])))
+            u.append(uu)
+        return k, a1, a2 * (C + 1) + a1, u, own
+
+
+class Starts:
+    """Where the sentence of each word began, without an array as long as the text: the places
+    where sentences begin, in order, and a search. sent: spot.sentence_starts of the text."""
+
+    def __init__(self, sent, dev):
+        sent = np.asarray(sent)
+        new = np.ones(len(sent), dtype=bool)
+        new[1:] = sent[1:] != sent[:-1]
+        self.b = torch.from_numpy(sent[new].astype(np.int64)).to(dev)
+
+    def __getitem__(self, idx):
+        return self.b[torch.searchsorted(self.b, idx, right=True) - 1]
 
 
 def rows(sym, ks, sent, idx, mask, D=8, see=15, maxw=30000, k=None):
@@ -241,9 +331,9 @@ def rows2(sym, ks, sent, idx, masks, D=8, see=15, maxws=(30000,), kinds=(None,))
     xs.append(torch.zeros((B, D), dtype=torch.int64, device=dev)); vs.append(J == (s.reshape(-1, 1) - 1))
     typs += [1] * D; ds += list(range(1, D + 1)); isw.append(torch.zeros(D, dtype=torch.bool))
     if see & 1:
-        xs.append(ks[Jc]); vs.append(inside); typs += [2] * D; ds += list(range(1, D + 1)); isw.append(torch.zeros(D, dtype=torch.bool))
+        xs.append(ks[Jc].long()); vs.append(inside); typs += [2] * D; ds += list(range(1, D + 1)); isw.append(torch.zeros(D, dtype=torch.bool))
     if see & 2:
-        xs.append(sym[Jc]); vs.append(inside); typs += [3] * D; ds += list(range(1, D + 1)); isw.append(torch.ones(D, dtype=torch.bool))
+        xs.append(sym[Jc].long()); vs.append(inside); typs += [3] * D; ds += list(range(1, D + 1)); isw.append(torch.ones(D, dtype=torch.bool))
     back = torch.arange(1, S.MAXH + 1, device=dev).reshape(1, -1)
     Jh = idx.reshape(-1, 1) - back
     ok = Jh >= s.reshape(-1, 1)
@@ -251,7 +341,7 @@ def rows2(sym, ks, sent, idx, masks, D=8, see=15, maxws=(30000,), kinds=(None,))
     for bit, typ, src, word in ((4, 4, ks, False), (8, 5, sym, True)):
         if not see & bit:
             continue
-        x = torch.where(ok, src[Jhc], torch.full_like(Jh, -1))
+        x = torch.where(ok, src[Jhc].long(), torch.full_like(Jh, -1))
         x, _ = torch.sort(x, dim=1)
         first = torch.ones_like(x, dtype=torch.bool)
         first[:, 1:] = x[:, 1:] != x[:, :-1]
@@ -548,9 +638,7 @@ def learn_both(lay, sym, sent, places, bases, slot, net=None, wh=None, hidden=0,
         net = Net(C, max(hidden, 1), dev, a0=a0, lr2=lr2, linear=linear, real=real)
     if wh is None:
         wh = WordHead(C, T, dev, a0=a0, hidden=hidden if word_hidden else 0, lr2=lr2, real=real)
-    PW, PM, MINE = bases
-    sym = sym.long()
-    sent = sent.long()
+    PW, PM, MINE = bases                             # sym, lay.ks may be 32-bit and sent a Starts: nothing as long as the text is copied here
     st = torch.zeros(5, dtype=torch.float64, device=dev)
     nxt = 0
     while nxt < len(places):
@@ -560,8 +648,8 @@ def learn_both(lay, sym, sent, places, bases, slot, net=None, wh=None, hidden=0,
         size = min(batch, size * 2)
         B = len(idx)
         ar = torch.arange(B, device=dev)
-        k = lay.ks[idx]
-        wi = sym[idx]
+        k = lay.ks[idx].long()
+        wi = sym[idx].long()
         y = torch.where(wi < len(slot), slot[wi.clamp(max=len(slot) - 1)].long(), torch.full_like(wi, -1))
         pw = torch.from_numpy(PW[at:at + B]).to(dev)
         pm = torch.from_numpy(PM[at:at + B]).to(dev)

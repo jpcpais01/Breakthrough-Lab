@@ -2257,3 +2257,20 @@ family identical). 100M words, 128 hidden units on the kind part unless said.
   +0.6 per doubling), so **not expected to reach 66.19 from 100M words alone**. 66.2 or
   more inside 17.03 minutes would meet the mark on one run. The run for the mark is designed
   from B and C: text counted, words read, passes.
+
+**The spotter can read a text of any length, also text that was not counted (01:17 UTC).**
+The card's layout for the kind part kept arrays as long as the text read (the item one and
+two back, where the contexts of 3 and 4 kinds are in the lists, the word's own counts: 32
+bytes a word, and the text and the sentence starts as 64-bit numbers on top). Reading all
+of 300M words would not fit beside the counts. `spot_card.Lay2` keeps nothing per word:
+when a batch comes, the contexts of its words are hashed and searched in the contexts in
+order. The sentence starts are a short list and a search (`Starts`), the text stays 32-bit.
+- `tests/lay_same.py` (3M words, 100 kinds): the guess for every kind is identical to the
+  old layout at 73,170 places of the whole text and 65,755 of its first part, with and
+  without the sighting left out (largest gap 0). On held-out text, which the counter never
+  counted, it matches the host's scorer to 3.6e-15 bits. One pass of the joint learner with
+  each layout gives the same bits and the same weights.
+- The pod script with either layout (`SPOT_LAZY=0` is the old one): same scores to the last
+  digit on 3M words (56.76 and 57.26, 8.1403 and 8.0732 bits).
+A context that was never counted is simply not there, so the same layout serves text beyond
+the counted text; the script does not offer that yet.

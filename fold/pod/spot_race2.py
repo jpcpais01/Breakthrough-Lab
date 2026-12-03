@@ -21,6 +21,8 @@ and the word part from them as they come (spot_card.learn_both), with or without
                  later runs with the same name, so that two settings of the spotter are compared on the same counters;
                  the sorting's seconds, as measured when it was made, stay on the clock
     SPOT_LR      step of the rows' weights (default 0.05); SPOT_WLR a step of its own for the word part
+    SPOT_LAZY    1 (default) = the card keeps nothing per word read, so the spotter can read a text of any length;
+                 0 = the layout of the runs up to step 5 (same guesses, arrays as long as the text read)
 
 The clock (RACE.md): from putting the text on the card to the end of the last pass, counters one after
 another; it stops while a counter is scored. Results: runs/spot_race2_<name>.json and a .pkl per counter.
@@ -52,6 +54,7 @@ PIECE = int(os.environ.get("SPOT_PIECE", "100000000"))  # sightings sorted at a 
 SORT_FROM = int(os.environ.get("SPOT_SORT_FROM", "0"))  # the words are sorted into kinds by their neighbours in the first so many words (0 = all)
 READ = int(os.environ.get("SPOT_READ", "0"))            # the spotter learns from the first so many words (0 = all)
 KINDS = os.environ.get("SPOT_KINDS", "")      # a name: the sorting into kinds is kept under it and used again by later runs
+LAZY = os.environ.get("SPOT_LAZY", "1") == "1"  # the card keeps nothing per word read (spot_card.Lay2); 0 = the layout of the first runs
 PEAK = {}                                     # run name -> the most the card held in each stage, GB
 
 
@@ -81,8 +84,9 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
     t_words = time.time() - t0
     mark("exact words counted")
     co = KF.Company(sym[:nc], counts if nc == n else np.bincount(train[:nc], minlength=len(words)), words, seed=int(os.environ.get("FAST_SEED", "0")))
-    sent = torch.from_numpy(S.sentence_starts(train[:ns], is_end_w, starts[starts < ns])).to(dev)
-    sym_s = sym[:ns].long()
+    sent = S.sentence_starts(train[:ns], is_end_w, starts[starts < ns])
+    sent = SC.Starts(sent, dev) if LAZY else torch.from_numpy(sent).to(dev)
+    sym_s = sym if LAZY else sym[:ns].long()
     sync()
     t_shared = time.time() - t0
     mark("neighbours gathered")
@@ -144,7 +148,7 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
 
         th = threading.Thread(target=feeder)
         th.start()
-        lay = SC.Lay(K, ks[:ns], is_end_t, CC)
+        lay = SC.Lay2(K, is_end_t, CC).read(ks) if LAZY else SC.Lay(K, ks[:ns], is_end_t, CC)
         del K
         slot_t = torch.from_numpy(sp.slot.astype(np.int64)).to(dev)
         sync()
