@@ -2722,7 +2722,7 @@ places back, see 7, see 11). Its two starts died with the cloud container, and w
 could buy is small: 15% more words read in the same time is worth under 0.1 points at the
 slope measured on the pod. Left open, not decided.
 
-## Pod: new text for the spotter does NOT pay at 100M words counted (04:01 UTC)
+## Pod: new text for the spotter does NOT pay at 100M words counted (04:00 UTC)
 
 Early word from part E (600M-word stream, one counter of 200 kinds on the first 100M words,
 sorting `s5`, every word read once; full report after a40k3):
@@ -2768,3 +2768,14 @@ spotter reads the same first 99M words as a40k0, so only the counted text differ
   under +0.3, counting has flattened too and this design ends near 65.3 on this exam.
 - The run a40k1 as first written (300M counted and 300M read) is dropped: the long reading
   is what a40k2 has just shown not to pay. Part B's pair runs (a40d300, a40d100f) follow.
+
+**The shape of the next pod runs, run small in the cloud first (04:09 UTC).** One counter
+of 200 kinds, one kept sorting made from the first 2M words, the spotter reading those 2M
+words, with 2M, 6M (4 heaps, forgetting) and 9M words (8 heaps, forgetting) counted: all
+three run and score, exit 0 (alone 57.11, 57.81, 57.38; with the spotter 58.77, 59.51,
+59.57; held-out with the spotter 7.99, 7.67, 7.56 bits). So a40k1s and a40k6 should not
+fall over on a slip of mine. Their memory at full size is the one unknown.
+
+João asked at 04:07 where we stand; answered with the table (1 minute ahead, 4 minutes
+ahead by 0.70 on three runs a side, 17 minutes behind by 0.9, the reading half of the
+scale idea failed, the counting half is next).
