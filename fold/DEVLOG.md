@@ -2705,3 +2705,14 @@ worse bits.
   crashed run had come out at 61.96 alone and 63.82 with the spotter (400 kinds).
 - Lessons: a change to the pod's script is checked with two counters and with one before it
   goes; nothing may wait without a limit on a thread that can die.
+
+**Cloud: rows for rarer words make the bits better and the exam no better (03:58 UTC).**
+`ck2m` (the 100,000 most frequent words get rows, against 30,000): held-out **7.8225**
+against ck2's 7.8601, 0.038 better, the largest gain in bits of anything tried on the
+spotter tonight. Exam 62.94 against 63.28, 0.34 lower. Line of 03:24 (into the pod's design
+if the bits fall by 0.01 or more and the exam is not more than 0.3 lower): the bits say
+yes, the exam is 0.04 past the limit. **By the line: not in.** The families it was meant
+for did not move (transitive 67.8 to 69.6, intransitive 53.0 to 53.6, causative 52.0 to
+52.2, animate subject 76.2 to 75.2). Once more the bits and the exam part ways: the rows
+help to guess the next word after a rare word, which is not what the exam asks. (Its pass
+took longer only because the check of the bug fix shared the cores.)
