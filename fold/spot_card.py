@@ -25,6 +25,7 @@ MASK64 = (1 << 64) - 1
 
 
 FIRST = 4                                          # see bits 16, 32: rows for the kind and the word at each of the sentence's first FIRST places
+PAIR = 4096                                   # more than any number of kinds: a pair of kinds as one number (see bit 64)
 
 
 def row_of(typ, d, x, mask, k=None):
@@ -281,6 +282,12 @@ def rows(sym, ks, sent, idx, mask, D=8, see=15, maxw=30000, k=None):
             w = sym[jj]
             cols.append(row_of(3, d, w, mask, k))
             valid.append(inside & (w < maxw))
+    if see & 64:                                    # the kind just before together with the kind d places back (d = 2..D)
+        k1 = ks[(idx - 1).clamp(min=0)].long()
+        for d in range(2, D + 1):
+            j = idx - d
+            cols.append(row_of(8, d, k1 * PAIR + ks[j.clamp(min=0)].long(), mask, k))
+            valid.append(j >= s)
     for j in range(FIRST if see & 48 else 0):      # what stands at the sentence's own first places (wherever the word is)
         p = s + j
         before = p < idx
@@ -349,6 +356,9 @@ def rows2(sym, ks, sent, idx, masks, D=8, see=15, maxws=(30000,), kinds=(None,))
         xs.append(ks[Jc].long()); vs.append(inside); typs += [2] * D; ds += list(range(1, D + 1)); isw.append(torch.zeros(D, dtype=torch.bool))
     if see & 2:
         xs.append(sym[Jc].long()); vs.append(inside); typs += [3] * D; ds += list(range(1, D + 1)); isw.append(torch.ones(D, dtype=torch.bool))
+    if see & 64:
+        xs.append(ks[Jc[:, :1]].long() * PAIR + ks[Jc[:, 1:]].long()); vs.append(inside[:, 1:]); typs += [8] * (D - 1); ds += list(range(2, D + 1))
+        isw.append(torch.zeros(D - 1, dtype=torch.bool))
     if see & 48:
         P = s.reshape(-1, 1) + torch.arange(FIRST, device=dev).reshape(1, -1)
         before = P < idx.reshape(-1, 1)

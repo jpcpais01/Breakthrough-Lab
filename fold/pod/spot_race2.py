@@ -16,6 +16,7 @@ and the word part from them as they come (spot_card.learn_both), with or without
     SPOT_HEAPS   count the exact words in this many heaps, each sorted by itself (default 1): for texts over 100M words
     SPOT_FORGET  1 = leave out runs of 3 to 5 words that were seen once (tables about six times smaller)
     SPOT_SORT_FROM  sort the words into kinds by their neighbours in the first so many words (default: all)
+    SPOT_SEE     which rows the spotter has (default 15; +64 adds the kind just before paired with the kind 2 to 8 places back)
     SPOT_READ    the spotter learns from the stream up to this word (default: the counted words). More than the
                  counted words = it also reads text the counter did not count (nothing is left out of the counts
                  there; the held-out end of the stream is never read). SPOT_READ_FROM: and from this word on (default 0)
@@ -56,6 +57,8 @@ PIECE = int(os.environ.get("SPOT_PIECE", "100000000"))  # sightings sorted at a 
 SORT_FROM = int(os.environ.get("SPOT_SORT_FROM", "0"))  # the words are sorted into kinds by their neighbours in the first so many words (0 = all)
 READ = int(os.environ.get("SPOT_READ", "0"))            # the spotter reads the stream up to this word (0 = the counted words; more = text that was not counted)
 READ_FROM = int(os.environ.get("SPOT_READ_FROM", "0"))  # ... and from this word on
+SEE = int(os.environ.get("SPOT_SEE", "15"))             # which rows the spotter has (spot_card.rows): 15 = as always; +64 = the kind just before paired with the kind d places back
+DBACK = int(os.environ.get("SPOT_D", "8"))              # places back that get rows of their own
 KINDS = os.environ.get("SPOT_KINDS", "")      # a name: the sorting into kinds is kept under it and used again by later runs
 LAZY = os.environ.get("SPOT_LAZY", "1") == "1"  # the card keeps nothing per word read (spot_card.Lay2); 0 = the layout of the first runs
 PEAK = {}                                     # run name -> the most the card held in each stage, GB
@@ -105,7 +108,7 @@ def go(text, n, held, starts, words, Cs, step, tag, half, say, score=True):
     mark("word table to the host")
     res = {"tag": tag, "words": n, "counters": Cs, "step": step, "cores": threads, "device": str(dev), "lr": LR, "word_lr": WLR, "a0": A0,
            "kinds_kept_as": KINDS, "parts": PARTS, "T": T, "batch": BATCH, "hidden": HIDDEN, "word_hidden": WHIDDEN, "hidden_lr": HLR, "passes": PASSES,
-           "heaps": HEAPS, "forget": list(FORGET), "sorted_from_words": nc, "spotter_reads_from": r0, "spotter_reads_words": ns, "lazy": LAZY, "word_entries": int(w.keys),
+           "heaps": HEAPS, "forget": list(FORGET), "sorted_from_words": nc, "spotter_reads_from": r0, "spotter_reads_words": ns, "lazy": LAZY, "see": SEE, "places_back": DBACK, "word_entries": int(w.keys),
            "seconds_words": t_words, "seconds_shared": t_shared, "seconds_word_table_to_host": t_table, "per": {}}
     base_e, mine_e, base_h, mine_h = [], [], [], []
     for C in Cs:
@@ -137,6 +140,8 @@ def go(text, n, held, starts, words, Cs, step, tag, half, say, score=True):
         m = FA.counter(words, counts, kind, W, gt, K.table(), is_end, end)
         del gt
         sp = S.Spotter(m, T=T, a0=A0, parts=3, bits=8, kbits=8)          # its own weight tables are not used: the weights live on the card
+        sp.see = sp.ksee = SEE
+        sp.D = DBACK
         ks_np = m.kind[text[:ns]].astype(np.int32)
         ks_read = ks if ns <= n else torch.cat([ks, tk[sym_all[n:ns].long()]])
         t_host = time.time() - t2
@@ -180,7 +185,7 @@ def go(text, n, held, starts, words, Cs, step, tag, half, say, score=True):
             a, b, loo, bases = item
             places = torch.arange(a, b, step, device=dev)
             net, wh, st = SC.learn_both(lay, sym_s, sent, places, bases, slot_t, net=net, wh=wh, hidden=HIDDEN, T=T, lr=LR, lr2=HLR, a0=A0,
-                                        batch=BATCH, kind_part=bool(PARTS & 2), word_hidden=bool(WHIDDEN), lr_w=WLR, loo=loo)
+                                        batch=BATCH, kind_part=bool(PARTS & 2), word_hidden=bool(WHIDDEN), lr_w=WLR, loo=loo, see=SEE, D=DBACK)
             tot += np.array([st[0], st[0] * st[1], st[0] * st[2], st[0] * st[3], st[0] * st[4]])
         th.join()
         sync()

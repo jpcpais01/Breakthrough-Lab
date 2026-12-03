@@ -2630,3 +2630,19 @@ On text that was not counted the processor learns 24% slower per word (36.8 s ag
 29.7 s per million). `ck0p4` (the counted words four times) is not run: the pod has already
 answered that at full size, and the hidden layer's step is the more useful test now
 (`ck0h6`, `ck0h12`, started 03:00; line of 01:38).
+
+## Rows for pairs of kinds: the line before the test (03:09 UTC)
+
+With hundreds of millions of new words to read, the spotter can afford rows that need more
+sightings. The counter knows the last four kinds exactly, but only as one whole context
+(when that context is rare it falls back by dropping the farthest kind). A row for the
+kind just before **together with** the kind d places back, d = 2 to 8, is what neither has:
+"after this kind of word, with that kind of word five back" (`see` bit 64, `SPOT_SEE=79`;
+seven more rows a word on about seventy; `rows` and `rows2` checked the same).
+
+Cloud test, ck0's setting (10M words counted, 9.9M read, sorting `cl`): ck0 has 61.58 and
+8.4703 bits. The exam moves by 0.3 between two runs of the same thing and the bits by
+0.002, so the first reading is on the bits. **Line: the pairs are worth a long run (reading
+on to 44.7M, against ck2's 63.28 and 7.8601) if the bits fall by 0.02 or more here; they go
+to the pod if the long run is 0.3 or more above ck2 on the exam with the bits better.**
+Expected: bits better by 0.02 to 0.04, exam +0.2 to +0.5.
