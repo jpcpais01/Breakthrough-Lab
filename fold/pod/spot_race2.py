@@ -52,6 +52,7 @@ PIECE = int(os.environ.get("SPOT_PIECE", "100000000"))  # sightings sorted at a 
 SORT_FROM = int(os.environ.get("SPOT_SORT_FROM", "0"))  # the words are sorted into kinds by their neighbours in the first so many words (0 = all)
 READ = int(os.environ.get("SPOT_READ", "0"))            # the spotter learns from the first so many words (0 = all)
 KINDS = os.environ.get("SPOT_KINDS", "")      # a name: the sorting into kinds is kept under it and used again by later runs
+PEAK = {}                                     # run name -> the most the card held in each stage, GB
 
 
 def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
@@ -59,7 +60,7 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
     dev = FA.device()
     threads = FA.use_cores()
     sync = (lambda: torch.cuda.synchronize()) if dev.type == "cuda" else (lambda: None)
-    peak = {}
+    peak = PEAK[tag] = {}
 
     def mark(stage):                                # the most the card held during a stage, in GB
         if dev.type == "cuda":
@@ -251,7 +252,12 @@ def main():
         t0 = time.time()
         go(train[:WARM], held[:2000], starts[starts < WARM], words, [100], step, tag + "_warm", half, lambda *a: None, score=False)
         say("first go on %d words, not timed (compiling): %.0f s" % (WARM, time.time() - t0))
-    go(train, held, starts, words, Cs, step, tag, half, say)
+    try:
+        go(train, held, starts, words, Cs, step, tag, half, say)
+    except BaseException:
+        if PEAK.get(tag):                           # a run that did not fit says how far it got
+            say("stopped; the most the card held before that, GB: " + ", ".join("%s %.1f" % kv for kv in PEAK[tag].items()))
+        raise
 
 
 if __name__ == "__main__":
