@@ -2631,7 +2631,7 @@ On text that was not counted the processor learns 24% slower per word (36.8 s ag
 answered that at full size, and the hidden layer's step is the more useful test now
 (`ck0h6`, `ck0h12`, started 03:00; line of 01:38).
 
-## Rows for pairs of kinds: the line before the test (03:09 UTC)
+## Rows for pairs of kinds: the line before the test (03:08 UTC)
 
 With hundreds of millions of new words to read, the spotter can afford rows that need more
 sightings. The counter knows the last four kinds exactly, but only as one whole context
@@ -2646,3 +2646,18 @@ Cloud test, ck0's setting (10M words counted, 9.9M read, sorting `cl`): ck0 has 
 on to 44.7M, against ck2's 63.28 and 7.8601) if the bits fall by 0.02 or more here; they go
 to the pod if the long run is 0.3 or more above ck2 on the exam with the bits better.**
 Expected: bits better by 0.02 to 0.04, exam +0.2 to +0.5.
+
+**Cloud: the hidden layer's step with batches of 16,384 (03:15 UTC).** ck0's setting, one
+run each on the same counters:
+
+| step of the hidden layer | exam | held-out bits |
+|---|---|---|
+| 0.002 (ck0, the pod's setting) | 61.58 | 8.4703 |
+| 0.006 (ck0h6) | 61.87 | 8.4655 |
+| 0.012 (ck0h12) | 61.97 | 8.4724 |
+
+Line of 01:38 (a larger step goes to the pod at +0.3 on the exam with the bits no worse):
+0.006 is at +0.29 with the bits 0.005 better, 0.012 at +0.39 with the bits 0.002 worse.
+**Not met; the pod's 0.002 stays.** Both gains are the size of what one spotter moves
+between two runs. I expected +0.1 to +0.4 at 0.006: it is inside that, and it is too small
+to tell from noise with one run.

@@ -1,0 +1,340 @@
+{
+ "tag": "ck0h12",
+ "words": 10000000,
+ "counters": [
+  200
+ ],
+ "step": 1,
+ "cores": 4,
+ "device": "cpu",
+ "lr": 0.05,
+ "word_lr": null,
+ "a0": 1.0,
+ "kinds_kept_as": "cl",
+ "parts": 3,
+ "T": 16,
+ "batch": 16384,
+ "hidden": 128,
+ "word_hidden": 0,
+ "hidden_lr": 0.012,
+ "passes": 1,
+ "heaps": 1,
+ "forget": [],
+ "sorted_from_words": 9900000,
+ "spotter_reads_from": 0,
+ "spotter_reads_words": 9900000,
+ "lazy": true,
+ "word_entries": 23632729,
+ "seconds_words": 7.335752487182617,
+ "seconds_shared": 9.757558822631836,
+ "seconds_word_table_to_host": 1.4551441669464111,
+ "per": {
+  "200": {
+   "kinds": 199,
+   "seconds_count": 9.722770690917969,
+   "seconds_tables_to_host": 2.12992787361145,
+   "seconds_layout": 3.773016929626465,
+   "seconds_spotter": 294.04778957366943,
+   "seconds_card_waited": 0.5737764835357666,
+   "words_learned_from": 9899999,
+   "kind_bits": [
+    4.791178490148484,
+    4.662824151036185
+   ],
+   "word_bits": [
+    2.5565339447638133,
+    2.5407611424075385
+   ],
+   "alone": [
+    59.322388059701495,
+    61.96716417910447
+   ],
+   "together": [
+    59.322388059701495,
+    61.96716417910447
+   ],
+   "held_alone": [
+    8.762341097493868,
+    8.472421487441204
+   ],
+   "held_together": [
+    8.762341097493868,
+    8.472421487441204
+   ],
+   "families_together": {
+    "adjunct_island": [
+     63.6,
+     58.599999999999994
+    ],
+    "anaphor_gender_agreement": [
+     50.8,
+     54.2
+    ],
+    "anaphor_number_agreement": [
+     47.8,
+     73.4
+    ],
+    "animate_subject_passive": [
+     56.39999999999999,
+     56.39999999999999
+    ],
+    "animate_subject_trans": [
+     74.8,
+     77.8
+    ],
+    "causative": [
+     45.800000000000004,
+     50.0
+    ],
+    "complex_NP_island": [
+     49.0,
+     57.199999999999996
+    ],
+    "coordinate_structure_constraint_complex_left_branch": [
+     12.6,
+     23.799999999999997
+    ],
+    "coordinate_structure_constraint_object_extraction": [
+     50.8,
+     50.4
+    ],
+    "determiner_noun_agreement_1": [
+     91.0,
+     90.60000000000001
+    ],
+    "determiner_noun_agreement_2": [
+     84.2,
+     85.0
+    ],
+    "determiner_noun_agreement_irregular_1": [
+     85.6,
+     84.8
+    ],
+    "determiner_noun_agreement_irregular_2": [
+     86.8,
+     86.0
+    ],
+    "determiner_noun_agreement_with_adj_2": [
+     65.2,
+     66.4
+    ],
+    "determiner_noun_agreement_with_adj_irregular_1": [
+     57.8,
+     59.4
+    ],
+    "determiner_noun_agreement_with_adj_irregular_2": [
+     63.6,
+     66.8
+    ],
+    "determiner_noun_agreement_with_adjective_1": [
+     67.4,
+     69.0
+    ],
+    "distractor_agreement_relational_noun": [
+     45.2,
+     47.4
+    ],
+    "distractor_agreement_relative_clause": [
+     37.8,
+     41.8
+    ],
+    "drop_argument": [
+     72.8,
+     72.6
+    ],
+    "ellipsis_n_bar_1": [
+     41.199999999999996,
+     42.199999999999996
+    ],
+    "ellipsis_n_bar_2": [
+     41.4,
+     47.4
+    ],
+    "existential_there_object_raising": [
+     71.8,
+     69.6
+    ],
+    "existential_there_quantifiers_1": [
+     95.0,
+     95.19999999999999
+    ],
+    "existential_there_quantifiers_2": [
+     26.6,
+     39.2
+    ],
+    "existential_there_subject_raising": [
+     63.4,
+     59.199999999999996
+    ],
+    "expletive_it_object_raising": [
+     68.0,
+     70.39999999999999
+    ],
+    "inchoative": [
+     45.800000000000004,
+     45.800000000000004
+    ],
+    "intransitive": [
+     55.2,
+     54.400000000000006
+    ],
+    "irregular_past_participle_adjectives": [
+     85.8,
+     88.8
+    ],
+    "irregular_past_participle_verbs": [
+     80.60000000000001,
+     80.4
+    ],
+    "irregular_plural_subject_verb_agreement_1": [
+     67.2,
+     67.60000000000001
+    ],
+    "irregular_plural_subject_verb_agreement_2": [
+     68.8,
+     69.39999999999999
+    ],
+    "left_branch_island_echo_question": [
+     59.199999999999996,
+     61.6
+    ],
+    "left_branch_island_simple_question": [
+     20.200000000000003,
+     31.0
+    ],
+    "matrix_question_npi_licensor_present": [
+     7.6,
+     8.6
+    ],
+    "npi_present_1": [
+     31.6,
+     27.6
+    ],
+    "npi_present_2": [
+     33.6,
+     32.0
+    ],
+    "only_npi_licensor_present": [
+     38.4,
+     81.6
+    ],
+    "only_npi_scope": [
+     59.0,
+     56.00000000000001
+    ],
+    "passive_1": [
+     74.2,
+     74.0
+    ],
+    "passive_2": [
+     75.8,
+     75.2
+    ],
+    "principle_A_c_command": [
+     50.8,
+     63.0
+    ],
+    "principle_A_case_1": [
+     99.8,
+     99.8
+    ],
+    "principle_A_case_2": [
+     54.800000000000004,
+     60.8
+    ],
+    "principle_A_domain_1": [
+     94.8,
+     94.8
+    ],
+    "principle_A_domain_2": [
+     52.2,
+     53.2
+    ],
+    "principle_A_domain_3": [
+     44.2,
+     42.6
+    ],
+    "principle_A_reconstruction": [
+     45.4,
+     45.6
+    ],
+    "regular_plural_subject_verb_agreement_1": [
+     75.8,
+     76.6
+    ],
+    "regular_plural_subject_verb_agreement_2": [
+     64.0,
+     64.4
+    ],
+    "sentential_negation_npi_licensor_present": [
+     100.0,
+     100.0
+    ],
+    "sentential_negation_npi_scope": [
+     26.6,
+     32.2
+    ],
+    "sentential_subject_island": [
+     38.0,
+     40.0
+    ],
+    "superlative_quantifiers_1": [
+     71.39999999999999,
+     79.0
+    ],
+    "superlative_quantifiers_2": [
+     60.199999999999996,
+     60.6
+    ],
+    "tough_vs_raising_1": [
+     35.6,
+     44.4
+    ],
+    "tough_vs_raising_2": [
+     71.0,
+     66.2
+    ],
+    "transitive": [
+     57.599999999999994,
+     58.599999999999994
+    ],
+    "wh_island": [
+     68.2,
+     62.6
+    ],
+    "wh_questions_object_gap": [
+     61.6,
+     70.8
+    ],
+    "wh_questions_subject_gap": [
+     89.4,
+     90.4
+    ],
+    "wh_questions_subject_gap_long_distance": [
+     93.60000000000001,
+     95.0
+    ],
+    "wh_vs_that_no_gap": [
+     94.39999999999999,
+     96.39999999999999
+    ],
+    "wh_vs_that_no_gap_long_distance": [
+     92.80000000000001,
+     95.8
+    ],
+    "wh_vs_that_with_gap": [
+     6.6000000000000005,
+     6.2
+    ],
+    "wh_vs_that_with_gap_long_distance": [
+     6.4,
+     4.0
+    ]
+   },
+   "clock_so_far": 317.1131911277771
+  }
+ },
+ "minutes": 5.285219852129618,
+ "card_gb_by_stage": {},
+ "host_peak_gb": 8.35
+}
