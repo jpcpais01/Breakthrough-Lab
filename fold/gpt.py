@@ -301,10 +301,11 @@ def main():
     ap.add_argument("--steps", type=int, default=0, help="planned steps; 0 = measure speed and fill the hours")
     ap.add_argument("--tag", default="main")
     ap.add_argument("--exam_at", type=float, nargs="*", default=[], help="also run BLiMP dev at these minutes")
+    ap.add_argument("--seed", type=int, default=0, help="for the weights at the start and the order of the batches")
     a = ap.parse_args()
     torch.set_num_threads(a.threads)
-    torch.manual_seed(0)
-    np.random.seed(0)
+    torch.manual_seed(a.seed)
+    np.random.seed(a.seed)
     dev = ("cuda" if torch.cuda.is_available() else "cpu") if a.device == "auto" else a.device
     card = dev.startswith("cuda")
     if card:
@@ -323,7 +324,7 @@ def main():
     no_decay = [p for n, p in model.named_parameters() if p.dim() < 2]
     opt = torch.optim.AdamW([{"params": decay, "weight_decay": a.wd}, {"params": no_decay, "weight_decay": 0.0}],
                             lr=a.lr, betas=(0.9, 0.95))
-    rng = np.random.RandomState(0)
+    rng = np.random.RandomState(a.seed)
     T, B = a.ctx, a.batch
 
     ontensor = card or bool(os.environ.get("GPT_TENSOR_TEXT"))     # the second: to test this path without a card
@@ -331,7 +332,7 @@ def main():
         gtok = torch.from_numpy(ttok).to(dev)
         span = torch.arange(T + 1, device=dev)
         gen = torch.Generator(device=dev)
-        gen.manual_seed(0)
+        gen.manual_seed(a.seed)
 
     def batch():
         if ontensor:

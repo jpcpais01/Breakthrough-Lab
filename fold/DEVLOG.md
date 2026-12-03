@@ -2427,3 +2427,46 @@ nothing per word; the spotter may read on past the counted words).**
 (the hidden layer's step at batches of 16,384 was in its first run; the rows test had not
 begun). Both restarted as one chain at 01:51, same commands, same lines. Nothing on the pod
 was touched by this.
+
+## The 4-minute mark: ahead on the mean of three fresh runs (02:05 UTC)
+
+Part A on the pod, exactly as written (a40c1's setting: two counters of 400 and 200 kinds,
+100M words, the spotter reads every 5th word in two passes, so 40M different words;
+everything on the clock, also the sorting; one run at a time).
+
+| run | sorting | two counters alone | with the spotter | held-out bits | minutes |
+|---|---|---|---|---|---|
+| a40f1 | fresh, seed 1 | 61.62 | **65.05** | 8.1840 to 7.7670 | 3.73 |
+| a40f2 | fresh, seed 2 | 61.81 | **65.07** | 8.1803 to 7.7642 | 3.71 |
+| a40f3 | fresh, seed 3 | 62.53 | **65.18** | 8.1821 to 7.7671 | 3.73 |
+| mean | | 61.99 | **65.10** | 8.1821 to 7.7661 | 3.73 |
+| transformer, one run | | | 64.28 | 7.68 | 4.27 |
+
+- **Line of 00:21** (met at a mean of 64.3 or more with every run inside 4.27 minutes,
+  "ahead" at 64.8 or more): mean 65.10, lowest run 65.05, slowest 3.73 minutes. **Ahead**,
+  by 0.82, with 32 seconds unused. I expected 64.5 to 64.7 ("met, not ahead"): too low,
+  because a40c1 on the sorting `s4` (64.71) was the weakest of the four runs of this setting.
+- **The spotter evens out the luck of the sorting:** the counters alone span 0.91 over the
+  three sortings (61.62 to 62.53), with the spotter 0.13 (standard deviation 0.07).
+- **The check of the new code on the old counters** (`a40c0r`, sorting `s4`): without the
+  spotter 62.27 with every family as a40c0; with it 63.98 against 64.04. And `a40c0s` on the
+  code of 01:48 (the layout that keeps nothing per word): without the spotter
+  61.632835820895515 to the last digit, with it 63.96 and 7.9889 bits. Both inside what was
+  written. Two runs of the spotter on identical counters differ by about 0.1 on the exam.
+- **By family against the 4-minute transformer** (my own count from the files): ahead in 36,
+  behind in 31. Furthest behind: coordinate_structure_constraint_object_extraction 37.6
+  against 54.0, ellipsis_n_bar_2 58.5 / 72.6, only_npi_scope 42.4 / 54.6, principle_A_case_2
+  53.0 / 63.6. Furthest ahead: determiner_noun_agreement_irregular_1 88.3 / 73.0,
+  adjunct_island 62.9 / 48.4, left_branch_island_echo_question 85.7 / 72.0.
+- Held-out bits at this mark: 7.77 against the transformer's 7.68. The transformer still
+  predicts the next word a little better at 4 minutes; the target was fixed on the exam.
+
+**What is not yet fair, and the line for it (written before the runs).** Our side now has
+three runs, the transformer's 64.28 is one run with seed 0, and nobody has measured how
+much it moves between seeds. `gpt.py` gets a `--seed` option (default 0, nothing else
+changed) and the pod runs the 4-minute budget twice more, seeds 1 and 2, same text and
+settings (part H, `race4s1`, `race4s2`). **The mark becomes the mean of the transformer's
+three runs. "Ahead at 4 minutes" stands if our mean is 0.5 or more above it with every run
+of ours inside the slowest of its three clocks; "met" if our mean is above it at all; if
+its mean is above 65.10 the claim is withdrawn.** Expected: its seeds within 0.4 of 64.28,
+so the claim stands. The same holds for the one-counter design of part F.
