@@ -506,6 +506,7 @@ class Kinds:
         self.none, self.salt, self.levels = none, salt, levels
         nk = np.zeros((levels + 2, 6), dtype=np.int64)
         self.gram, self.ctx = {}, {}
+        self.far = {}                              # levels 3 and up: of every run its context, its last kind and its count (spot_card.Lay)
         ev = torch.arange(N, device=dev)
         for lev in range(levels, -1, -1):
             if piece and len(ev) > piece:
@@ -518,7 +519,11 @@ class Kinds:
             count_of_counts(nk, lev + 1, cnt)
             self.gram[lev] = (keys, cnt.int())
             if lev > 0:
-                self.ctx[lev] = group(v.view(lev, first) ^ SIGN, cnt)
+                ck = v.view(lev, first)
+                if lev >= 3:
+                    self.far[lev] = (ck, v.ks[first].int(), cnt.int())
+                self.ctx[lev] = group(ck ^ SIGN, cnt)
+                del ck
                 mask = torch.zeros(N, dtype=torch.bool, device=dev)
                 mask[first] = True
                 ev = mask.nonzero().squeeze(1)

@@ -87,17 +87,20 @@ class Lay:
             uk, inv = torch.unique(ck, return_inverse=True)
             del ck
             st = stats(lev, uk)
-            up, pinv = torch.unique(inv * C + v.ks, return_inverse=True)
-            u = torch.div(up, C, rounding_mode="floor")
-            fk = up - u * C
-            del up
-            keys, cnt = K.gram[lev]
-            i, ok = FA.look(keys, FA.with_kind(uk[u], fk) ^ SIGN)
-            fc = torch.where(ok, cnt[i], torch.zeros_like(cnt[i])).int()
+            # the kinds that followed each of these contexts anywhere in the counted text (ks may be
+            # only the first part of it): from the counts themselves, not from the words laid out here
+            gck, gk, gc = K.far[lev]
+            j, ok = FA.look(uk, gck)
+            key, order = torch.sort(j[ok] * C + gk[ok])
+            fc = gc[ok][order]
+            del j, ok, order
+            u = torch.div(key, C, rounding_mode="floor")
+            fk = key - u * C
+            pinv = torch.searchsorted(key, inv * C + v.ks)
             off = torch.zeros(len(uk) + 1, dtype=torch.int64, device=dev)
             off[1:] = torch.cumsum(torch.bincount(u, minlength=len(uk)), 0)
             self.far.append((inv.int(), off, fk.int(), fc, st, fc[pinv]))
-            del uk, inv, pinv, u, i, ok
+            del uk, inv, pinv, u, key
         self.followers = [len(f[2]) for f in self.far]
 
     def base(self, idx, loo=True):
