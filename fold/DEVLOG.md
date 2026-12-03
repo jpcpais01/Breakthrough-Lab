@@ -2293,7 +2293,7 @@ the words read). The transformer reads 26M words a minute; one spotter on 199 ki
   words). If reading again counted like new words it would give about 66.3; I expect less:
   65.6 to 66.2. **66.2 or more inside 17.03 minutes meets the mark on one run.**
 
-**The pod script can let the spotter read on past the counted words (01:27 UTC).**
+**The pod script can let the spotter read on past the counted words (01:26 UTC).**
 `SPOT_READ` larger than the counted words, and `SPOT_READ_FROM`: the stream's text after the
 counted part, up to the held-out end, read with nothing left out of the counts (there is
 nothing of it in them). Counting the kinds also got lighter (`fast.Views`: a 32-bit floor
@@ -2304,3 +2304,27 @@ numbers are small-text numbers): reading the first 1.5M words 57.26 (as before t
 to the last digit); reading all 6M of which 3M were not counted 57.58, held-out 7.8657 bits
 (8.0732); reading only the 3M that were not counted 57.23, 7.9012 bits. The counter alone:
 56.76, 8.1403.
+
+## Rows for the sentence's first places (line written 01:29 UTC, before the run)
+
+Against the 17-minute transformer the pair of step 4 (a40c3, 65.29) is ahead on islands and
+extraction (+1.03 points of the mean) and behind on words that depend on a far word:
+anaphors and principle A (-0.58), verbs agreeing with their subject (-0.46), noun ellipsis
+(-0.40), "ever/any" (-0.31). Those are also what the transformer learned between its 4th
+and its 17th minute (anaphor gender 57.6 to 69.2, principle A c-command 63.8 to 73.0).
+
+What the spotter sees of a far word: its kind and itself at a fixed distance up to 8 places
+back, and "it stands somewhere earlier in the sentence". What it cannot see is which of the
+earlier words is the subject. In English the subject stands at the start. So: **rows for
+the kind and the word at each of the sentence's first four places** (`spot_card.rows`, see
+bits 16 and 32), for both parts, wherever the word being guessed is. "The sister of the
+boys likes": the row "second word of the sentence is a singular noun" can push the verb.
+Known kind of feature (position from the start), cheap: at most 8 more rows a word.
+
+**Test (cloud, the standing one: one counter with 399 kinds, 9.8M words, one pass of every
+word, 128 hidden units on the kind part; without these rows 61.64 on the open half and
+7.1617 bits, counter alone 58.51 and 7.4523):** the same run with the rows. Same counter,
+no noise from the sorting. **Kept if the exam rises by 0.3 or more (61.94) and the bits do
+not get worse (7.1617 or less); the gain should sit in subject-verb agreement, anaphors and
+principle A.** Expected: +0.3 to +0.8, and I would not be surprised by nothing: at 9.8M
+words these families may be short of text more than of rows.

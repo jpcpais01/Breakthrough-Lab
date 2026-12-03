@@ -25,12 +25,14 @@ LR = float(os.environ.get("LR", "0.05"))           # step of the rows' weights
 A0 = float(os.environ.get("A0", "1.0"))            # floor of their step history
 TAG = os.environ.get("TAG", "")
 LRW = float(os.environ.get("LRW", "0")) or None     # a step of its own for the word part
+SEE = int(os.environ.get("SEE", "15"))             # which rows (spot_card.rows): 15 = as until now, +16 +32 = the sentence's first places
 
 fsym, starts, words = D.full_stream()
 train, held = D.split(fsym, starts)
 m = F.Fold(train, words, C=400, rules=None, log=lambda *a: None)
 C = m.C
 sp = S.Spotter(m, T=T, parts=3, a0=1.0, bits=8, kbits=8)          # its own weight tables are not used here
+sp.see = sp.ksee = SEE
 train = np.asarray(train, dtype=np.int32)
 ks_np = m.kind[train].astype(np.int32)
 sent_np = S.sentence_starts(train, sp.is_end, starts)
@@ -78,7 +80,7 @@ for q in range(quarters):
     bases = sp.word_bases(train, 1 + (q % STEP), n, STEP, True, threads=4)
     t1 = time.time()
     places = torch.arange(1 + (q % STEP), n, STEP, device=dev)
-    net, wh, st = SC.learn_both(lay, sym_t, sent_t, places, bases, slot_t, net=net, wh=wh, hidden=H, T=T, lr=LR, a0=A0, batch=batch, kind_part=kind_part, word_hidden=word_hidden, lr_w=LRW)
+    net, wh, st = SC.learn_both(lay, sym_t, sent_t, places, bases, slot_t, net=net, wh=wh, hidden=H, T=T, lr=LR, a0=A0, batch=batch, kind_part=kind_part, word_hidden=word_hidden, lr_w=LRW, see=SEE)
     t2 = time.time()
     del bases
     t_base += t1 - t0; t_learn += t2 - t1

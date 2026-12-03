@@ -24,6 +24,9 @@ M1, M2, SIGN, LOW31 = FA.M1, FA.M2, FA.SIGN, FA.LOW31
 MASK64 = (1 << 64) - 1
 
 
+FIRST = 4                                          # see bits 16, 32: rows for the kind and the word at each of the sentence's first FIRST places
+
+
 def row_of(typ, d, x, mask, k=None):
     """spot.row_of for a whole tensor of x (k: the kind being chosen from, for the word part's rows; none = 0)."""
     h = ((typ * 64 + d + int(kn.M1)) * int(kn.M2)) & MASK64
@@ -278,6 +281,17 @@ def rows(sym, ks, sent, idx, mask, D=8, see=15, maxw=30000, k=None):
             w = sym[jj]
             cols.append(row_of(3, d, w, mask, k))
             valid.append(inside & (w < maxw))
+    for j in range(FIRST if see & 48 else 0):      # what stands at the sentence's own first places (wherever the word is)
+        p = s + j
+        before = p < idx
+        pc = torch.minimum(p, idx)
+        if see & 16:
+            cols.append(row_of(6, j, ks[pc], mask, k))
+            valid.append(before)
+        if see & 32:
+            w = sym[pc]
+            cols.append(row_of(7, j, w, mask, k))
+            valid.append(before & (w < maxw))
     back = torch.arange(1, S.MAXH + 1, device=idx.device).reshape(1, -1)
     J = idx.reshape(-1, 1) - back
     ok = J >= s.reshape(-1, 1)
@@ -335,6 +349,14 @@ def rows2(sym, ks, sent, idx, masks, D=8, see=15, maxws=(30000,), kinds=(None,))
         xs.append(ks[Jc].long()); vs.append(inside); typs += [2] * D; ds += list(range(1, D + 1)); isw.append(torch.zeros(D, dtype=torch.bool))
     if see & 2:
         xs.append(sym[Jc].long()); vs.append(inside); typs += [3] * D; ds += list(range(1, D + 1)); isw.append(torch.ones(D, dtype=torch.bool))
+    if see & 48:
+        P = s.reshape(-1, 1) + torch.arange(FIRST, device=dev).reshape(1, -1)
+        before = P < idx.reshape(-1, 1)
+        Pc = torch.minimum(P, idx.reshape(-1, 1))
+        if see & 16:
+            xs.append(ks[Pc].long()); vs.append(before); typs += [6] * FIRST; ds += list(range(FIRST)); isw.append(torch.zeros(FIRST, dtype=torch.bool))
+        if see & 32:
+            xs.append(sym[Pc].long()); vs.append(before); typs += [7] * FIRST; ds += list(range(FIRST)); isw.append(torch.ones(FIRST, dtype=torch.bool))
     back = torch.arange(1, S.MAXH + 1, device=dev).reshape(1, -1)
     Jh = idx.reshape(-1, 1) - back
     ok = Jh >= s.reshape(-1, 1)
