@@ -626,7 +626,7 @@ def step_rows(W, A, flat, per, g, lr, real):
 
 
 def learn_both(lay, sym, sent, places, bases, slot, net=None, wh=None, hidden=0, T=64, lr=0.05, lr2=0.002, a0=1.0, batch=2048,
-               D=8, see=15, maxw=30000, kind_part=True, linear=True, word_hidden=True, warm=256, lr_w=None):
+               D=8, see=15, maxw=30000, kind_part=True, linear=True, word_hidden=True, warm=256, lr_w=None, loo=True):
     """One pass of the kind part and the word part together over the words at `places`.
     bases = (PW, PM, MINE) from spot.Spotter.word_bases for the same places (numpy, on the host);
     slot: for every word its place among its kind's top words, or -1 (spot.Spotter.slot, on the device).
@@ -663,7 +663,7 @@ def learn_both(lay, sym, sent, places, bases, slot, net=None, wh=None, hidden=0,
         if hidden:
             h = TF.relu(net.E(flat & net.emask, offs) + net.b1)
         if kind_part:
-            p = lay.base(idx, True)
+            p = lay.base(idx, loo)                  # loo=False: these words were not counted (bases must be made the same way)
             f = TF.embedding_bag(flat, net.W, offs, mode="sum") if net.linear else 0.0
             if hidden:
                 f = f + h @ net.U.T

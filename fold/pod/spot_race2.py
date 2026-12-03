@@ -16,7 +16,9 @@ and the word part from them as they come (spot_card.learn_both), with or without
     SPOT_HEAPS   count the exact words in this many heaps, each sorted by itself (default 1): for texts over 100M words
     SPOT_FORGET  1 = leave out runs of 3 to 5 words that were seen once (tables about six times smaller)
     SPOT_SORT_FROM  sort the words into kinds by their neighbours in the first so many words (default: all)
-    SPOT_READ    the spotter learns from the first so many words (default: all)
+    SPOT_READ    the spotter learns from the stream up to this word (default: the counted words). More than the
+                 counted words = it also reads text the counter did not count (nothing is left out of the counts
+                 there; the held-out end of the stream is never read). SPOT_READ_FROM: and from this word on (default 0)
     SPOT_KINDS   a name: the sorting into kinds is saved under it (runs/kinds_<name>_<words sorted from>_<kinds>.pkl) and used again by
                  later runs with the same name, so that two settings of the spotter are compared on the same counters;
                  the sorting's seconds, as measured when it was made, stay on the clock
@@ -52,14 +54,17 @@ HEAPS = int(os.environ.get("SPOT_HEAPS", "1"))          # the exact words are co
 FORGET = (3, 4, 5) if os.environ.get("SPOT_FORGET", "0") == "1" else ()     # leave out runs of 3 to 5 words that were seen once
 PIECE = int(os.environ.get("SPOT_PIECE", "100000000"))  # sightings sorted at a time when the kinds are counted, places looked at at a time
 SORT_FROM = int(os.environ.get("SPOT_SORT_FROM", "0"))  # the words are sorted into kinds by their neighbours in the first so many words (0 = all)
-READ = int(os.environ.get("SPOT_READ", "0"))            # the spotter learns from the first so many words (0 = all)
+READ = int(os.environ.get("SPOT_READ", "0"))            # the spotter reads the stream up to this word (0 = the counted words; more = text that was not counted)
+READ_FROM = int(os.environ.get("SPOT_READ_FROM", "0"))  # ... and from this word on
 KINDS = os.environ.get("SPOT_KINDS", "")      # a name: the sorting into kinds is kept under it and used again by later runs
 LAZY = os.environ.get("SPOT_LAZY", "1") == "1"  # the card keeps nothing per word read (spot_card.Lay2); 0 = the layout of the first runs
 PEAK = {}                                     # run name -> the most the card held in each stage, GB
 
 
-def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
-    n = len(train)
+def go(text, n, held, starts, words, Cs, step, tag, half, say, score=True):
+    """text: the stream from its first word; its first n words are counted, the spotter may read on."""
+    text = np.asarray(text, dtype=np.int32)
+    train = text[:n]
     dev = FA.device()
     threads = FA.use_cores()
     sync = (lambda: torch.cuda.synchronize()) if dev.type == "cuda" else (lambda: None)
@@ -73,20 +78,22 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
     is_end_w = np.zeros(len(words), dtype=bool)
     for p in (".", "?", "!"):
         is_end_w[wid[p]] = True
-    train = np.asarray(train, dtype=np.int32)
-    ns = min(n, READ) if READ else n                # the spotter reads the first ns words
+    ns = min(len(text), READ) if READ else n        # the spotter reads the words r0..ns of the stream; those from n on were not counted
+    r0 = READ_FROM if READ_FROM < ns else 0
+    assert LAZY or ns <= n, "reading text that was not counted needs SPOT_LAZY=1"
     nc = min(n, SORT_FROM) if SORT_FROM else n      # the sorting into kinds looks at the neighbours in the first nc words
     t0 = time.time()
-    sym = torch.from_numpy(train).to(dev)
+    sym_all = torch.from_numpy(text).to(dev)
+    sym = sym_all[:n]
     counts = np.bincount(train, minlength=len(words))
     w = FA.Words(sym, parts=HEAPS, forget=FORGET, piece=PIECE)
     sync()
     t_words = time.time() - t0
     mark("exact words counted")
     co = KF.Company(sym[:nc], counts if nc == n else np.bincount(train[:nc], minlength=len(words)), words, seed=int(os.environ.get("FAST_SEED", "0")))
-    sent = S.sentence_starts(train[:ns], is_end_w, starts[starts < ns])
+    sent = S.sentence_starts(text[:ns], is_end_w, starts[starts < ns])
     sent = SC.Starts(sent, dev) if LAZY else torch.from_numpy(sent).to(dev)
-    sym_s = sym if LAZY else sym[:ns].long()
+    sym_s = sym_all if LAZY else sym[:ns].long()
     sync()
     t_shared = time.time() - t0
     mark("neighbours gathered")
@@ -98,7 +105,7 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
     mark("word table to the host")
     res = {"tag": tag, "words": n, "counters": Cs, "step": step, "cores": threads, "device": str(dev), "lr": LR, "word_lr": WLR, "a0": A0,
            "kinds_kept_as": KINDS, "parts": PARTS, "T": T, "batch": BATCH, "hidden": HIDDEN, "word_hidden": WHIDDEN, "hidden_lr": HLR, "passes": PASSES,
-           "heaps": HEAPS, "forget": list(FORGET), "sorted_from_words": nc, "spotter_reads_words": ns, "word_entries": int(w.keys),
+           "heaps": HEAPS, "forget": list(FORGET), "sorted_from_words": nc, "spotter_reads_from": r0, "spotter_reads_words": ns, "lazy": LAZY, "word_entries": int(w.keys),
            "seconds_words": t_words, "seconds_shared": t_shared, "seconds_word_table_to_host": t_table, "per": {}}
     base_e, mine_e, base_h, mine_h = [], [], [], []
     for C in Cs:
@@ -130,7 +137,8 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
         m = FA.counter(words, counts, kind, W, gt, K.table(), is_end, end)
         del gt
         sp = S.Spotter(m, T=T, a0=A0, parts=3, bits=8, kbits=8)          # its own weight tables are not used: the weights live on the card
-        ks_np = m.kind[train[:ns]].astype(np.int32)
+        ks_np = m.kind[text[:ns]].astype(np.int32)
+        ks_read = ks if ns <= n else torch.cat([ks, tk[sym_all[n:ns].long()]])
         t_host = time.time() - t2
         mark("tables to the host")
         t3 = time.time()
@@ -138,17 +146,23 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
 
         def feeder():                               # the counter's shares for the word part, a chunk of words at a time, on the cores
             for ps in range(PASSES):
-                lo = 1 + (ps % step)
-                total = len(range(lo, ns, step))
-                cuts = np.linspace(0, total, max(1, total // CHUNK) + 1).astype(np.int64)
-                for c in range(len(cuts) - 1):
-                    a, b = lo + int(cuts[c]) * step, lo + int(cuts[c + 1]) * step
-                    q.put((a, min(b, ns), sp.word_bases(train[:ns], a, min(b, ns), step, True, threads=max(1, threads - 1), ks=ks_np)))
+                lo = r0 + 1 + (ps % step)
+                segs = [(lo, min(ns, n), True)] if lo < n else []       # counted text: each sighting left out of the counts as it is read
+                if ns > n:                                              # text that was not counted: nothing to leave out
+                    segs.append((lo if lo >= n else lo + -(-(n - lo) // step) * step, ns, False))
+                for s0, s1, loo in segs:
+                    total = len(range(s0, s1, step))
+                    if total <= 0:
+                        continue
+                    cuts = np.linspace(0, total, max(1, total // CHUNK) + 1).astype(np.int64)
+                    for c in range(len(cuts) - 1):
+                        a, b = s0 + int(cuts[c]) * step, min(s0 + int(cuts[c + 1]) * step, s1)
+                        q.put((a, b, loo, sp.word_bases(text[:ns], a, b, step, loo, threads=max(1, threads - 1), ks=ks_np)))
             q.put(None)
 
         th = threading.Thread(target=feeder)
         th.start()
-        lay = SC.Lay2(K, is_end_t, CC).read(ks) if LAZY else SC.Lay(K, ks[:ns], is_end_t, CC)
+        lay = SC.Lay2(K, is_end_t, CC).read(ks_read) if LAZY else SC.Lay(K, ks[:ns], is_end_t, CC)
         del K
         slot_t = torch.from_numpy(sp.slot.astype(np.int64)).to(dev)
         sync()
@@ -163,16 +177,16 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
             waited += time.time() - tw
             if item is None:
                 break
-            a, b, bases = item
+            a, b, loo, bases = item
             places = torch.arange(a, b, step, device=dev)
             net, wh, st = SC.learn_both(lay, sym_s, sent, places, bases, slot_t, net=net, wh=wh, hidden=HIDDEN, T=T, lr=LR, lr2=HLR, a0=A0,
-                                        batch=BATCH, kind_part=bool(PARTS & 2), word_hidden=bool(WHIDDEN), lr_w=WLR)
+                                        batch=BATCH, kind_part=bool(PARTS & 2), word_hidden=bool(WHIDDEN), lr_w=WLR, loo=loo)
             tot += np.array([st[0], st[0] * st[1], st[0] * st[2], st[0] * st[3], st[0] * st[4]])
         th.join()
         sync()
         t_spot = time.time() - t3
         mark("spotter learned")
-        del lay, ks, tk
+        del lay, ks, ks_read, tk
         if not score:
             del net, wh
             if dev.type == "cuda":
@@ -234,7 +248,7 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
         if peak:
             say("the most the card held, GB: " + ", ".join("%s %.1f" % kv for kv in peak.items()) + " | host %.1f" % res["host_peak_gb"])
         json.dump(res, open(os.path.join(HERE, "runs", "spot_race2_%s.json" % tag), "w"), indent=1)
-    del w, co, sym, sym_s, sent
+    del w, co, sym, sym_all, sym_s, sent
     if dev.type == "cuda":
         torch.cuda.empty_cache()
 
@@ -248,16 +262,21 @@ def main():
     say = lambda *a: print(time.strftime("%H:%M:%S"), *a, flush=True)      # noqa: E731
     fsym, starts, words = D.full_stream()
     train, held = D.split(fsym, starts, words_n)
+    n = len(train)
+    end = max(n, min(READ, len(fsym) - len(held))) if READ else n      # the held-out end of the stream is never read
+    text = fsym[:end]
     dev = FA.device()
     say("%d words, counters with %s kinds, spotter on every %s word (parts %d, %d top words, batches of %d, %d hidden units%s, %d pass%s), on %s and %d cores" % (
         len(train), Cs, "" if step == 1 else "%dth" % step, PARTS, T, BATCH, HIDDEN, "" if WHIDDEN or not HIDDEN else " for the kind part only",
         PASSES, "" if PASSES == 1 else "es", torch.cuda.get_device_name(0) if dev.type == "cuda" else "the processor", FA.use_cores()))
     if WARM and WARM < len(train):
         t0 = time.time()
-        go(train[:WARM], held[:2000], starts[starts < WARM], words, [100], step, tag + "_warm", half, lambda *a: None, score=False)
+        go(text[:WARM], WARM, held[:2000], starts[starts < WARM], words, [100], step, tag + "_warm", half, lambda *a: None, score=False)
         say("first go on %d words, not timed (compiling): %.0f s" % (WARM, time.time() - t0))
     try:
-        go(train, held, starts, words, Cs, step, tag, half, say)
+        if end > n or READ_FROM:
+            say("the spotter reads the words %d to %d of the stream; from %d on they were not counted" % (READ_FROM, end if READ else n, n))
+        go(text, n, held, starts, words, Cs, step, tag, half, say)
     except BaseException:
         if PEAK.get(tag):                           # a run that did not fit says how far it got
             say("stopped; the most the card held before that, GB: " + ", ".join("%s %.1f" % kv for kv in PEAK[tag].items()))

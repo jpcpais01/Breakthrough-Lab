@@ -2292,3 +2292,15 @@ the words read). The transformer reads 26M words a minute; one spotter on 199 ki
   again, which has not been measured on the pod (a40c1's two passes were over different
   words). If reading again counted like new words it would give about 66.3; I expect less:
   65.6 to 66.2. **66.2 or more inside 17.03 minutes meets the mark on one run.**
+
+**The pod script can let the spotter read on past the counted words (01:27 UTC).**
+`SPOT_READ` larger than the counted words, and `SPOT_READ_FROM`: the stream's text after the
+counted part, up to the held-out end, read with nothing left out of the counts (there is
+nothing of it in them). Counting the kinds also got lighter (`fast.Views`: a 32-bit floor
+made a piece at a time, the text kept as it comes; 12 bytes a word less; same counts,
+checked against the code before).
+Cloud, 3M words counted, 100 kinds, 64 hidden units, every 4th word (a smoke test, the
+numbers are small-text numbers): reading the first 1.5M words 57.26 (as before the change,
+to the last digit); reading all 6M of which 3M were not counted 57.58, held-out 7.8657 bits
+(8.0732); reading only the 3M that were not counted 57.23, 7.9012 bits. The counter alone:
+56.76, 8.1403.
