@@ -2670,7 +2670,7 @@ what the spotter is that was tried tonight has come out inside the noise: a wide
 layer, its step, the hidden layer on the word part, more top words per kind, rows for the
 sentence's first places, rows for pairs. What moves it is how many new words it reads.
 
-## Rare words as words seen before: the line before the test (03:25 UTC)
+## Rare words as words seen before: the line before the test (03:24 UTC)
 
 The kind part gives a word a row of its own (as "this word stood d places back") only if
 it is among the 30,000 most frequent. Of the exam's 2,486 different words, 643 are rarer
