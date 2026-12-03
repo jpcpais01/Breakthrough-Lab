@@ -2328,3 +2328,11 @@ no noise from the sorting. **Kept if the exam rises by 0.3 or more (61.94) and t
 not get worse (7.1617 or less); the gain should sit in subject-verb agreement, anaphors and
 principle A.** Expected: +0.3 to +0.8, and I would not be surprised by nothing: at 9.8M
 words these families may be short of text more than of rows.
+
+**Result (01:37 UTC): not kept.** With the rows 61.82 and 7.1683 bits, without 61.64 and
+7.1617: +0.18 on the exam where the line was +0.3, the bits 0.0066 worse where the line was
+no worse, and the pass 9% slower (387 s against 355 s). The families it was meant for moved
+a little the right way (subject-verb agreement +0.4 over 6 families, anaphors and principle
+A +0.5 over 9, "ever/any" +2.3 over 7), others lost (determiner and noun -0.4, islands
+-0.3). Too small to tell from the exam's own grain at this size. The rows stay in the code
+as see bits 16 and 32, off. Expected +0.3 to +0.8: wrong on the high side.
