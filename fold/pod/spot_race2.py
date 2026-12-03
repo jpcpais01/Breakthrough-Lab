@@ -25,6 +25,9 @@ and the word part from them as they come (spot_card.learn_both), with or without
                  later runs with the same name, so that two settings of the spotter are compared on the same counters;
                  the sorting's seconds, as measured when it was made, stay on the clock
     SPOT_LR      step of the rows' weights (default 0.05); SPOT_WLR a step of its own for the word part
+    SPOT_SEQ     hidden units of a recurrent layer (a GRU over the sentence so far) in place of SPOT_HIDDEN's bag
+                 (default 0 = none; the spotter must read every word: step 1). SPOT_SEQ_W: width of what it hands
+                 the word part (default 64; 0 = kind part only), SPOT_SEQ_EMB (128), SPOT_SEQ_LAYERS (1), SPOT_SEQ_LMAX (64)
     SPOT_LAZY    1 (default) = the card keeps nothing per word read, so the spotter can read a text of any length;
                  0 = the layout of the runs up to step 5 (same guesses, arrays as long as the text read)
 
@@ -61,6 +64,11 @@ READ_FROM = int(os.environ.get("SPOT_READ_FROM", "0"))  # ... and from this word
 SEE = int(os.environ.get("SPOT_SEE", "15"))             # which rows the spotter has (spot_card.rows): 15 = as always; +64 = the kind just before paired with the kind d places back
 DBACK = int(os.environ.get("SPOT_D", "8"))              # places back that get rows of their own
 MAXW = int(os.environ.get("SPOT_MAXW", "30000"))        # the kind part: only the so many most frequent words get rows of their own as words seen before
+SEQ = int(os.environ.get("SPOT_SEQ", "0"))              # hidden units of a recurrent layer over the sentence so far (spot_card.SeqNet), in place of the bag; 0 = none
+SEQ_W = int(os.environ.get("SPOT_SEQ_W", "64"))         # ... the width of what it hands the word part (0 = it feeds the kind part only)
+SEQ_EMB = int(os.environ.get("SPOT_SEQ_EMB", "128"))
+SEQ_LAYERS = int(os.environ.get("SPOT_SEQ_LAYERS", "1"))
+SEQ_LMAX = int(os.environ.get("SPOT_SEQ_LMAX", "64"))   # a sentence longer than this is read in pieces
 KINDS = os.environ.get("SPOT_KINDS", "")      # a name: the sorting into kinds is kept under it and used again by later runs
 LAZY = os.environ.get("SPOT_LAZY", "1") == "1"  # the card keeps nothing per word read (spot_card.Lay2); 0 = the layout of the first runs
 PEAK = {}                                     # run name -> the most the card held in each stage, GB
@@ -86,6 +94,7 @@ def go(text, n, held, starts, words, Cs, step, tag, half, say, score=True):
     ns = min(len(text), READ) if READ else n        # the spotter reads the words r0..ns of the stream; those from n on were not counted
     r0 = READ_FROM if READ_FROM < ns else 0
     assert LAZY or ns <= n, "reading text that was not counted needs SPOT_LAZY=1"
+    assert not SEQ or (step == 1 and PARTS == 3), "the recurrent layer reads every word, for both parts"
     nc = min(n, SORT_FROM) if SORT_FROM else n      # the sorting into kinds looks at the neighbours in the first nc words
     t0 = time.time()
     sym_all = torch.from_numpy(text).to(dev)
@@ -110,7 +119,7 @@ def go(text, n, held, starts, words, Cs, step, tag, half, say, score=True):
     mark("word table to the host")
     res = {"tag": tag, "words": n, "counters": Cs, "step": step, "cores": threads, "device": str(dev), "lr": LR, "word_lr": WLR, "a0": A0,
            "kinds_kept_as": KINDS, "parts": PARTS, "T": T, "batch": BATCH, "hidden": HIDDEN, "word_hidden": WHIDDEN, "hidden_lr": HLR, "passes": PASSES,
-           "heaps": HEAPS, "forget": list(FORGET), "sorted_from_words": nc, "spotter_reads_from": r0, "spotter_reads_words": ns, "lazy": LAZY, "see": SEE, "places_back": DBACK, "words_with_rows": MAXW, "word_entries": int(w.keys),
+           "heaps": HEAPS, "forget": list(FORGET), "sorted_from_words": nc, "spotter_reads_from": r0, "spotter_reads_words": ns, "lazy": LAZY, "recurrent": [SEQ, SEQ_W, SEQ_EMB, SEQ_LAYERS, SEQ_LMAX], "see": SEE, "places_back": DBACK, "words_with_rows": MAXW, "word_entries": int(w.keys),
            "seconds_words": t_words, "seconds_shared": t_shared, "seconds_word_table_to_host": t_table, "per": {}}
     base_e, mine_e, base_h, mine_h = [], [], [], []
     for C in Cs:
@@ -192,6 +201,11 @@ def go(text, n, held, starts, words, Cs, step, tag, half, say, score=True):
             if isinstance(item, BaseException):
                 raise item
             a, b, loo, bases = item
+            if SEQ:
+                net, wh, st = SC.learn_seq(lay, sym_s, sent, a, b, bases, slot_t, net=net, wh=wh, hidden=SEQ, T=T, lr=LR, lr2=HLR, a0=A0, batch=BATCH,
+                                           lr_w=WLR, loo=loo, see=SEE, D=DBACK, maxw=MAXW, emb=SEQ_EMB, layers=SEQ_LAYERS, wproj=SEQ_W, lmax=SEQ_LMAX)
+                tot += np.array([st[0], st[0] * st[1], st[0] * st[2], st[0] * st[3], st[0] * st[4]])
+                continue
             places = torch.arange(a, b, step, device=dev)
             net, wh, st = SC.learn_both(lay, sym_s, sent, places, bases, slot_t, net=net, wh=wh, hidden=HIDDEN, T=T, lr=LR, lr2=HLR, a0=A0,
                                         batch=BATCH, kind_part=bool(PARTS & 2), word_hidden=bool(WHIDDEN), lr_w=WLR, loo=loo, see=SEE, D=DBACK, maxw=MAXW)
@@ -217,6 +231,8 @@ def go(text, n, held, starts, words, Cs, step, tag, half, say, score=True):
         t5 = time.time()
 
         def kinds_fn(s_, sent_):
+            if SEQ:
+                return SC.kinds_seq(net_h, sp, s_, sent_)
             if PARTS & 2:
                 return SC.kinds_deep(net_h, sp, s_, sent_)
             parts = np.empty((len(s_) - 1, 2))
@@ -224,6 +240,8 @@ def go(text, n, held, starts, words, Cs, step, tag, half, say, score=True):
             return parts[:, 0]
 
         def within_fn(s_, sent_, bases=None):
+            if SEQ:
+                return SC.within_seq(net_h, wh_h, sp, s_, sent_, bases)
             return SC.within_deep(net_h, wh_h, sp, s_, sent_, bases)
 
         sp.kinds = kinds_fn

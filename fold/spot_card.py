@@ -753,3 +753,200 @@ def within_deep(net, wh, sp, sym, sent, bases=None):
         y = torch.where(st[1:] < len(slot), slot[st[1:].clamp(max=len(slot) - 1)], torch.full_like(st[1:], -1))   # a word the counter never saw has no place
         new, z, _ = word_guess(PW, PM, MINE, y, wh.pushes(flat_w, per_w, kt[1:], h))
         return torch.log2((new / z).clamp(min=1e-30, max=1.0)).double().numpy()
+
+
+# ---------------------------------------------------------------- a recurrent hidden layer in place of the bag
+
+class SeqNet:
+    """The rows' weights (W, as in Net) and, in place of the bag of row vectors, a recurrent hidden
+    layer: a GRU reads the sentence so far one word at a time, each word as the vector of its kind
+    plus, for the most frequent words, a vector of its own. U turns its state into a push on every
+    kind; P narrows the state for the word part (WordHead.U then turns that into a push on each top
+    word of the kind). P(kind) = chain's guess x exp(rows' weights + U state), rescaled.
+    No attention anywhere. A recurrent net on top of a counter with kinds is a known kind of model
+    (class-based recurrent language models of about 2011); here the counter is the starting guess."""
+
+    def __init__(self, C, hidden, dev, kbits=20, a0=1.0, lr2=0.002, real=torch.float32, seed=0, emb=128, maxw=30000, layers=1, wproj=64, lmax=64):
+        torch.manual_seed(seed)
+        self.C, self.hidden, self.dev, self.real, self.linear = C, hidden, dev, real, True
+        self.maxw, self.wproj, self.lmax = maxw, wproj, lmax
+        self.mask = (1 << kbits) - 1
+        self.W = torch.zeros((1 << kbits, C), dtype=real, device=dev)
+        self.A = torch.full((1 << kbits, C), a0, dtype=real, device=dev)
+        self.ek = torch.nn.Embedding(C + 1, emb).to(dev)
+        self.ew = torch.nn.Embedding(maxw + 1, emb).to(dev)        # the last one: any rarer word
+        torch.nn.init.normal_(self.ek.weight, std=0.5)
+        torch.nn.init.normal_(self.ew.weight, std=0.5)
+        self.gru = torch.nn.GRU(emb, hidden, num_layers=layers, batch_first=True).to(dev)
+        self.U = torch.zeros((C, hidden), dtype=real, device=dev, requires_grad=True)
+        self.P = torch.nn.Linear(hidden, wproj, bias=False).to(dev) if wproj else None
+        self.pars = list(self.ek.parameters()) + list(self.ew.parameters()) + list(self.gru.parameters()) + [self.U] + (list(self.P.parameters()) if wproj else [])
+        self.opt = torch.optim.Adam(self.pars, lr=lr2)
+        self.rng = np.random.RandomState(seed)
+        self.seen = None
+
+    def weights(self):
+        return int(sum(p.numel() for p in self.pars))
+
+    def to_host(self):
+        import copy
+        net = object.__new__(SeqNet)
+        net.__dict__.update(self.__dict__)
+        net.dev = torch.device("cpu")
+        net.W, net.A = self.W.cpu(), None
+        net.ek, net.ew, net.gru = (copy.deepcopy(x).cpu() for x in (self.ek, self.ew, self.gru))
+        net.P = copy.deepcopy(self.P).cpu() if self.P is not None else None
+        net.U = self.U.detach().cpu()
+        net.pars = net.opt = None
+        return net
+
+
+def pieces(sent, idx, lmax, floor):
+    """The words idx (one after another in the text) cut into the pieces the recurrent layer reads from
+    an empty state: a piece begins where a sentence begins, at `floor`, and every lmax words after.
+    Returns the pieces' first words and their lengths."""
+    s = torch.minimum(sent[idx].clamp(min=floor), idx)
+    new = ((idx - s) % lmax) == 0
+    new[0] = True
+    return idx[new], torch.bincount(torch.cumsum(new, 0) - 1, minlength=int(new.sum()))
+
+
+def seq_hidden(net, sym, ks, st, ln):
+    """The recurrent layer's state before each word of the pieces (first words st, lengths ln), having
+    read the words of the piece before it and, first of all, the word just before the piece (a
+    sentence's end mark when the piece is a sentence). Returns [words, hidden] and the words' places."""
+    L = int(ln.max())
+    ar = torch.arange(L, device=st.device).reshape(1, -1)
+    P = st.reshape(-1, 1) + ar
+    M = ar < ln.reshape(-1, 1)
+    prev = (P - 1).clamp(min=0, max=len(ks) - 1)
+    x = net.ek(ks[prev].long()) + net.ew(sym[prev].long().clamp(max=net.maxw))
+    out, _ = net.gru(x)
+    return out[M], P[M]
+
+
+def learn_seq(lay, sym, sent, a, b, bases, slot, net=None, wh=None, hidden=256, T=64, lr=0.05, lr2=0.002, a0=1.0, batch=16384,
+              D=8, see=15, maxw=30000, warm=256, lr_w=None, loo=True, emb=128, layers=1, wproj=64, lmax=64, clip=1.0):
+    """One pass of both parts over the words a..b-1 of the text, with a recurrent hidden layer (SeqNet)
+    in place of learn_both's bag. bases = (PW, PM, MINE) for those words in order. The words are taken
+    a sentence at a time (pieces), sentences of like length together, about `batch` words per step, the
+    steps in a shuffled order; the rows' weights are stepped as in learn, everything else by Adam."""
+    dev, real, C = lay.dev, lay.real, lay.C
+    fresh = net is None
+    if net is None:
+        net = SeqNet(C, hidden, dev, a0=a0, lr2=lr2, real=real, emb=emb, maxw=maxw, layers=layers, wproj=wproj, lmax=lmax)
+    if wh is None:
+        wh = WordHead(C, T, dev, a0=a0, hidden=wproj, lr2=lr2, real=real)
+    PW, PM, MINE = (torch.from_numpy(x).to(dev) for x in bases)
+    st, ln = pieces(sent, torch.arange(a, b, device=dev), net.lmax, a)
+    lens = ln.cpu().numpy()
+    groups, p = [], 0
+    if fresh:                                       # fresh weights: the first steps are small (as in learn)
+        size = min(warm, batch)
+        while size < batch and p < len(lens):
+            q = min(len(lens), p + 1 + int(np.searchsorted(np.cumsum(lens[p:]), size)))
+            groups.append(np.arange(p, q))
+            p, size = q, size * 2
+    rest = np.arange(p, len(lens))
+    rest = rest[np.argsort(lens[rest], kind="stable")]
+    if len(rest):
+        cuts = np.flatnonzero(np.diff((np.cumsum(lens[rest]) - 1) // batch)) + 1
+        gs = np.split(rest, cuts)
+        net.rng.shuffle(gs)
+        groups += gs
+    stt = torch.zeros(5, dtype=torch.float64, device=dev)
+    for g in groups:
+        gi = torch.from_numpy(g).to(dev)
+        h, idx = seq_hidden(net, sym, lay.ks, st[gi], ln[gi])
+        B = len(idx)
+        ar = torch.arange(B, device=dev)
+        k = lay.ks[idx].long()
+        wi = sym[idx].long()
+        y = torch.where(wi < len(slot), slot[wi.clamp(max=len(slot) - 1)].long(), torch.full_like(wi, -1))
+        pw, pm, mine = PW[idx - a], PM[idx - a], MINE[idx - a]
+        (flat, per), (flat_w, per_w) = rows2(sym, lay.ks, sent, idx, (net.mask, wh.mask), D, see, (maxw, 1 << 30), (None, k))
+        offs = torch.cumsum(per, 0) - per
+        p0 = lay.base(idx, loo)
+        f = TF.embedding_bag(flat, net.W, offs, mode="sum") + h @ net.U.T
+        lq = torch.log_softmax(torch.log(p0.clamp(min=1e-30)) + f.clamp(-30.0, 30.0), 1)
+        loss = -lq[ar, k].sum()
+        fw = wh.pushes(flat_w, per_w, k, net.P(h) if net.P is not None else None)
+        new, z, e = word_guess(pw, pm, mine, y, fw)
+        loss = loss - torch.log((new / z).clamp(min=1e-30)).sum()
+        net.opt.zero_grad()
+        if wh.opt is not None:
+            wh.opt.zero_grad()
+        (loss / B).backward()
+        torch.nn.utils.clip_grad_norm_(net.pars, clip)
+        net.opt.step()
+        if wh.opt is not None:
+            wh.opt.step()
+        with torch.no_grad():
+            stt[0] += B
+            stt[1] -= torch.log2(p0[ar, k].clamp(min=1e-30)).sum()
+            stt[2] -= lq[ar, k].sum() / math.log(2)
+            q = torch.exp(lq.detach())
+            q[ar, k] -= 1.0
+            step_rows(net.W, net.A, flat, per, q, lr, real)
+            stt[3] -= torch.log2((mine / pm).clamp(min=1e-30, max=1.0)).sum()
+            stt[4] -= torch.log2((new / z).clamp(min=1e-30, max=1.0)).sum()
+            gw = (e / z.reshape(-1, 1)).detach()
+            gw[ar[y >= 0], y[y >= 0]] -= 1.0
+            step_rows(wh.W, wh.A, flat_w, per_w, gw, lr if lr_w is None else lr_w, real)
+    n = float(stt[0])
+    return net, wh, (int(n), float(stt[1]) / n, float(stt[2]) / n, float(stt[3]) / n, float(stt[4]) / n)
+
+
+def seq_states(net, st, kt, sent, idx, many=2048):
+    """The recurrent layer's state before each of the words idx (one after another) on the processor,
+    [len(idx), hidden]. Kept for the next call on the same text (the kind part and the word part ask in turn)."""
+    key = (len(st), hash(st.numpy().tobytes()), hash(sent.numpy().tobytes()))
+    if net.seen is not None and net.seen[0] == key:
+        return net.seen[1]
+    s0, ln = pieces(sent, idx, net.lmax, int(idx[0]))
+    order = torch.argsort(ln, stable=True)
+    H = torch.zeros((len(idx), net.hidden), dtype=net.real)
+    for q in range(0, len(order), many):
+        g = order[q:q + many]
+        h, where = seq_hidden(net, st, kt, s0[g], ln[g])
+        H[where - int(idx[0])] = h
+    net.seen = (key, H)
+    return H
+
+
+def kinds_seq(net, sp, sym, sent):
+    """log2 P(kind | sentence so far) for sym[1:] by a SeqNet on the processor (as kinds_deep for a Net)."""
+    m = sp.m
+    sym = np.asarray(sym, dtype=np.int32)
+    k = m.kind[sym].astype(np.int32)
+    pk = np.zeros((len(sym) - 1, m.C))
+    chain_all(m.K.keys, m.K.cnt, m.K.tot, m.K.n1, m.K.n2, m.K.n3, m.knk[0], m.stack(k), m.off[0], m.gran[0], m.gmap, m.lens[0, :m.nlev[0]], m.C, pk)
+    idx = torch.arange(1, len(sym))
+    kt = torch.from_numpy(k).long()
+    st = torch.from_numpy(sym).long()
+    sent = torch.from_numpy(np.asarray(sent, dtype=np.int64))
+    with torch.no_grad():
+        flat, per = rows(st, kt, sent, idx, net.mask, sp.D, sp.ksee, sp.maxw)
+        h = seq_states(net, st, kt, sent, idx)
+        f = TF.embedding_bag(flat, net.W, torch.cumsum(per, 0) - per, mode="sum") + h @ net.U.T
+        lq = torch.log_softmax(torch.log(torch.from_numpy(pk).to(net.real).clamp(min=1e-30)) + f.clamp(-30.0, 30.0), 1)
+        return (lq[torch.arange(len(idx)), kt[1:]] / math.log(2)).double().numpy()
+
+
+def within_seq(net, wh, sp, sym, sent, bases=None):
+    """log2 P(word | kind, sentence so far) for sym[1:] by a WordHead fed by a SeqNet (as within_deep)."""
+    sym = np.asarray(sym, dtype=np.int32)
+    if bases is None:
+        bases = sp.word_bases(sym, 1, len(sym), 1, False, threads=1)
+    PW, PM, MINE = (torch.from_numpy(x) for x in bases)
+    kt = torch.from_numpy(sp.m.kind[sym].astype(np.int64))
+    st = torch.from_numpy(sym).long()
+    sent = torch.from_numpy(np.asarray(sent, dtype=np.int64))
+    idx = torch.arange(1, len(sym))
+    with torch.no_grad():
+        h = net.P(seq_states(net, st, kt, sent, idx)) if (wh.U is not None and net.P is not None) else None
+        flat_w, per_w = rows(st, kt, sent, idx, wh.mask, sp.D, sp.see, 1 << 30, kt[1:])
+        slot = torch.from_numpy(sp.slot.astype(np.int64))
+        y = torch.where(st[1:] < len(slot), slot[st[1:].clamp(max=len(slot) - 1)], torch.full_like(st[1:], -1))
+        new, z, _ = word_guess(PW, PM, MINE, y, wh.pushes(flat_w, per_w, kt[1:], h))
+        return torch.log2((new / z).clamp(min=1e-30, max=1.0)).double().numpy()

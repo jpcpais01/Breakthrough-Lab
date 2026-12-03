@@ -2779,3 +2779,49 @@ fall over on a slip of mine. Their memory at full size is the one unknown.
 João asked at 04:07 where we stand; answered with the table (1 minute ahead, 4 minutes
 ahead by 0.70 on three runs a side, 17 minutes behind by 0.9, the reading half of the
 scale idea failed, the counting half is next).
+
+**Reading to 500M words: 65.43 at 15.28 minutes. The 17-minute mark is not met (04:16 UTC).**
+`a40k3`, one counter of 200 kinds on the first 100M words of the 600M-word stream, the
+spotter reading every word of the first 500M once:
+
+| Run | Counted | Spotter reads | Alone | With the spotter | Held-out bits | Race clock |
+|---|---|---|---|---|---|---|
+| a40d100 (pair 400+200, every 4th word) | 100M | 99M | 62.18 | 64.54 | 8.1503 to 7.7805 | 3.09 min |
+| a40k0 | 100M | 99M | 61.74 | 65.21 | 8.3277 to 7.8589 | 3.75 min |
+| a40k2 | 100M | 300M | 61.74 | 65.28 | 8.3277 to 7.7568 | 9.26 min |
+| a40k3 | 100M | 500M | 61.74 | 65.43 | 8.3277 to 7.7270 | 15.28 min |
+
+- a40k3 over a40k2: +0.15, line 0.3: **not met.** Five times the text read lifts the exam
+  by 0.22 in all (65.21 to 65.43), which is inside what one spotter moves between two runs.
+- The 17-minute mark (66.2 inside 17.03 minutes): 65.43 at 15.28 minutes, **0.77 short.**
+  The transformer's 66.19 there is one run.
+- Held-out bits keep falling as it reads (7.859, 7.757, 7.727) and the exam does not
+  follow: the same parting of bits and exam as in every test of this night.
+- Families that moved most from a40k0 to a40k3: up anaphor_gender_agreement 60.0 to 67.2,
+  npi_present_1 47.8 to 53.6, existential_there_subject_raising 59.4 to 63.8; down
+  wh_island 65.0 to 58.0, only_npi_scope 50.4 to 44.6, sentential_subject_island 51.6 to 45.8.
+- Clock of a40k3: 899 s predicted, 916.6 s measured.
+
+**João ordered everything paused at 04:19 UTC and stopped the pod himself.** State as left:
+
+- The pod: `a40k1s` (300M words counted) had started at 04:16:37 and was cut off about
+  three minutes in. Nothing came of it. **The counting half of the scale idea (the lines
+  for a40k1s and a40k6 above) is therefore still not measured**, and neither are part B
+  (pair on 300M words) and part G (the transformer on 300M and 600M words). The session on
+  the pod is ended. Whether the pod's disk (the 600M-word stream `data_pod600`, 4.7 GB,
+  348 s to rebuild; the kept sortings `runs/kinds_s5_*`) survives depends on how it was
+  stopped. All result files up to a40k3 are in `runs/` here.
+- The cloud container: nothing running.
+- **A recurrent hidden layer, written tonight, not yet tested against anything**
+  (`spot_card.SeqNet`, `learn_seq`, `kinds_seq`, `within_seq`; `SPOT_SEQ=<hidden units>` in
+  `pod/spot_race2.py`, off by default). A GRU reads the sentence so far (each word as the
+  vector of its kind plus, for the 30,000 most frequent words, its own), in place of the
+  bag of row vectors; the rows and the counter's guess stay. No attention. It is a known
+  kind of model (class-based recurrent language models on top of counts, about 2011): to
+  be said in any report. One smoke run only (2M words counted, 64 units, the processor):
+  runs and scores, exit 0, 57.16 alone and 58.51 with it. That says it works, not that it
+  helps. The default path (`SPOT_SEQ=0`) was not run again after the edit; the edit only
+  adds branches behind `if SEQ`.
+- No line was written yet for the recurrent layer. To be written before its first real
+  run: the same counter and the same words read as a bag run (cloud: `ck0`, 61.58; pod:
+  `a40k0`, 65.21), ahead by 0.5 or more to count, with its seconds on the clock.
