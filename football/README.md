@@ -62,8 +62,9 @@ Transfermarkt bucket and Understat. Polymarket, exactly as run on João's PC on 
 `pm_prices` writes one line per market to `pm/prices.jsonl`: `side` (home, draw, away), `kickoff`
 (UTC epoch seconds), `history` (10-minute bars from 48 h before kickoff) and `history_fine`
 (1-minute bars over the last 2 h). It runs at 7 requests a second (`PM_RATE`), about 2.3 hours for
-29,043 markets, and is resumable. Three-way markets go back to Aug 2024 for the Premier League;
-most other leagues start with 2025/26.
+29,043 markets, and is resumable. Coverage, as found while fixing the fetcher and not yet counted
+by league and season: the Premier League has a full 2024/25 series (oldest matches Aug 2024), the
+other leagues only a few big matches before 2025/26. Count it before trusting any profit figure.
 `gh/` comes straight from GitHub:
 `raw.githubusercontent.com/salimt/football-datasets/main/datalake/transfermarkt/player_injuries/player_injuries.csv`.
 
