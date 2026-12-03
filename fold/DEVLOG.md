@@ -2205,7 +2205,7 @@ If the card still runs out at 300M words, the run is repeated at 200M and the lo
 The pod script now writes the most the card held in each stage (`card_gb_by_stage`) and the
 host's peak, so that a run that does not fit says where.
 
-**Pod, step 4, result (runs 00:26 to 01:00 UTC; written 01:06).** Four settings on the same
+**Pod, step 4, result (runs 00:26 to 01:00 UTC; written 01:05).** Four settings on the same
 two counters (sorting kept as `s4`; without the spotter 62.27 together in all four, every
 family identical). 100M words, 128 hidden units on the kind part unless said.
 
