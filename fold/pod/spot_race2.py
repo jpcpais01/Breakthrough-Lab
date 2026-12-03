@@ -25,7 +25,7 @@ and the word part from them as they come (spot_card.learn_both), with or without
 The clock (RACE.md): from putting the text on the card to the end of the last pass, counters one after
 another; it stops while a counter is scored. Results: runs/spot_race2_<name>.json and a .pkl per counter.
 """
-import os, sys, time, json, pickle, threading, queue
+import os, sys, time, json, pickle, threading, queue, resource
 import numpy as np
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
@@ -59,6 +59,12 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
     dev = FA.device()
     threads = FA.use_cores()
     sync = (lambda: torch.cuda.synchronize()) if dev.type == "cuda" else (lambda: None)
+    peak = {}
+
+    def mark(stage):                                # the most the card held during a stage, in GB
+        if dev.type == "cuda":
+            peak[stage] = round(max(peak.get(stage, 0.0), torch.cuda.max_memory_allocated() / 2 ** 30), 2)
+            torch.cuda.reset_peak_memory_stats()
     wid = {w: i for i, w in enumerate(words)}
     is_end_w = np.zeros(len(words), dtype=bool)
     for p in (".", "?", "!"):
@@ -72,16 +78,19 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
     w = FA.Words(sym, parts=HEAPS, forget=FORGET, piece=PIECE)
     sync()
     t_words = time.time() - t0
+    mark("exact words counted")
     co = KF.Company(sym[:nc], counts if nc == n else np.bincount(train[:nc], minlength=len(words)), words, seed=int(os.environ.get("FAST_SEED", "0")))
     sent = torch.from_numpy(S.sentence_starts(train[:ns], is_end_w, starts[starts < ns])).to(dev)
     sym_s = sym[:ns].long()
     sync()
     t_shared = time.time() - t0
+    mark("neighbours gathered")
     say("exact words counted (%.1f s, %d entries%s) and neighbours gathered: %.1f s" % (
         t_words, w.keys, ", %d heaps, runs of 3 to 5 words seen once left out" % HEAPS if FORGET else "", t_shared))
     W = w.table()
     w.lv = None                                     # the sums over a kind need only the runs' own list (w.levels)
     t_table = time.time() - t0 - t_shared
+    mark("word table to the host")
     res = {"tag": tag, "words": n, "counters": Cs, "step": step, "cores": threads, "device": str(dev), "lr": LR, "word_lr": WLR, "a0": A0,
            "kinds_kept_as": KINDS, "parts": PARTS, "T": T, "batch": BATCH, "hidden": HIDDEN, "word_hidden": WHIDDEN, "hidden_lr": HLR, "passes": PASSES,
            "heaps": HEAPS, "forget": list(FORGET), "sorted_from_words": nc, "spotter_reads_words": ns, "word_entries": int(w.keys),
@@ -98,6 +107,7 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
             t_sort = time.time() - t1
             if kf:
                 pickle.dump((kind, end, t_sort), open(kf, "wb"))
+        mark("sorted into kinds")
         t1 = time.time()
         tk = torch.from_numpy(kind.astype(np.int32)).to(dev)
         CC = int(kind.max()) + 1
@@ -108,6 +118,7 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
         K = FA.Kinds(ks, is_end_t, 2 * CC, piece=PIECE if n > PIECE else 0)
         sync()
         t_count = t_sort + time.time() - t1
+        mark("kinds counted")
         t2 = time.time()
         gt = g.table()
         del g
@@ -116,6 +127,7 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
         sp = S.Spotter(m, T=T, a0=A0, parts=3, bits=8, kbits=8)          # its own weight tables are not used: the weights live on the card
         ks_np = m.kind[train[:ns]].astype(np.int32)
         t_host = time.time() - t2
+        mark("tables to the host")
         t3 = time.time()
         q = queue.Queue(maxsize=8)
 
@@ -136,6 +148,7 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
         slot_t = torch.from_numpy(sp.slot.astype(np.int64)).to(dev)
         sync()
         t_lay = time.time() - t3
+        mark("laid out")
         net = wh = None
         tot = np.zeros(5)
         waited = 0.0
@@ -153,6 +166,7 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
         th.join()
         sync()
         t_spot = time.time() - t3
+        mark("spotter learned")
         del lay, ks, tk
         if not score:
             del net, wh
@@ -210,6 +224,10 @@ def go(train, held, starts, words, Cs, step, tag, half, say, score=True):
         say("ALL: %d counters together, open half %.2f without and %.2f with the spotter | %.2f minutes on the race clock" % (
             len(Cs), last["together"][0], last["together"][1], last["clock_so_far"] / 60))
         res["minutes"] = last["clock_so_far"] / 60
+        res["card_gb_by_stage"] = peak
+        res["host_peak_gb"] = round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2 ** 20, 2)
+        if peak:
+            say("the most the card held, GB: " + ", ".join("%s %.1f" % kv for kv in peak.items()) + " | host %.1f" % res["host_peak_gb"])
         json.dump(res, open(os.path.join(HERE, "runs", "spot_race2_%s.json" % tag), "w"), indent=1)
     del w, co, sym, sym_s, sent
     if dev.type == "cuda":

@@ -2188,7 +2188,7 @@ forgetting) against counting the first 100M (as until now).
   free under the rule of equal cost).
 Expected: +1.0 without the spotter, 65.2 with it at about 3.5 minutes.
 
-**Two more changes for the run above 100M words (00:55 UTC), both checked to give the same
+**Two more changes for the run above 100M words (00:54 UTC), both checked to give the same
 numbers.**
 - The card's layout for the kind part (`spot_card.Lay`) listed a context's followers from
   the text it was given. Over a prefix it would miss followers seen only later, and the
@@ -2197,7 +2197,10 @@ numbers.**
 - The kinds' table grows nearly with the text and forgetting does not shrink it (at 30M
   words 50.7M entries for 400 kinds, against 72M for the word table without forgetting;
   about 350M expected at 300M words). Moving it to the host held it twice on the card.
-  `fast.merge_pack` sorts once and moves one field at a time. `tests/big_same.py` says ALL
+  `fast.merge_pack` sorts a range of keys at a time (every block is in key order, so a range
+  is a slice of each) and moves one field at a time. `tests/big_same.py` says ALL
   THE SAME, and the pod script on 3M words gives the same scores to the last digit
   (55.47 and 56.06, 8.1531 and 8.2245 bits).
 If the card still runs out at 300M words, the run is repeated at 200M and the log says so.
+The pod script now writes the most the card held in each stage (`card_gb_by_stage`) and the
+host's peak, so that a run that does not fit says where.

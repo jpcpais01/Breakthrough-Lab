@@ -197,21 +197,49 @@ def pack(sk, fields):
     return keys, out
 
 
+RANGE = 64_000_000                                  # entries sorted at a time when a table goes to the host
+
+
 def merge_pack(blocks, width):
-    """merge() and then pack(), with one field on the device at a time: for tables that would
-    not fit there twice. The same arrays."""
+    """merge() and then pack(), a range of keys and one field on the device at a time: for
+    tables that would not fit there twice. Every block's keys are in order, so a range of
+    keys is a slice of each block. The same arrays."""
     dev = blocks[0][0].device
-    sk, perm = torch.sort(torch.cat([b[0] for b in blocks]))
-    keys, _ = pack(sk, [])
-    ne = len(sk)
-    del sk
-    out = []
-    for j in range(1, width + 1):
-        f = torch.cat([b[j] if b[j] is not None else torch.zeros(len(b[0]), dtype=torch.int32, device=dev) for b in blocks])[perm]
-        a = np.zeros(ne + 1, dtype=np.int32)
-        a[1:] = f.cpu().numpy()
-        out.append(a)
-        del f
+    ne = sum(len(b[0]) for b in blocks)
+    bits = max(1, int(np.ceil(np.log2(max(ne, 2)))) - 3)
+    ns = (1 << bits) + 1
+    L = ne + 1 + ns + 2
+    pad = 1 if L & (L - 1) == 0 else 0
+    keys = np.zeros(L + pad, dtype=np.uint64)
+    out = [np.zeros(ne + 1, dtype=np.int32) for _ in range(width)]
+    ranges = 1 + ne // RANGE
+    if ranges > 1 and not all(bool((b[0][1:] >= b[0][:-1]).all()) for b in blocks):
+        ranges = 1
+    edges = [-(1 << 63) + r * ((1 << 64) // ranges) for r in range(1, ranges)]
+    cuts = [[0] + [int(torch.searchsorted(b[0], torch.tensor(e, dtype=torch.int64, device=dev))) for e in edges] + [len(b[0])] for b in blocks]
+    hist = torch.zeros(1 << bits, dtype=torch.int64, device=dev)
+    at = 1
+    for r in range(ranges):
+        part = [(b, c[r], c[r + 1]) for b, c in zip(blocks, cuts) if c[r + 1] > c[r]]
+        if not part:
+            continue
+        sk, perm = torch.sort(torch.cat([b[0][lo:hi] for b, lo, hi in part]))
+        m = len(sk)
+        hist += torch.bincount((sk >> (64 - bits)) + (1 << (bits - 1)), minlength=1 << bits)
+        keys[at:at + m] = (sk ^ SIGN).cpu().numpy().view(np.uint64)
+        del sk
+        for j in range(1, width + 1):
+            f = torch.cat([b[j][lo:hi] if b[j] is not None else torch.zeros(hi - lo, dtype=torch.int32, device=dev) for b, lo, hi in part])[perm]
+            out[j - 1][at:at + m] = f.cpu().numpy()
+            del f
+        del perm
+        at += m
+    starts = torch.zeros(ns, dtype=torch.int64, device=dev)
+    starts[1:] = torch.cumsum(hist, 0)
+    starts += 1
+    keys[ne + 1:ne + 1 + ns] = starts.cpu().numpy().view(np.uint64)
+    keys[-2] = ne
+    keys[-1] = bits
     return keys, out
 
 

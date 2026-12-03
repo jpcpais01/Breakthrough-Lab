@@ -61,6 +61,16 @@ for lev in sorted(K0.ctx):
 same("kinds' counts of counts", [torch.from_numpy(K0.nk)], [torch.from_numpy(K1.nk)])
 del w1, g1, K1
 
+# tables to the host a range of keys at a time: the same arrays as the one sort and pack
+for name, blocks, width in (("word table to the host in ranges", [w0.lv[n] for n in sorted(w0.lv)], 5),
+                            ("sums' table to the host in ranges", [g0.lv[n] for n in sorted(g0.lv)], 4),
+                            ("kinds' table to the host in ranges", [(k, c, None, None, None, None) for k, c in K0.gram.values()] + [(k, None, t, a1, a2, a3) for k, t, a1, a2, a3 in K0.ctx.values()], 5)):
+    k0, f0 = FA.pack(*FA.merge(blocks, width))
+    keep, FA.RANGE = FA.RANGE, max(1000, sum(len(b[0]) for b in blocks) // 7)
+    k1, f1 = FA.merge_pack(blocks, width)
+    FA.RANGE = keep
+    same(name, [torch.from_numpy(k0.view(np.int64))] + [torch.from_numpy(x) for x in f0], [torch.from_numpy(k1.view(np.int64))] + [torch.from_numpy(x) for x in f1])
+
 # forgetting: the full table with the switch against the table that leaves the runs out
 t0 = time.time()
 w2 = FA.Words(sym, parts=parts, forget=FORGET, piece=max(1000, n_words // 3))
