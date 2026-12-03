@@ -2337,7 +2337,7 @@ A +0.5 over 9, "ever/any" +2.3 over 7), others lost (determiner and noun -0.4, i
 -0.3). Too small to tell from the exam's own grain at this size. The rows stay in the code
 as see bits 16 and 32, off. Expected +0.3 to +0.8: wrong on the high side.
 
-## The hidden layer's step with the pod's large batches (line written 01:39 UTC, before the runs)
+## The hidden layer's step with the pod's large batches (line written 01:38 UTC, before the runs)
 
 On the pod a batch is 16,384 words, so 25M words read are 1,526 steps of the hidden layer
 (Adam, step 0.002, chosen in the cloud with batches of 2,048). Words read are what buys
@@ -2355,3 +2355,16 @@ is the one place where what is learned for one kind of word (she or he after a n
 carry over to another (herself or himself). The mean did not gain at 9.8M words, so it was
 left off on the pod and never measured there. It goes into the next pod step as a paired
 run on the kept sorting.
+
+## Which rows earn their time (line written 01:41 UTC, before the runs)
+
+A word has about 33 rows: a bias, where the sentence began, the kind and the word at each
+of 8 places back (16 rows), and each kind and each word anywhere earlier in the sentence
+(the rest). The pass's time goes with the rows, and words read per minute is what buys
+points. Never taken apart. **Test (cloud, the standing one with batches of 2,048: 61.64 and
+7.1617 bits with all rows, 355 s):** without "anywhere earlier" (see 3), with only the
+kinds anywhere earlier (see 7), with only the words anywhere earlier (see 11), and all rows
+but only 4 places back. **A set of rows can go if without it the exam stays within 0.15 and
+the bits within 0.005 while the pass gets 15% faster or more.** Expected: "anywhere earlier"
+is where the far words come from and cannot go (more than 0.5 lost); 4 places back instead
+of 8 loses little, because the counter itself already looks 4 back.

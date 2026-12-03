@@ -26,6 +26,7 @@ A0 = float(os.environ.get("A0", "1.0"))            # floor of their step history
 TAG = os.environ.get("TAG", "")
 LRW = float(os.environ.get("LRW", "0")) or None     # a step of its own for the word part
 HLR = float(os.environ.get("HLR", "0.002"))         # step of the hidden layer (Adam)
+DBACK = int(os.environ.get("DBACK", "8"))            # places back that get rows of their own
 SEE = int(os.environ.get("SEE", "15"))             # which rows (spot_card.rows): 15 = as until now, +16 +32 = the sentence's first places
 
 fsym, starts, words = D.full_stream()
@@ -34,6 +35,7 @@ m = F.Fold(train, words, C=400, rules=None, log=lambda *a: None)
 C = m.C
 sp = S.Spotter(m, T=T, parts=3, a0=1.0, bits=8, kbits=8)          # its own weight tables are not used here
 sp.see = sp.ksee = SEE
+sp.D = DBACK
 train = np.asarray(train, dtype=np.int32)
 ks_np = m.kind[train].astype(np.int32)
 sent_np = S.sentence_starts(train, sp.is_end, starts)
@@ -81,7 +83,7 @@ for q in range(quarters):
     bases = sp.word_bases(train, 1 + (q % STEP), n, STEP, True, threads=4)
     t1 = time.time()
     places = torch.arange(1 + (q % STEP), n, STEP, device=dev)
-    net, wh, st = SC.learn_both(lay, sym_t, sent_t, places, bases, slot_t, net=net, wh=wh, hidden=H, T=T, lr=LR, a0=A0, batch=batch, kind_part=kind_part, word_hidden=word_hidden, lr_w=LRW, see=SEE, lr2=HLR)
+    net, wh, st = SC.learn_both(lay, sym_t, sent_t, places, bases, slot_t, net=net, wh=wh, hidden=H, T=T, lr=LR, a0=A0, batch=batch, kind_part=kind_part, word_hidden=word_hidden, lr_w=LRW, see=SEE, lr2=HLR, D=DBACK)
     t2 = time.time()
     del bases
     t_base += t1 - t0; t_learn += t2 - t1
@@ -95,6 +97,6 @@ if do_exam:
     moved = sorted((100 * (r1[f] - r0[f]), f) for f in names)
     print("   most lost: " + ", ".join("%s %+.1f" % (f, d) for d, f in moved[:6]))
     print("   most gained: " + ", ".join("%s %+.1f" % (f, d) for d, f in moved[-10:]))
-    json.dump({"hidden": H, "T": T, "quarters": quarters, "kind_part": kind_part, "batch": batch, "lr": LR, "a0": A0, "lr_word": LRW, "hidden_lr": HLR, "see": SEE, "seconds_shares": t_base, "seconds_learning": t_learn, "held": list(hb),
+    json.dump({"hidden": H, "T": T, "quarters": quarters, "kind_part": kind_part, "batch": batch, "lr": LR, "a0": A0, "lr_word": LRW, "hidden_lr": HLR, "see": SEE, "places_back": DBACK, "seconds_shares": t_base, "seconds_learning": t_learn, "held": list(hb),
                "open_half": [100 * r0["MEAN"], 100 * r1["MEAN"]], "families": {f: [100 * r0[f], 100 * r1[f]] for f in names}},
               open(os.path.join(F.HERE, "runs", "deep2_%d_%d_%d_%d%d%s.json" % (H, T, quarters, int(kind_part), int(word_hidden), TAG)), "w"), indent=1)
