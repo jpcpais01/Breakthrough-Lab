@@ -2623,10 +2623,10 @@ with every run of ours inside its slowest clock; met if above at all):
   0.046) was caught by the pod's own check against its files; the file here has 0.064 and
   its families average to the reported mean.
 
-**Cloud, the in-between point (02:59 UTC).** `ck2a`, reading on to 20M words: 62.49 and
+**Cloud, the in-between point (03:00 UTC).** `ck2a`, reading on to 20M words: 62.49 and
 8.2303 bits. So with 10M words counted: 9.9M read 61.58, 20M read 62.49, 44.7M read 63.28
 (+0.91, then +0.79 for a little over one doubling each). The slope holds over this range.
 On text that was not counted the processor learns 24% slower per word (36.8 s against
 29.7 s per million). `ck0p4` (the counted words four times) is not run: the pod has already
 answered that at full size, and the hidden layer's step is the more useful test now
-(`ck0h6`, `ck0h12`, started 02:59; line of 01:38).
+(`ck0h6`, `ck0h12`, started 03:00; line of 01:38).
