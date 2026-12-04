@@ -33,6 +33,10 @@ What the run found:
   fees, +9.2% on 648 bets). It uses closing odds 10 minutes newer than its entry price, and with
   today's fee the same cell is -0.1%. Not counted.
 
+- Costs did not kill it: with no spread and no fee at all the pure model still returns -5.0%
+  [-9.8%, +0.2%] on 4,111 bets. Live books on 2026-12-04 (240 football markets): 1 cent between best
+  bid and best ask, fee rate 0.05 on every one (`results/pm_census.json`).
+
 Full table: [results/table.md](results/table.md). Profit and loss: `results/pnl.json`.
 Exploratory checks (not registered, run after the results were in): `results/explore.json`.
 Run logs: `results/logs/`. Write-up with the paid-API recommendation:
@@ -100,3 +104,4 @@ Coverage limits that shape the results:
 | `polymarket.py` | Polymarket match table: prices at fixed minutes before kickoff, fees, link to football-data |
 | `pnl.py` | the fixed betting rule at Polymarket and bookmaker prices |
 | `explore.py` | exploratory: sharpness by league, money and time, calibration, lineup news, long shots |
+| `pm_census.py` | exploratory: live football order books (spread, cost of buying $100), money and fee rate by Polymarket category |

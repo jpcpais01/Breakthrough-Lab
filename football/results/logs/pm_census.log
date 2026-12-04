@@ -1,0 +1,40 @@
+live football books read: 240 (of 447 markets kicking off within 4 days)
+  best bid to best ask: median 0.010, mean 0.0136, 10% 0.010, 90% 0.020
+  buying $100, price paid over the midpoint: median 0.0100, 90% 0.0300
+  bl2   n= 15  spread median 0.010  over midpoint median 0.0110  fee rate 0.05
+  bun   n= 21  spread median 0.010  over midpoint median 0.0050  fee rate 0.05
+  el2   n=  6  spread median 0.020  over midpoint median 0.0179  fee rate 0.05
+  elc   n= 33  spread median 0.010  over midpoint median 0.0100  fee rate 0.05
+  enl   n= 27  spread median 0.020  over midpoint median 0.0340  fee rate 0.05
+  epl   n= 18  spread median 0.010  over midpoint median 0.0050  fee rate 0.05
+  ere   n=  9  spread median 0.010  over midpoint median 0.0100  fee rate 0.05
+  es2   n=  9  spread median 0.020  over midpoint median 0.0169  fee rate 0.05
+  fl1   n=  6  spread median 0.010  over midpoint median 0.0050  fee rate 0.05
+  fr2   n= 21  spread median 0.010  over midpoint median 0.0136  fee rate 0.05
+  itsb  n= 18  spread median 0.010  over midpoint median 0.0168  fee rate 0.05
+  lal   n= 12  spread median 0.010  over midpoint median 0.0050  fee rate 0.05
+  por   n=  9  spread median 0.010  over midpoint median 0.0050  fee rate 0.05
+  scop  n= 15  spread median 0.010  over midpoint median 0.0185  fee rate 0.05
+  sea   n=  9  spread median 0.010  over midpoint median 0.0050  fee rate 0.05
+  tur   n= 12  spread median 0.015  over midpoint median 0.0100  fee rate 0.05
+
+
+2000 biggest closed events, 2026-11-03 to 2026-12-03: $3119M, smallest $305k
+  Esports                320 events  $  702.4M   22.5%  usual fee rate 0.05
+  NBA                    218 events  $  576.7M   18.5%  usual fee rate 0.05
+  Politics               106 events  $  509.5M   16.3%  usual fee rate 0.01
+  Football               547 events  $  479.9M   15.4%  usual fee rate 0.05
+  NFL                     59 events  $  259.9M    8.3%  usual fee rate 0.05
+  Tennis                 359 events  $  236.9M    7.6%  usual fee rate 0.05
+  College football       151 events  $  130.2M    4.2%  usual fee rate 0.05
+  Crypto                  86 events  $  109.5M    3.5%  usual fee rate 0.01
+  NHL                     89 events  $   43.6M    1.4%  usual fee rate 0.05
+  UFC                     22 events  $   23.1M    0.7%  usual fee rate 0.05
+  MLB                      5 events  $   14.0M    0.4%  usual fee rate 0.05
+  Economy and finance      8 events  $    7.9M    0.3%  usual fee rate 0.05
+  Culture                  5 events  $    6.9M    0.2%  usual fee rate 0.01
+  Other basketball         7 events  $    6.7M    0.2%  usual fee rate 0.05
+  Tech and AI              5 events  $    6.2M    0.2%  usual fee rate 0.05
+  Cricket                  9 events  $    3.6M    0.1%  usual fee rate 0.05
+  F1                       3 events  $    2.0M    0.1%  usual fee rate 0.05
+  Geopolitics              1 events  $    0.3M    0.0%  usual fee rate 0.00

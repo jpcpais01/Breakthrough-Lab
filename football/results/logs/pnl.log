@@ -80,6 +80,20 @@ quarter-Kelly stakes (spread 1 cent, fee as it was, threshold 0.02)
   betfair_exch_close   bets     9  win 0.333  cost 0.255  ROI +108.3% [ -80.0%, +335.2%]  (under 300 bets: not enough to say)
   pinnacle_close       bets    50  win 0.320  cost 0.389  ROI  -21.3% [ -50.2%,   +6.0%]  (under 300 bets: not enough to say)
 
+no spread and no fee at all (not registered)
+  thr 0.02 pure_model           bets  4111  win 0.314  cost 0.320  ROI   -5.0% [  -9.8%,   +0.2%]
+  thr 0.02 stack_market_model   bets   844  win 0.537  cost 0.525  ROI   +2.4% [  -5.3%,  +10.6%]
+  thr 0.02 closing_odds         bets   214  win 0.421  cost 0.436  ROI  -10.1% [ -25.6%,   +6.2%]  (under 300 bets: not enough to say)
+  thr 0.02 prematch_avg_odds    bets  2395  win 0.377  cost 0.367  ROI   +0.8% [  -5.5%,   +7.2%]
+  thr 0.02 betfair_exch_close   bets    33  win 0.424  cost 0.358  ROI  +35.0% [ -26.3%, +103.7%]  (under 300 bets: not enough to say)
+  thr 0.02 pinnacle_close       bets   128  win 0.375  cost 0.396  ROI  -16.9% [ -36.0%,   +4.1%]  (under 300 bets: not enough to say)
+  thr 0.05 pure_model           bets  1565  win 0.340  cost 0.350  ROI   -7.2% [ -14.6%,   +0.1%]
+  thr 0.05 stack_market_model   bets    25  win 0.640  cost 0.495  ROI  +25.1% [ -14.2%,  +61.0%]  (under 300 bets: not enough to say)
+  thr 0.05 closing_odds         bets    13  win 0.308  cost 0.423  ROI  -47.0% [ -87.5%,   -0.5%]  (under 300 bets: not enough to say)
+  thr 0.05 prematch_avg_odds    bets   487  win 0.413  cost 0.401  ROI   +2.3% [  -9.4%,  +15.1%]
+  thr 0.05 betfair_exch_close   bets     6  win 0.500  cost 0.195  ROI +164.8% [ -17.5%, +361.2%]  (under 300 bets: not enough to say)
+  thr 0.05 pinnacle_close       bets    11  win 0.273  cost 0.437  ROI  -52.2% [-100.0%,   -1.2%]  (under 300 bets: not enough to say)
+
 share of these matches that carried a taker fee: 0.42
 
 same rule at bookmaker closing prices, every test match (no spread, the margin is in the price)
@@ -87,6 +101,7 @@ same rule at bookmaker closing prices, every test match (no spread, the margin i
   psc   thr 0.02 stack_market_model   bets   211  win 0.578  cost 0.590  ROI   -2.0% [ -13.6%,   +9.9%]  (under 300 bets: not enough to say)
   psc   thr 0.05 pure_model           bets  1264  win 0.388  cost 0.405  ROI   -8.0% [ -15.1%,   -0.7%]
   psc   thr 0.05 stack_market_model   bets     3  win 0.333  cost 0.546  ROI  -33.7% [-100.0%,  +99.0%]  (under 300 bets: not enough to say)
+  pr = np.where(np.isfinite(o) & (o > 1.0), 1.0 / o, np.nan)
   maxc  thr 0.02 pure_model           bets  6384  win 0.352  cost 0.359  ROI   -4.3% [  -8.1%,   -0.3%]
   maxc  thr 0.02 stack_market_model   bets  1550  win 0.574  cost 0.562  ROI   +1.8% [  -3.1%,   +6.9%]
   maxc  thr 0.05 pure_model           bets  2535  win 0.389  cost 0.396  ROI   -4.6% [ -10.7%,   +1.9%]

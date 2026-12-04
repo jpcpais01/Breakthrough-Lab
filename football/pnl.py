@@ -129,6 +129,13 @@ def main():
         r = run_rule(P[mid][clean], price[clean], yy[clean], 0.02, 0.01, fee_was[clean], kelly=True)
         out["polymarket"]["kelly|%s" % name] = r
         print("  %-20s %s" % (name, fmt(r)), flush=True)
+    # not registered: what if trading cost nothing? (João asked on 2026-12-04 whether costs were the problem)
+    print("\nno spread and no fee at all (not registered)", flush=True)
+    for thr in THRESHOLDS:
+        for name, P in signals.items():
+            r = run_rule(P[mid][clean], price[clean], yy[clean], thr, 0.0, None)
+            out["polymarket"]["no_cost|thr%.2f|%s" % (thr, name)] = r
+            print("  thr %.2f %-20s %s" % (thr, name, fmt(r)), flush=True)
     fee_share = (fee_was[clean] > 0).any(1).mean()
     print("\nshare of these matches that carried a taker fee: %.2f" % fee_share, flush=True)
 
