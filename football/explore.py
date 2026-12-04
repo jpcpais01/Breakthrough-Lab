@@ -183,6 +183,32 @@ def main():
             name, len(idx), ll(pa, yy), ll(pb, yy), d["diff"], d["lo"], d["hi"], w[0], w[1]))
     out["D_adds_to_polymarket"] = Dres
 
+    # ------------------------------------------------------------------ E
+    # The other side of the long shots in B: buy NO on an outcome whose YES price is low.
+    # NO price = 1 - YES price. "taker" pays 1 cent and today's fee; "at the midpoint, no fee" is what
+    # a resting order filled at the midpoint would get (makers pay no fee); it ignores that resting
+    # orders are filled more often when the price is about to move against them.
+    print("\nE. Buying NO on long shots at 10 minutes (return per $1 staked)")
+    Eno = {}
+    rng = np.random.default_rng(0)
+    for lo, hi in ((0.0, 0.10), (0.10, 0.20), (0.0, 0.20), (0.20, 0.35)):
+        i, k = np.where((price >= lo) & (price < hi))
+        p = price[i, k]
+        lost = (y[i] != k)
+        u, inv = np.unique(i, return_inverse=True)
+        idx = rng.integers(0, len(u), (4000, len(u)))
+        for lab, spread, fee in (("taker: 1 cent + fee", 0.01, FEE), ("at the midpoint, no fee", 0.0, 0.0)):
+            no = 1.0 - p + spread
+            cost = no + fee * no * (1.0 - no)
+            prof = np.where(lost, 1.0 / cost - 1.0, -1.0)
+            gp, gn = np.bincount(inv, weights=prof), np.bincount(inv)
+            roi = gp[idx].sum(1) / gn[idx].sum(1)
+            Eno["%.2f-%.2f|%s" % (lo, hi, lab)] = {"n": int(len(i)), "yes_price": float(p.mean()), "yes_won": float(1 - lost.mean()),
+                                                  "roi": float(prof.mean()), "lo": float(np.quantile(roi, 0.025)), "hi": float(np.quantile(roi, 0.975))}
+            print("   YES price %.2f-%.2f  %-24s n=%5d  price %.3f  won %.3f   %+5.2f%% [%+5.2f%%, %+5.2f%%]" % (
+                lo, hi, lab, len(i), p.mean(), 1 - lost.mean(), 100 * prof.mean(), 100 * np.quantile(roi, 0.025), 100 * np.quantile(roi, 0.975)))
+    out["E_no_on_longshots"] = Eno
+
     # ------------------------------------------------------------------ second divisions
     pm2 = clean(pm_all[~pm_all["div"].isin(data.TOP)])
     if len(pm2) > 100:

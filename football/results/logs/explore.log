@@ -96,6 +96,16 @@ D. Does the model add to the Polymarket price? 5-fold pool, same folds for both
    + closing_odds         n=4344  Polymarket alone 0.9570, with it 0.9569, change -0.0001 [-0.0005, +0.0003]  weights: price 0.56, added 0.53
    + betfair_exch_close   n=4162  Polymarket alone 0.9550, with it 0.9546, change -0.0005 [-0.0011, +0.0001]  weights: price 0.38, added 0.71
 
+E. Buying NO on long shots at 10 minutes (return per $1 staked)
+   YES price 0.00-0.10  taker: 1 cent + fee      n=  572  price 0.071  won 0.056   +0.22% [-1.83%, +2.11%]
+   YES price 0.00-0.10  at the midpoint, no fee  n=  572  price 0.071  won 0.056   +1.61% [-0.47%, +3.53%]
+   YES price 0.10-0.20  taker: 1 cent + fee      n= 2019  price 0.156  won 0.148   -1.02% [-2.76%, +0.69%]
+   YES price 0.10-0.20  at the midpoint, no fee  n= 2019  price 0.156  won 0.148   +0.88% [-0.89%, +2.63%]
+   YES price 0.00-0.20  taker: 1 cent + fee      n= 2591  price 0.137  won 0.128   -0.75% [-2.13%, +0.73%]
+   YES price 0.00-0.20  at the midpoint, no fee  n= 2591  price 0.137  won 0.128   +1.04% [-0.38%, +2.55%]
+   YES price 0.20-0.35  taker: 1 cent + fee      n= 5990  price 0.269  won 0.268   -2.47% [-3.71%, -1.29%]
+   YES price 0.20-0.35  at the midpoint, no fee  n= 5990  price 0.269  won 0.268   +0.15% [-1.12%, +1.36%]
+
 Second divisions (not in the registered test): Polymarket at 10 minutes against closing odds
    psc   n= 230  polymarket 1.0496  book 1.0479  diff +0.0017 [-0.0026, +0.0058]
    avgc  n=3015  polymarket 1.0189  book 1.0192  diff -0.0003 [-0.0013, +0.0007]
