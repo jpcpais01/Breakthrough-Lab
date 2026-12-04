@@ -71,8 +71,8 @@ def walk_pool(sources, y, season, ok, seasons=None, min_rows=1500):
 
 def load_preds():
     P = {}
-    for r in (1, 2, 3):
-        p = os.path.join(OUT, "preds_round%d.npz" % r)
+    for r in ("1", "2", "2b", "3", "3b"):
+        p = os.path.join(OUT, "preds_round%s.npz" % r)
         if os.path.exists(p):
             z = np.load(p)
             for k in z.files:
@@ -120,10 +120,10 @@ def main():
     best, mk, ll = S.best_market()
     res = os.path.join(OUT, "results.json")
     P = load_preds()
-    pure_all = [k for k in ("r1_elo", "r1_dixon_coles", "r2_gbm_pure", "r2_gbm_lineups", "r3_nn_tab", "r3_nn_full") if k in P]
+    pure_all = [k for k in ("r1_elo", "r1_dixon_coles", "r2_gbm_pure", "r2_gbm_lineups", "r2_gbm_lineups_v2", "r3_nn_tab", "r3_nn_full", "r3_nn_profiles_v2") if k in P]
     no_lu = [k for k in pure_all if k in ("r1_elo", "r1_dixon_coles", "r2_gbm_pure")]
     sets = {"blend_pure_no_lineups": no_lu, "blend_pure_all": pure_all,
-            "blend_gbm_nn": [k for k in pure_all if k in ("r2_gbm_lineups", "r3_nn_full", "r3_nn_tab")]}
+            "blend_gbm_nn": [k for k in pure_all if k in ("r2_gbm_lineups", "r2_gbm_lineups_v2", "r3_nn_tab", "r3_nn_profiles_v2")]}
     out = {}
     for name, keys in sets.items():
         if len(keys) < 2:

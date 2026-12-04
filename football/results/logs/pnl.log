@@ -1,0 +1,101 @@
+Polymarket matches linked 4381; with all three prices at 10 minutes, kickoff confirmed and result agreeing: 4344
+season  2024  2025  2026
+div                     
+B1         0     0   117
+D1        13   304    99
+E0       376   379   129
+F1         2   303   107
+G1         0     0    83
+I1        18   377   130
+N1         0   264   126
+P1         1   241   106
+SC0        0   153    95
+SP1       18   373   141
+T1         0   272   117
+
+log loss on the same 4344 matches
+  polymarket_10min       n= 4344  0.9568   vs Polymarket +0.0000 [+0.0000, +0.0000]
+  pure_model             n= 4344  0.9697   vs Polymarket +0.0129 [+0.0085, +0.0171]
+  stack_market_model     n= 4344  0.9571   vs Polymarket +0.0003 [-0.0010, +0.0016]
+  closing_odds           n= 4344  0.9571   vs Polymarket +0.0002 [-0.0006, +0.0011]
+  prematch_avg_odds      n= 4344  0.9596   vs Polymarket +0.0028 [+0.0004, +0.0051]
+  betfair_exch_close     n= 4162  0.9544   vs Polymarket -0.0007 [-0.0016, +0.0001]
+  pinnacle_close         n= 1620  0.9569   vs Polymarket +0.0011 [-0.0004, +0.0026]
+  polymarket 60 min      n= 4341  0.9571   (10 min on the same rows 0.9571)
+  polymarket 30 min      n= 4342  0.9572   (10 min on the same rows 0.9571)
+  polymarket  5 min      n= 4344  0.9569   (10 min on the same rows 0.9568)
+  polymarket  0 min      n= 4344  0.9571   (10 min on the same rows 0.9568)
+
+Polymarket, $1 a bet, spread 1 cent
+  fee_as_it_was  thr 0.02 pure_model           bets  2699  win 0.328  cost 0.346  ROI   -8.1% [ -13.9%,   -2.2%]
+  fee_as_it_was  thr 0.02 stack_market_model   bets   217  win 0.544  cost 0.553  ROI   -2.1% [ -14.6%,  +11.0%]  (under 300 bets: not enough to say)
+  fee_as_it_was  thr 0.02 closing_odds         bets    55  win 0.327  cost 0.397  ROI  -34.5% [ -61.0%,   -5.4%]  (under 300 bets: not enough to say)
+  fee_as_it_was  thr 0.02 prematch_avg_odds    bets  1206  win 0.391  cost 0.392  ROI   -1.9% [  -9.7%,   +6.5%]
+  fee_as_it_was  thr 0.02 betfair_exch_close   bets     9  win 0.333  cost 0.255  ROI  +61.1% [ -49.6%, +199.1%]  (under 300 bets: not enough to say)
+  fee_as_it_was  thr 0.02 pinnacle_close       bets    50  win 0.320  cost 0.389  ROI  -33.7% [ -61.9%,   -2.8%]  (under 300 bets: not enough to say)
+  fee_as_it_was  thr 0.05 pure_model           bets   993  win 0.366  cost 0.378  ROI   -7.6% [ -16.2%,   +1.2%]
+  fee_as_it_was  thr 0.05 stack_market_model   bets     7  win 0.429  cost 0.438  ROI  -23.7% [ -80.2%,  +40.1%]  (under 300 bets: not enough to say)
+  fee_as_it_was  thr 0.05 closing_odds         bets     6  win 0.333  cost 0.319  ROI  -35.4% [-100.0%,  +34.8%]  (under 300 bets: not enough to say)
+  fee_as_it_was  thr 0.05 prematch_avg_odds    bets   221  win 0.398  cost 0.425  ROI   -2.8% [ -20.6%,  +16.1%]  (under 300 bets: not enough to say)
+  fee_as_it_was  thr 0.05 betfair_exch_close   bets     4  win 0.250  cost 0.204  ROI  +37.2% [-100.0%, +311.6%]  (under 300 bets: not enough to say)
+  fee_as_it_was  thr 0.05 pinnacle_close       bets     5  win 0.400  cost 0.364  ROI  -22.5% [-100.0%,  +61.7%]  (under 300 bets: not enough to say)
+  fee_today      thr 0.02 pure_model           bets  2208  win 0.329  cost 0.349  ROI   -9.5% [ -15.6%,   -2.9%]
+  fee_today      thr 0.02 stack_market_model   bets    72  win 0.556  cost 0.530  ROI   +3.3% [ -20.2%,  +26.4%]  (under 300 bets: not enough to say)
+  fee_today      thr 0.02 closing_odds         bets    27  win 0.296  cost 0.411  ROI  -53.1% [ -79.7%,  -24.7%]  (under 300 bets: not enough to say)
+  fee_today      thr 0.02 prematch_avg_odds    bets   837  win 0.386  cost 0.393  ROI   -5.8% [ -15.3%,   +3.4%]
+  fee_today      thr 0.02 betfair_exch_close   bets     7  win 0.429  cost 0.278  ROI +107.2% [ -35.2%, +264.0%]  (under 300 bets: not enough to say)
+  fee_today      thr 0.02 pinnacle_close       bets    23  win 0.261  cost 0.387  ROI  -57.3% [ -85.3%,  -27.4%]  (under 300 bets: not enough to say)
+  fee_today      thr 0.05 pure_model           bets   820  win 0.350  cost 0.376  ROI  -11.7% [ -21.4%,   -2.1%]
+  fee_today      thr 0.05 stack_market_model   bets     4  win 0.250  cost 0.343  ROI  -48.7% [-100.0%,  +53.9%]  (under 300 bets: not enough to say)
+  fee_today      thr 0.05 closing_odds         bets     4  win 0.250  cost 0.262  ROI  -48.7% [-100.0%,  +53.9%]  (under 300 bets: not enough to say)
+  fee_today      thr 0.05 prematch_avg_odds    bets   151  win 0.397  cost 0.423  ROI   +0.3% [ -22.2%,  +24.3%]  (under 300 bets: not enough to say)
+  fee_today      thr 0.05 betfair_exch_close   bets     3  win 0.333  cost 0.164  ROI  +82.9% [-100.0%, +448.8%]  (under 300 bets: not enough to say)
+  fee_today      thr 0.05 pinnacle_close       bets     3  win 0.333  cost 0.318  ROI  -31.6% [-100.0%, +105.1%]  (under 300 bets: not enough to say)
+
+sensitivity to the spread (fee as it was, threshold 0.02)
+  spread 0.00 pure_model           bets  3740  win 0.318  cost 0.325  ROI   -5.6% [ -10.6%,   -0.3%]
+  spread 0.00 stack_market_model   bets   648  win 0.566  cost 0.532  ROI   +9.2% [  +0.1%,  +18.4%]
+  spread 0.00 closing_odds         bets   161  win 0.398  cost 0.417  ROI  -14.0% [ -31.9%,   +4.0%]  (under 300 bets: not enough to say)
+  spread 0.00 prematch_avg_odds    bets  2043  win 0.382  cost 0.372  ROI   +0.8% [  -5.9%,   +7.4%]
+  spread 0.00 betfair_exch_close   bets    21  win 0.429  cost 0.317  ROI  +69.6% [ -22.4%, +164.7%]  (under 300 bets: not enough to say)
+  spread 0.00 pinnacle_close       bets   128  win 0.375  cost 0.396  ROI  -16.9% [ -36.0%,   +4.1%]  (under 300 bets: not enough to say)
+  spread 0.01 pure_model           bets  2699  win 0.328  cost 0.346  ROI   -8.1% [ -13.9%,   -2.2%]
+  spread 0.01 stack_market_model   bets   217  win 0.544  cost 0.553  ROI   -2.1% [ -14.6%,  +11.0%]  (under 300 bets: not enough to say)
+  spread 0.01 closing_odds         bets    55  win 0.327  cost 0.397  ROI  -34.5% [ -61.0%,   -5.4%]  (under 300 bets: not enough to say)
+  spread 0.01 prematch_avg_odds    bets  1206  win 0.391  cost 0.392  ROI   -1.9% [  -9.7%,   +6.5%]
+  spread 0.01 betfair_exch_close   bets     9  win 0.333  cost 0.255  ROI  +61.1% [ -49.6%, +199.1%]  (under 300 bets: not enough to say)
+  spread 0.01 pinnacle_close       bets    50  win 0.320  cost 0.389  ROI  -33.7% [ -61.9%,   -2.8%]  (under 300 bets: not enough to say)
+  spread 0.02 pure_model           bets  1921  win 0.346  cost 0.368  ROI   -9.7% [ -15.9%,   -3.2%]
+  spread 0.02 stack_market_model   bets    72  win 0.514  cost 0.542  ROI   -8.3% [ -30.2%,  +13.4%]  (under 300 bets: not enough to say)
+  spread 0.02 closing_odds         bets    24  win 0.333  cost 0.434  ROI  -45.1% [ -75.2%,  -12.1%]  (under 300 bets: not enough to say)
+  spread 0.02 prematch_avg_odds    bets   682  win 0.411  cost 0.417  ROI   -2.8% [ -12.5%,   +7.3%]
+  spread 0.02 betfair_exch_close   bets     7  win 0.429  cost 0.284  ROI  +97.3% [ -38.1%, +245.7%]  (under 300 bets: not enough to say)
+  spread 0.02 pinnacle_close       bets    21  win 0.333  cost 0.429  ROI  -44.7% [ -76.9%,  -10.0%]  (under 300 bets: not enough to say)
+
+quarter-Kelly stakes (spread 1 cent, fee as it was, threshold 0.02)
+  pure_model           bets  2699  win 0.328  cost 0.346  ROI   -6.5% [ -11.9%,   -1.1%]
+  stack_market_model   bets   217  win 0.544  cost 0.553  ROI   -4.3% [ -15.4%,   +7.4%]  (under 300 bets: not enough to say)
+  closing_odds         bets    55  win 0.327  cost 0.397  ROI  -27.8% [ -55.6%,   -0.2%]  (under 300 bets: not enough to say)
+  prematch_avg_odds    bets  1206  win 0.391  cost 0.392  ROI   -2.5% [  -9.6%,   +4.8%]
+  betfair_exch_close   bets     9  win 0.333  cost 0.255  ROI +108.3% [ -80.0%, +335.2%]  (under 300 bets: not enough to say)
+  pinnacle_close       bets    50  win 0.320  cost 0.389  ROI  -21.3% [ -50.2%,   +6.0%]  (under 300 bets: not enough to say)
+
+share of these matches that carried a taker fee: 0.42
+
+same rule at bookmaker closing prices, every test match (no spread, the margin is in the price)
+  psc   thr 0.02 pure_model           bets  3237  win 0.359  cost 0.374  ROI   -6.7% [ -11.6%,   -1.9%]
+  psc   thr 0.02 stack_market_model   bets   211  win 0.578  cost 0.590  ROI   -2.0% [ -13.6%,   +9.9%]  (under 300 bets: not enough to say)
+  psc   thr 0.05 pure_model           bets  1264  win 0.388  cost 0.405  ROI   -8.0% [ -15.1%,   -0.7%]
+  psc   thr 0.05 stack_market_model   bets     3  win 0.333  cost 0.546  ROI  -33.7% [-100.0%,  +99.0%]  (under 300 bets: not enough to say)
+  maxc  thr 0.02 pure_model           bets  6384  win 0.352  cost 0.359  ROI   -4.3% [  -8.1%,   -0.3%]
+  maxc  thr 0.02 stack_market_model   bets  1550  win 0.574  cost 0.562  ROI   +1.8% [  -3.1%,   +6.9%]
+  maxc  thr 0.05 pure_model           bets  2535  win 0.389  cost 0.396  ROI   -4.6% [ -10.7%,   +1.9%]
+  maxc  thr 0.05 stack_market_model   bets   111  win 0.550  cost 0.523  ROI   +3.3% [ -16.8%,  +24.0%]  (under 300 bets: not enough to say)
+  avgc  thr 0.02 pure_model           bets  4076  win 0.353  cost 0.379  ROI  -10.7% [ -15.0%,   -6.4%]
+  avgc  thr 0.02 stack_market_model   bets   164  win 0.512  cost 0.555  ROI  -11.3% [ -25.4%,   +2.9%]  (under 300 bets: not enough to say)
+  avgc  thr 0.05 pure_model           bets  1499  win 0.387  cost 0.412  ROI   -9.1% [ -16.5%,   -1.8%]
+  avgc  thr 0.05 stack_market_model   bets    15  win 0.267  cost 0.458  ROI  -48.1% [ -87.9%,   +0.9%]  (under 300 bets: not enough to say)
+  bfec  thr 0.02 pure_model           bets  6881  win 0.338  cost 0.343  ROI   -4.4% [  -8.0%,   -0.6%]
+  bfec  thr 0.02 stack_market_model   bets  1372  win 0.552  cost 0.549  ROI   +0.2% [  -5.1%,   +5.9%]
+  bfec  thr 0.05 pure_model           bets  2726  win 0.371  cost 0.377  ROI   -4.6% [ -10.3%,   +1.1%]
+  bfec  thr 0.05 stack_market_model   bets    71  win 0.507  cost 0.515  ROI   -2.6% [ -26.4%,  +22.2%]  (under 300 bets: not enough to say)

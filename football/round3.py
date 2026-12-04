@@ -68,9 +68,10 @@ def build_sequences(S):
 
 
 class Net(nn.Module):
-    def __init__(self, n_tab, n_div, seq_f=0, n_players=0, hidden=128, drop=0.3):
+    def __init__(self, n_tab, n_div, seq_f=0, n_players=0, hidden=128, drop=0.3, use_ids=True, id_drop=0.15):
         super().__init__()
         self.use_seq, self.use_xi = seq_f > 0, n_players > 0
+        self.use_ids, self.id_drop = use_ids, id_drop
         self.div = nn.Embedding(n_div, 4)
         width = n_tab + 4
         if self.use_seq:
@@ -93,8 +94,10 @@ class Net(nn.Module):
             _, h = self.gru(seq.reshape(b * 2, K, -1))
             parts.append(h[0].reshape(b, 64))
         if self.use_xi:
-            if self.training:       # make the net cope with players it has never seen
-                ids = torch.where((torch.rand_like(ids, dtype=torch.float) < 0.15) & (ids > 0), torch.ones_like(ids), ids)
+            if not self.use_ids:    # anonymous players: only value, age, minutes and position count
+                ids = (ids > 0).long()
+            elif self.training:     # make the net cope with players it has never seen
+                ids = torch.where((torch.rand_like(ids, dtype=torch.float) < self.id_drop) & (ids > 0), torch.ones_like(ids), ids)
             x = torch.cat([self.pemb(ids), self.ppos(pos), num], -1)
             mask = (ids > 0).float().unsqueeze(-1)
             pooled = (self.phi(x) * mask).sum(2) / mask.sum(2).clamp(min=1.0)
@@ -115,7 +118,8 @@ class Scaler:
         return np.hstack([np.nan_to_num(Z), np.isnan(A[:, self.flag]).astype(np.float32)]).astype(np.float32)
 
 
-def train_net(arrs, tr, va, y, n_div, epochs, seed, kind, n_players, log=None):
+def train_net(arrs, tr, va, y, n_div, epochs, seed, kind, n_players, log=None, cfg=None):
+    cfg = cfg or {}
     torch.manual_seed(seed)
     np.random.seed(seed)
     sc = Scaler(arrs["tab"][tr])
@@ -128,7 +132,8 @@ def train_net(arrs, tr, va, y, n_div, epochs, seed, kind, n_players, log=None):
         cnt = np.bincount(arrs["ids"][tr].ravel(), minlength=len(remap))
         remap = np.where(cnt >= 20, remap, 1)
         remap[0] = 0
-    net = Net(T(tr[:2]).shape[1], n_div, arrs["seq"].shape[-1] if full else 0, n_players if full else 0)
+    net = Net(T(tr[:2]).shape[1], n_div, arrs["seq"].shape[-1] if (full and cfg.get("seq", True)) else 0,
+              n_players if (full and cfg.get("xi", True)) else 0, use_ids=cfg.get("ids", True), id_drop=cfg.get("id_drop", 0.15))
     opt = torch.optim.AdamW(net.parameters(), lr=2e-3, weight_decay=1e-3)
     steps = epochs * (len(tr) // 256 + 1)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=2e-3, total_steps=steps)
@@ -139,6 +144,12 @@ def train_net(arrs, tr, va, y, n_div, epochs, seed, kind, n_players, log=None):
     if full:
         full_t.update(seq=torch.from_numpy(arrs["seq"]), ids=torch.from_numpy(remap[arrs["ids"]]).long(),
                       num=torch.from_numpy(arrs["num"]), pos=torch.from_numpy(arrs["pos"]).long())
+
+    if full and not cfg.get("seq", True):
+        full_t.pop("seq")
+    if full and not cfg.get("xi", True):
+        for k_ in ("ids", "num", "pos"):
+            full_t.pop(k_)
 
     def batch(idx):
         i = torch.from_numpy(np.asarray(idx))
@@ -196,6 +207,42 @@ def run(S, arrs, kind, n_players, tag, seeds=(0, 1, 2)):
     return ev.walk_forward(fp, S.season, elig), {"epochs": epochs}
 
 
+V2_CONFIGS = {"seq+players_anon": dict(seq=True, xi=True, ids=False),
+              "players_anon": dict(seq=False, xi=True, ids=False),
+              "seq": dict(seq=True, xi=False),
+              "seq+players_named_dropout": dict(seq=True, xi=True, ids=True, id_drop=0.5)}
+
+
+def run_v2(S, arrs, n_players):
+    """Round 3b: the registered profile net overfits (validation gets worse with every epoch after the
+    sixth). Here its parts are tried apart and for fewer epochs; the validation season picks one."""
+    y, n_div = S.y, int(arrs["div"].max()) + 1
+    elig = S.played & (S.m["tier"].to_numpy() <= 2)
+    tr = np.where((S.season >= ev.TRAIN_FROM) & (S.season < ev.VALID) & elig)[0]
+    va = np.where((S.season == ev.VALID) & S.scope)[0]
+    best, grid = None, {}
+    for name, cfg in V2_CONFIGS.items():
+        for epochs in (3, 6):
+            t = time.time()
+            _, curve = train_net(arrs, tr, va, y, n_div, epochs, 0, "full", n_players, cfg=cfg)
+            grid["%s|%d" % (name, epochs)] = curve[-1]
+            print("  v2 %-28s epochs=%d valid %.4f (%.0fs)" % (name, epochs, curve[-1], time.time() - t), flush=True)
+            if best is None or curve[-1] < best[0]:
+                best = (curve[-1], name, epochs)
+    _, name, epochs = best
+    cfg = V2_CONFIGS[name]
+
+    def fp(tr_idx, te_idx, fold):
+        if fold not in NN_FOLDS:
+            return np.full((len(te_idx), 3), np.nan)
+        P = np.zeros((len(te_idx), 3))
+        for seed in (0, 1, 2):
+            predict, _ = train_net(arrs, tr_idx, None, y, n_div, epochs, seed, "full", n_players, cfg=cfg)
+            P += predict(te_idx) / 3
+        return P
+    return ev.walk_forward(fp, S.season, elig), {"config": name, "epochs": epochs, "valid_grid": grid}
+
+
 def main():
     S = Setup()
     os.makedirs(OUT, exist_ok=True)
@@ -218,6 +265,12 @@ def main():
         arrs.update(ids=np.zeros((n, 2, 11), np.int32), num=np.zeros((n, 2, 11, 3), np.float32), pos=np.zeros((n, 2, 11), np.int64))
         n_players = 2
     preds = {}
+    if "--v2" in sys.argv:
+        P, info = run_v2(S, arrs, n_players)
+        r = ev.report("r3_nn_profiles_v2", P, S.y, S.season, S.scope, mk, info)
+        ev.show(r); ev.save_result(res, r)
+        np.savez_compressed(os.path.join(OUT, "preds_round3b.npz"), mid=S.m["mid"].to_numpy(), r3_nn_profiles_v2=P)
+        return
     for kind, name in (("tab", "r3_nn_tab"), ("full", "r3_nn_full")):
         P, info = run(S, arrs, kind, n_players, name)
         r = ev.report(name, P, S.y, S.season, S.scope, mk, info)

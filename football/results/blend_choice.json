@@ -1,12 +1,17 @@
 {
- "pure": "r2_gbm_lineups",
+ "pure": "r2_gbm_lineups_v2",
  "devig": "power",
  "valid_ll": {
   "r1_elo": 0.9590953577939545,
   "r1_dixon_coles": 0.9597590055438261,
   "r2_gbm_pure": 0.9518238313843399,
   "r2_gbm_lineups": 0.9465025090550092,
+  "r2_gbm_lineups_v2": 0.9457397372181293,
+  "r3_nn_tab": 0.9491985950279719,
+  "r3_nn_full": 0.9558135020109971,
+  "r3_nn_profiles_v2": 0.9479334935285879,
   "blend_pure_no_lineups": 0.9527540802497905,
-  "blend_pure_all": 0.9481161561501829
+  "blend_pure_all": 0.9469202934643971,
+  "blend_gbm_nn": 0.9466725585225
  }
 }

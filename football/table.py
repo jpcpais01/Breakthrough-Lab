@@ -14,12 +14,13 @@ import evaluate as ev
 from blend import load_preds, market_by_source
 from pipeline import DATA, OUT, Setup
 
-ORDER = ["r1_elo", "r1_dixon_coles", "r2_gbm_pure", "r2_gbm_lineups", "r2_gbm_lineups_v2", "r3_nn_tab", "r3_nn_full",
+ORDER = ["r1_elo", "r1_dixon_coles", "r2_gbm_pure", "r2_gbm_lineups", "r2_gbm_lineups_v2", "r3_nn_tab", "r3_nn_full", "r3_nn_profiles_v2",
          "blend_pure_no_lineups", "blend_gbm_nn", "blend_pure_all",
          "market_recal", "market_recal_pool", "r2_gbm_market", "r2_gbm_resid", "stack"]
 LABEL = {"r1_elo": "Round 1: Elo", "r1_dixon_coles": "Round 1: Dixon-Coles", "r2_gbm_pure": "Round 2: boosting, no lineups",
          "r2_gbm_lineups": "Round 2: boosting + lineups", "r2_gbm_lineups_v2": "Round 2b: boosting + lineups + player form",
          "r3_nn_tab": "Round 3: neural net, table only", "r3_nn_full": "Round 3: neural net, team and player profiles",
+         "r3_nn_profiles_v2": "Round 3b: profile net, parts picked on validation",
          "blend_pure_no_lineups": "Blend of the models without lineups", "blend_gbm_nn": "Blend: boosting + nets",
          "blend_pure_all": "Blend of every pure model", "market_recal": "Closing odds, recalibrated (logistic)",
          "market_recal_pool": "Closing odds, recalibrated (pool)", "r2_gbm_market": "Boosting fed the odds as columns",
@@ -94,6 +95,21 @@ def main():
     open(os.path.join(OUT, "table.md"), "w").write(txt + "\n")
     json.dump(out, open(os.path.join(OUT, "table.json"), "w"), indent=1)
     print(txt)
+    # PREREG line 4: a later round wins over an earlier one only if the interval excludes zero
+    pairs = [("r2_gbm_pure", "r1_dixon_coles"), ("r2_gbm_pure", "r1_elo"), ("r2_gbm_lineups", "r2_gbm_pure"),
+             ("r2_gbm_lineups_v2", "r2_gbm_lineups"), ("r3_nn_tab", "r2_gbm_lineups"), ("r3_nn_full", "r2_gbm_lineups"),
+             ("r3_nn_full", "r3_nn_tab"), ("r3_nn_profiles_v2", "r3_nn_tab"), ("r3_nn_profiles_v2", "r2_gbm_lineups"), ("blend_pure_all", "r2_gbm_lineups"), ("blend_gbm_nn", "r2_gbm_lineups"),
+             ("stack", "market_recal_pool"), ("r2_gbm_resid", "market_recal_pool")]
+    out["pairs"] = {}
+    print("\nround against round on the test seasons (negative = the first is better)")
+    for a_, b_ in pairs:
+        if a_ in P and b_ in P:
+            for label, mask in (("test", test), ("with_lineups", test & has_lu)):
+                k = mask & np.isfinite(P[a_]).all(1) & np.isfinite(P[b_]).all(1)
+                d = ev.boot_diff(P[a_][k], P[b_][k], y[k])
+                out["pairs"]["%s|%s|%s" % (a_, b_, label)] = {"n": int(k.sum()), **d}
+                print("  %-20s vs %-20s %-13s n=%5d  %+.4f [%+.4f, %+.4f]" % (a_, b_, label, k.sum(), d["diff"], d["lo"], d["hi"]))
+    json.dump(out, open(os.path.join(OUT, "table.json"), "w"), indent=1)
     print("\nbaseline: de-vig %s; test rows %d; source share %s" % (best, test.sum(), out["market"]["source_share_test"]))
     for name, r in out["market"]["other_closers"].items():
         print("  closer %-6s n=%5d  %.4f  (registered baseline on the same rows %.4f, diff %+.4f [%+.4f, %+.4f])" % (

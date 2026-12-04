@@ -1,0 +1,113 @@
+A. Polymarket 10 minutes before kickoff against the bookmakers' closing odds (log loss, lower is better)
+   group                      n  polymarket closing   polymarket minus closing [95%]
+   all                     4344  0.9568     0.9571    -0.0002 [-0.0011, +0.0006]
+   England                  884  0.9935     0.9943    -0.0007 [-0.0025, +0.0011]
+   Spain                    532  0.9409     0.9406    +0.0003 [-0.0018, +0.0025]
+   Germany                  416  0.9567     0.9577    -0.0010 [-0.0038, +0.0017]
+   Italy                    525  0.9555     0.9552    +0.0004 [-0.0023, +0.0029]
+   France                   412  0.9663     0.9671    -0.0009 [-0.0035, +0.0018]
+   Portugal                 348  0.9108     0.9125    -0.0017 [-0.0050, +0.0016]
+   Netherlands              390  0.9908     0.9897    +0.0011 [-0.0021, +0.0047]
+   Belgium                  117  0.9067     0.9043    +0.0023 [-0.0020, +0.0064]
+   Turkey                   389  0.9511     0.9529    -0.0018 [-0.0052, +0.0016]
+   Scotland                 248  0.9389     0.9370    +0.0019 [-0.0012, +0.0052]
+   Greece                    83  0.8156     0.8147    +0.0009 [-0.0037, +0.0055]
+   volume: lowest quarter  1038  0.9454     0.9454    +0.0000 [-0.0019, +0.0019]
+   volume: second quarter  1037  0.9643     0.9646    -0.0003 [-0.0021, +0.0015]
+   volume: third quarter   1037  0.9614     0.9612    +0.0002 [-0.0014, +0.0018]
+   volume: top quarter     1038  0.9542     0.9550    -0.0008 [-0.0025, +0.0008]
+   volume quartiles in dollars: [73948, 227446, 722059]
+   season 2024/25           428  0.9574     0.9581    -0.0008 [-0.0040, +0.0024]
+   season 2025/26          2666  0.9658     0.9669    -0.0011 [-0.0021, -0.0000]
+   season 2026/27          1250  0.9376     0.9359    +0.0017 [+0.0001, +0.0032]
+
+   by time before kickoff, same matches each row (pre-match average odds are a day or two old)
+   n = 4299;  closing odds 0.9581;  pre-match average odds 0.9609
+    1440 min before: 0.9607   minus closing +0.0026 [+0.0004, +0.0048]
+     120 min before: 0.9589   minus closing +0.0008 [-0.0007, +0.0023]
+      90 min before: 0.9588   minus closing +0.0006 [-0.0009, +0.0021]
+      75 min before: 0.9584   minus closing +0.0003 [-0.0013, +0.0018]
+      60 min before: 0.9581   minus closing -0.0000 [-0.0014, +0.0013]
+      45 min before: 0.9582   minus closing +0.0001 [-0.0010, +0.0011]
+      30 min before: 0.9581   minus closing -0.0000 [-0.0010, +0.0009]
+      20 min before: 0.9580   minus closing -0.0001 [-0.0010, +0.0007]
+      10 min before: 0.9580   minus closing -0.0001 [-0.0010, +0.0007]
+       5 min before: 0.9580   minus closing -0.0001 [-0.0010, +0.0007]
+       0 min before: 0.9580   minus closing -0.0001 [-0.0010, +0.0008]
+
+B. Calibration of the 10-minute price (blind buying at price + 1 cent + today's fee)
+   side   band            n  price  won     return per $1 [95%]
+   home   0.10-0.20     409  0.154  0.139    -21.3% [ -40.3%,   -2.4%]
+   home   0.20-0.30     577  0.255  0.237    -13.1% [ -26.0%,   -0.1%]
+   home   0.30-0.40     805  0.350  0.348     -6.5% [ -16.0%,   +2.6%]
+   home   0.40-0.50     845  0.448  0.462     -1.7% [  -8.7%,   +4.9%]
+   home   0.50-0.65     887  0.566  0.538     -8.8% [ -14.5%,   -2.9%]
+   home   0.65-0.80     534  0.719  0.730     -1.1% [  -6.3%,   +3.9%]
+   home   0.80-1.00     180  0.847  0.894     +3.8% [  -1.9%,   +8.6%]
+   home   0.00-1.00    4344  0.441  0.437     -8.3% [ -12.0%,   -4.4%]
+   draw   0.10-0.20     760  0.160  0.143    -18.8% [ -32.0%,   -3.7%]
+   draw   0.20-0.30    3000  0.257  0.266     -4.2% [  -9.7%,   +1.2%]
+   draw   0.30-0.40     509  0.315  0.305     -9.1% [ -20.8%,   +2.7%]
+   draw   0.00-1.00    4344  0.244  0.246     -7.2% [ -12.2%,   -2.4%]
+   away   0.00-0.10     392  0.067  0.051    -41.5% [ -65.3%,  -14.4%]
+   away   0.10-0.20     850  0.152  0.156     -9.1% [ -23.1%,   +6.0%]
+   away   0.20-0.30    1070  0.248  0.239    -10.5% [ -20.3%,   -0.4%]
+   away   0.30-0.40     815  0.345  0.336     -8.5% [ -17.2%,   +0.6%]
+   away   0.40-0.50     515  0.445  0.464     -0.4% [  -9.2%,   +8.8%]
+   away   0.50-0.65     456  0.570  0.588     -1.1% [  -8.7%,   +6.2%]
+   away   0.65-0.80     221  0.714  0.769     +4.6% [  -3.4%,  +12.2%]
+   away   0.00-1.00    4344  0.315  0.317     -9.7% [ -14.6%,   -4.6%]
+   any    0.00-0.10     572  0.071  0.056    -37.5% [ -57.8%,  -16.0%]
+   any    0.10-0.20    2019  0.156  0.148    -15.2% [ -23.8%,   -5.8%]
+   any    0.20-0.30    4647  0.254  0.256     -6.8% [ -10.9%,   -2.7%]
+   any    0.30-0.40    2129  0.340  0.333     -7.9% [ -11.9%,   -4.1%]
+   any    0.40-0.50    1361  0.447  0.463     -1.1% [  -6.9%,   +4.3%]
+   any    0.50-0.65    1344  0.567  0.554     -6.2% [ -10.6%,   -1.7%]
+   any    0.65-0.80     755  0.717  0.742     +0.6% [  -3.8%,   +4.8%]
+   any    0.80-1.00     205  0.845  0.873     +1.6% [  -3.7%,   +6.7%]
+   any    0.00-1.00   13032  0.334  0.333     -8.4% [  -9.9%,   -7.0%]
+
+C. Lineup news. signal = (boosting with lineups) - (boosting without), home minus away probability
+   matches with lineups and a full price path: 3053;  mean |signal| 0.055, 90th percentile 0.121
+   price move from 120 to 10 minutes before kickoff: mean |move| 0.026, 90th percentile 0.058
+   slope of the price move on the signal (1.0 = the market moves exactly as much as the model says)
+     120 ->  90 min: slope +0.009 [+0.004, +0.015]  correlation +0.047
+      90 ->  75 min: slope +0.004 [+0.000, +0.007]  correlation +0.037
+      75 ->  60 min: slope +0.038 [+0.028, +0.048]  correlation +0.153
+      60 ->  45 min: slope +0.035 [+0.024, +0.047]  correlation +0.136
+      45 ->  30 min: slope +0.013 [+0.007, +0.019]  correlation +0.073
+      30 ->  20 min: slope +0.010 [+0.004, +0.015]  correlation +0.071
+      20 ->  10 min: slope +0.004 [-0.001, +0.010]  correlation +0.034
+      10 ->   0 min: slope +0.015 [+0.009, +0.021]  correlation +0.059
+     120 ->  10 min: slope +0.113 [+0.092, +0.133]  correlation +0.219
+   the 10% of matches with the biggest lineup signal (n=306, mean |signal| 0.162): price path in the signal's direction
+     by  90 min: +0.0018
+     by  75 min: +0.0026
+     by  60 min: +0.0082
+     by  45 min: +0.0144
+     by  30 min: +0.0163
+     by  20 min: +0.0170
+     by  10 min: +0.0173
+     by   0 min: +0.0193
+
+D. Does the model add to the Polymarket price? 5-fold pool, same folds for both
+   + pure_model           n=4344  Polymarket alone 0.9568, with it 0.9572, change +0.0004 [-0.0001, +0.0009]  weights: price 0.97, added 0.12
+   + stack_market_model   n=4344  Polymarket alone 0.9577, with it 0.9579, change +0.0002 [-0.0002, +0.0006]  weights: price 0.69, added 0.37
+   + closing_odds         n=4344  Polymarket alone 0.9570, with it 0.9569, change -0.0001 [-0.0005, +0.0003]  weights: price 0.56, added 0.53
+   + betfair_exch_close   n=4162  Polymarket alone 0.9550, with it 0.9546, change -0.0005 [-0.0011, +0.0001]  weights: price 0.38, added 0.71
+
+Second divisions (not in the registered test): Polymarket at 10 minutes against closing odds
+   psc   n= 230  polymarket 1.0496  book 1.0479  diff +0.0017 [-0.0026, +0.0058]
+   avgc  n=3015  polymarket 1.0189  book 1.0192  diff -0.0003 [-0.0013, +0.0007]
+   bfec  n=2822  polymarket 1.0227  book 1.0217  diff +0.0010 [-0.0000, +0.0022]
+   avg   n=3015  polymarket 1.0189  book 1.0210  diff -0.0021 [-0.0047, +0.0006]
+       n  median_volume
+div                    
+D2   302   75766.261779
+E1   646   73045.743072
+E2   293    7011.139218
+E3   299    2920.516036
+EC   312    2840.952417
+F2   297   20693.778040
+I2   401   32096.745534
+SP2  465   52334.494628

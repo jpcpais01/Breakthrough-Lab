@@ -1,0 +1,24 @@
+matches: 157625 from football-data.co.uk originals; top divisions 73830; xG on 0; closing odds on 46514
+market close log loss on test by de-vig: {'prop': np.float64(0.95858), 'power': np.float64(0.95783), 'shin': np.float64(0.95789)}
+  elo k=10 valid ll 0.9607
+  elo k=14 valid ll 0.9594
+  elo k=18 valid ll 0.9591
+  elo k=24 valid ll 0.9597
+  elo k=30 valid ll 0.9609
+r1_elo                             | valid n=3524 ll=0.9591 rps=0.1903 acc=0.538 vs mkt +0.0219 [+0.0164,+0.0274] | test n=8176 ll=0.9785 rps=0.1987 acc=0.525 vs mkt +0.0206 [+0.0166,+0.0247]
+  dc k=0.012 rho=0.00 valid ll 0.9619
+  dc k=0.012 rho=-0.06 valid ll 0.9619
+  dc k=0.012 rho=-0.12 valid ll 0.9619
+  dc k=0.018 rho=0.00 valid ll 0.9599
+  dc k=0.018 rho=-0.06 valid ll 0.9599
+  dc k=0.018 rho=-0.12 valid ll 0.9599
+  dc k=0.025 rho=0.00 valid ll 0.9598
+  dc k=0.025 rho=-0.06 valid ll 0.9598
+  dc k=0.025 rho=-0.12 valid ll 0.9598
+  dc k=0.035 rho=0.00 valid ll 0.9612
+  dc k=0.035 rho=-0.06 valid ll 0.9612
+  dc k=0.035 rho=-0.12 valid ll 0.9612
+  dc k=0.050 rho=0.00 valid ll 0.9648
+  dc k=0.050 rho=-0.06 valid ll 0.9647
+  dc k=0.050 rho=-0.12 valid ll 0.9647
+r1_dixon_coles                     | valid n=3524 ll=0.9598 rps=0.1906 acc=0.539 vs mkt +0.0226 [+0.0174,+0.0280] | test n=8176 ll=0.9779 rps=0.1985 acc=0.526 vs mkt +0.0201 [+0.0161,+0.0241]

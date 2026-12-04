@@ -142,6 +142,20 @@ def recal(S, base, extra=None):
     return ev.walk_forward(fp, S.season, S.scope)
 
 
+def main_v2():
+    """Round 2b: the lineup model with position-split values and player form (lineups.py --v2)."""
+    S = Setup()
+    res = os.path.join(OUT, "results.json")
+    _, mk, _ = S.best_market()
+    LU = pd.read_parquet(os.path.join(DATA, "lineup_features_v2.parquet"))
+    X = S.X.merge(LU, on="mid", how="left")
+    cols = features.pure_columns(S.X) + [c for c in LU.columns if c != "mid"]
+    P, info = run_gbm(S, X, cols, S.played & (S.m["tier"].to_numpy() <= 2), "lineups_v2")
+    r = ev.report("r2_gbm_lineups_v2", P, S.y, S.season, S.scope, mk, info)
+    ev.show(r); ev.save_result(res, r)
+    np.savez_compressed(os.path.join(OUT, "preds_round2b.npz"), mid=S.m["mid"].to_numpy(), r2_gbm_lineups_v2=P)
+
+
 def main():
     S = Setup()
     os.makedirs(OUT, exist_ok=True)
@@ -188,4 +202,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main_v2() if "--v2" in sys.argv else main()

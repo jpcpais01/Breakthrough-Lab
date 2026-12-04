@@ -1,0 +1,9 @@
+matches: 157625 from football-data.co.uk originals; top divisions 73830; xG on 0; closing odds on 46514
+  r3_nn_tab epochs=6 valid 0.9495 (17s)
+  r3_nn_tab epochs=10 valid 0.9504 (9s)
+  r3_nn_tab epochs=16 valid 0.9543 (13s)
+r3_nn_tab                          | valid n=3524 ll=0.9492 rps=0.1870 acc=0.545 vs mkt +0.0120 [+0.0077,+0.0165] | test n=8176 ll=0.9695 rps=0.1957 acc=0.537 vs mkt +0.0116 [+0.0084,+0.0150]
+  r3_nn_full epochs=6 valid 0.9575 (20s)
+  r3_nn_full epochs=10 valid 0.9748 (35s)
+  r3_nn_full epochs=16 valid 1.0091 (55s)
+r3_nn_full                         | valid n=3524 ll=0.9558 rps=0.1888 acc=0.540 vs mkt +0.0186 [+0.0123,+0.0254] | test n=8176 ll=0.9785 rps=0.1980 acc=0.535 vs mkt +0.0206 [+0.0161,+0.0252]

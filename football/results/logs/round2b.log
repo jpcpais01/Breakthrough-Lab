@@ -1,0 +1,7 @@
+matches: 157625 from football-data.co.uk originals; top divisions 73830; xG on 0; closing odds on 46514
+  lineups_v2 {'num_leaves': 8, 'min_child_samples': 200, 'learning_rate': 0.02, 'colsample_bytree': 0.4, 'reg_lambda': 10.0} -> valid 0.9466 at 431 trees
+  lineups_v2 {'num_leaves': 16, 'min_child_samples': 150, 'learning_rate': 0.02, 'colsample_bytree': 0.4, 'reg_lambda': 10.0} -> valid 0.9458 at 262 trees
+  lineups_v2 {'num_leaves': 6, 'min_child_samples': 300, 'learning_rate': 0.02, 'colsample_bytree': 0.3, 'reg_lambda': 20.0} -> valid 0.9470 at 369 trees
+  lineups_v2 {'num_leaves': 24, 'min_child_samples': 100, 'learning_rate': 0.015, 'colsample_bytree': 0.5, 'reg_lambda': 5.0} -> valid 0.9457 at 364 trees
+  lineups_v2 {'num_leaves': 4, 'min_child_samples': 400, 'learning_rate': 0.03, 'colsample_bytree': 0.5, 'reg_lambda': 20.0} -> valid 0.9472 at 465 trees
+r2_gbm_lineups_v2                  | valid n=3524 ll=0.9457 rps=0.1862 acc=0.551 vs mkt +0.0086 [+0.0042,+0.0130] | test n=8176 ll=0.9695 rps=0.1956 acc=0.536 vs mkt +0.0117 [+0.0084,+0.0149]

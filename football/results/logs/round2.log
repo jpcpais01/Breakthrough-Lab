@@ -1,0 +1,24 @@
+matches: 157625 from football-data.co.uk originals; top divisions 73830; xG on 0; closing odds on 46514
+  pure {'num_leaves': 8, 'min_child_samples': 200, 'learning_rate': 0.02, 'colsample_bytree': 0.4, 'reg_lambda': 10.0} -> valid 0.9523 at 400 trees
+  pure {'num_leaves': 16, 'min_child_samples': 150, 'learning_rate': 0.02, 'colsample_bytree': 0.4, 'reg_lambda': 10.0} -> valid 0.9523 at 282 trees
+  pure {'num_leaves': 6, 'min_child_samples': 300, 'learning_rate': 0.02, 'colsample_bytree': 0.3, 'reg_lambda': 20.0} -> valid 0.9520 at 436 trees
+  pure {'num_leaves': 24, 'min_child_samples': 100, 'learning_rate': 0.015, 'colsample_bytree': 0.5, 'reg_lambda': 5.0} -> valid 0.9518 at 479 trees
+  pure {'num_leaves': 4, 'min_child_samples': 400, 'learning_rate': 0.03, 'colsample_bytree': 0.5, 'reg_lambda': 20.0} -> valid 0.9526 at 466 trees
+r2_gbm_pure                        | valid n=3524 ll=0.9518 rps=0.1881 acc=0.548 vs mkt +0.0146 [+0.0096,+0.0195] | test n=8176 ll=0.9736 rps=0.1969 acc=0.530 vs mkt +0.0157 [+0.0121,+0.0193]
+  lineups {'num_leaves': 8, 'min_child_samples': 200, 'learning_rate': 0.02, 'colsample_bytree': 0.4, 'reg_lambda': 10.0} -> valid 0.9472 at 349 trees
+  lineups {'num_leaves': 16, 'min_child_samples': 150, 'learning_rate': 0.02, 'colsample_bytree': 0.4, 'reg_lambda': 10.0} -> valid 0.9463 at 341 trees
+  lineups {'num_leaves': 6, 'min_child_samples': 300, 'learning_rate': 0.02, 'colsample_bytree': 0.3, 'reg_lambda': 20.0} -> valid 0.9469 at 449 trees
+  lineups {'num_leaves': 24, 'min_child_samples': 100, 'learning_rate': 0.015, 'colsample_bytree': 0.5, 'reg_lambda': 5.0} -> valid 0.9461 at 380 trees
+  lineups {'num_leaves': 4, 'min_child_samples': 400, 'learning_rate': 0.03, 'colsample_bytree': 0.5, 'reg_lambda': 20.0} -> valid 0.9472 at 563 trees
+r2_gbm_lineups                     | valid n=3524 ll=0.9465 rps=0.1864 acc=0.548 vs mkt +0.0093 [+0.0048,+0.0139] | test n=8176 ll=0.9689 rps=0.1955 acc=0.536 vs mkt +0.0111 [+0.0078,+0.0143]
+market_recal                       | valid n=3524 ll=0.9362 rps=0.1834 acc=0.560 vs mkt -0.0009 [-0.0016,-0.0003] | test n=8176 ll=0.9575 rps=0.1923 acc=0.545 vs mkt -0.0003 [-0.0010,+0.0003]
+  market {'num_leaves': 8, 'min_child_samples': 200, 'learning_rate': 0.02, 'colsample_bytree': 0.4, 'reg_lambda': 10.0} -> valid 0.9383 at 281 trees
+  market {'num_leaves': 16, 'min_child_samples': 150, 'learning_rate': 0.02, 'colsample_bytree': 0.4, 'reg_lambda': 10.0} -> valid 0.9384 at 265 trees
+  market {'num_leaves': 6, 'min_child_samples': 300, 'learning_rate': 0.02, 'colsample_bytree': 0.3, 'reg_lambda': 20.0} -> valid 0.9384 at 300 trees
+  market {'num_leaves': 24, 'min_child_samples': 100, 'learning_rate': 0.015, 'colsample_bytree': 0.5, 'reg_lambda': 5.0} -> valid 0.9379 at 283 trees
+  market {'num_leaves': 4, 'min_child_samples': 400, 'learning_rate': 0.03, 'colsample_bytree': 0.5, 'reg_lambda': 20.0} -> valid 0.9372 at 300 trees
+r2_gbm_market                      | valid n=3524 ll=0.9373 rps=0.1834 acc=0.554 vs mkt +0.0001 [-0.0025,+0.0026] | test n=8176 ll=0.9590 rps=0.1926 acc=0.544 vs mkt +0.0012 [-0.0006,+0.0029]
+  resid {'num_leaves': 4, 'min_child_samples': 400, 'learning_rate': 0.01, 'colsample_bytree': 0.4, 'reg_lambda': 30.0} -> valid 0.9358 at 451 trees (odds alone 0.9383)
+  resid {'num_leaves': 6, 'min_child_samples': 300, 'learning_rate': 0.01, 'colsample_bytree': 0.4, 'reg_lambda': 20.0} -> valid 0.9361 at 452 trees (odds alone 0.9383)
+  resid {'num_leaves': 8, 'min_child_samples': 200, 'learning_rate': 0.01, 'colsample_bytree': 0.3, 'reg_lambda': 20.0} -> valid 0.9360 at 320 trees (odds alone 0.9383)
+r2_gbm_resid                       | valid n=3524 ll=0.9358 rps=0.1831 acc=0.559 vs mkt -0.0014 [-0.0031,+0.0002] | test n=8176 ll=0.9578 rps=0.1923 acc=0.546 vs mkt -0.0000 [-0.0013,+0.0012]

@@ -24,7 +24,7 @@ from pipeline import DATA, load_matches
 PM_DIV = {"epl": "E0", "lal": "SP1", "bun": "D1", "sea": "I1", "fl1": "F1", "por": "P1", "ere": "N1",
           "bel1": "B1", "tur": "T1", "scop": "SC0", "gre1": "G1",
           "elc": "E1", "el1": "E2", "el2": "E3", "enl": "EC", "bl2": "D2", "itsb": "I2", "es2": "SP2", "fr2": "F2"}
-MINUTES = (60, 30, 10, 5, 0)          # price read this many minutes before kickoff
+MINUTES = (120, 90, 75, 60, 45, 30, 20, 10, 5, 0)          # price read this many minutes before kickoff
 SIDES = ("home", "draw", "away")
 
 
@@ -70,7 +70,10 @@ def build_table(verbose=True):
     mk, evs = _market_meta()
     rows = {}
     for line in open(os.path.join(DATA, "pm", "prices.jsonl"), encoding="utf-8"):
-        r = json.loads(line)
+        try:
+            r = json.loads(line)
+        except Exception:          # a line still being written by a running download
+            continue
         e = rows.setdefault(r["event_id"], {
             "event_id": r["event_id"], "sport": r["sport"], "div": PM_DIV.get(r["sport"]), "slug": r["event_slug"],
             "title": r["event_title"], "pm_home": r["home"], "pm_away": r["away"], "kickoff": r["kickoff"],
@@ -196,9 +199,9 @@ def main():
     gap = j["kick_gap_min"].abs()
     print("kickoff gap (minutes) between the two sources: within 5: %d, 5-20: %d, 20-90: %d, more: %d, no time: %d" % (
         (gap <= 5).sum(), ((gap > 5) & (gap <= 20)).sum(), ((gap > 20) & (gap <= 90)).sum(), (gap > 90).sum(), gap.isna().sum()), flush=True)
-    has = j[["p10_h", "p10_d", "p10_a"]].notna().all(1)
+    has = j[["p10_h", "p10_d", "p10_a"]].notna().all(axis=1)
     print("price for all three outcomes 10 minutes before kickoff: %d of %d" % (has.sum(), len(j)), flush=True)
-    s = j.loc[has, ["p10_h", "p10_d", "p10_a"]].sum(1)
+    s = j.loc[has, ["p10_h", "p10_d", "p10_a"]].sum(axis=1)
     print("sum of the three prices at 10 minutes: mean %.4f, 5%% %.4f, 95%% %.4f" % (s.mean(), s.quantile(0.05), s.quantile(0.95)), flush=True)
 
 

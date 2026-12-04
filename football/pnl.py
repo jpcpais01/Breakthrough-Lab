@@ -69,7 +69,7 @@ def main():
     choice = json.load(open(os.path.join(OUT, "blend_choice.json")))
     by, src = market_by_source(S, choice["devig"])
     signals = {"pure_model": z["pure"], "stack_market_model": z["stack"], "closing_odds": z["market"],
-               "prematch_avg_odds": by["avg"], "betfair_exch_close": by["bfec"]}
+               "prematch_avg_odds": by["avg"], "betfair_exch_close": by["bfec"], "pinnacle_close": by["psc"]}
     out = {"polymarket": {}, "bookmaker": {}, "sharpness": {}}
 
     # ------------------------------------------------------------------ Polymarket
