@@ -13,6 +13,7 @@ bridges. No test law or test link was scored. Model: 3.2M weights (width 192,
 | SB2 control | same rounds and minutes, ordinary training only | 14% → 13% over 4 rounds (stopped early: flat) |
 | E2 | `dev+random30`: 30% random operators, 60 CPU minutes | 49%: telegraph 53%, Fisher 68%, Burgers 68%, partition 7% (random operators could still copy a dev operator: 0.075% of draws matched Burgers) |
 | E3 | `dev6+random30`: leak guard on, training bridges up to 6 operations, 60 CPU minutes | 47%: telegraph 55%, Fisher 57%, Burgers 65%, partition 11% |
+| E4 | `dev6+random50`: as E3 with 50% random operators | 59%: telegraph 62%, Fisher 88%, Burgers 69%, partition 16% (bridges: spring energy 24%, power 79%, arc length 77%, Wronskian 14%, curvature 3%, tanh velocity 9%) |
 | SB3 | self-training from E3, 6 rounds, same settings as SB2 | 47% → 67% (telegraph 55 → 49, Fisher 59 → 81, Burgers 65 → 75, partition 11 → 61) |
 | brute force | `brute_solve.py`, 10 s per problem, first 50 problems | 53%: telegraph 42%, Fisher 56%, Burgers 60%, partition 54% |
 

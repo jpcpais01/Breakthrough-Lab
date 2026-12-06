@@ -43,10 +43,10 @@ about one object alone). Among valid bridges, shorter is better.
   pairs linked by identities such as `A² + B² = 1`. Fifteen textbook laws
   are held out by shape (momentum, Newton's second law, Lorentz factor,
   Schrödinger's potential, relativistic momentum and others).
-- **Random operators** (`laws.random_law`): 30% of training is random
+- **Random operators** (`laws.random_law`): half of training is random
   differential operators with no physics in them. On the dev split this
-  more than tripled the solve rate on unseen laws (14% → 49%): the model
-  learns to read an operator instead of recognising a law. A guard refuses
+  took the solve rate on unseen laws from 14% to 59%: the model learns to
+  read an operator instead of recognising a law. A guard refuses
   any random operator with the same terms as a held-out law.
 - **Model** (`model.py`): plain encoder-decoder transformer, 6 + 6 layers,
   width 512 (44M weights), beam search with a key-value cache.

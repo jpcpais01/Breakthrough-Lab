@@ -51,7 +51,7 @@ _protect()
 DOMAINS = sorted({n.split('.')[0] for n in LAWS})
 
 
-RANDOM_SHARE = 0.3       # Amendment 1: random operators in every physics arm (dev: 14% -> 49%)
+RANDOM_SHARE = 0.5       # Amendment 1: random operators in every physics arm (dev: 30% -> 47%, 50% -> 59%)
 
 
 def _with_random(mix, share=RANDOM_SHARE):

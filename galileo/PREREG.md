@@ -185,14 +185,14 @@ with the checker, 10 s per problem, on the first 50 test problems of each
 held-out law. The report shows it beside the model on the same problems.
 
 **Random operators in every physics arm (new).** `full`, `ceiling` and the
-single-domain arms now give 30% of their training stream to random
+single-domain arms now give half of their training stream to random
 differential operators (the generator of the `random` arm); the physics
-shares shrink to fit. On dev this was the largest gain found: the same model
-and 60 CPU minutes took the unseen dev laws from 14% to 49% solve@10
-(telegraph 27 → 53%, Fisher 9 → 68%, Burgers 17 → 68%, partition 3 → 7%),
-while the dev bridges barely moved. A rerun with the leak guard below (E3)
-gave 47% (telegraph 55%, Fisher 57%, Burgers 65%, partition 11%), so the
-gain did not come from the leak.
+shares shrink to fit. On dev this was the largest gain found. Same model, 60
+CPU minutes, unseen dev laws solved in 10 tries: 14% with no random
+operators (E1), 47% with 30% (E3: telegraph 55%, Fisher 57%, Burgers 65%,
+partition 11%) and 59% with 50% (E4: telegraph 62%, Fisher 88%, Burgers 69%,
+partition 16%). The dev bridges barely moved. A 30% run made before
+the leak guard below (E2) gave 49%, so the gain did not come from the leak.
 - Leak guard: a random operator can be a held-out law by chance (1.5% of
   random draws had the operator of the damped oscillator). The operator
   signature of every test and dev law (the set of its terms in the unknown,
