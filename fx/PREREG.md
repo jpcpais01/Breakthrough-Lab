@@ -135,3 +135,7 @@ leg (passed) and EUR/USD US-hours buys (failed, dropped here).
 - Seven new legs: EUR/USD Asia; GBP/USD, USD/CHF, USD/JPY in both windows. P&L in basis points of price.
 - **WG** (primary): on 2022-07-11 to 2026-11-19, the daily equal-weight mean over the seven new legs at C1 > 0 with the 95%
   week-bootstrap interval above 0. Per-leg results and C2 (+0.45 bp per side) are reported, not judged.
+**WG result: fail.** Basket of the seven new legs -0.38 bp per leg per day [-0.88, +0.14] at C1 on 2022-07-11 to 2026-11-19.
+Asian-hour legs lose after the wider Asian spreads (USD/CHF -1.42, GBP/USD -0.89); European legs of the other pairs are near 0.
+Only the EUR/USD 09-12 leg (+1.28 bp, tested alone in addendum E) holds. The 2003-2019 drift table was dominated by the
+older years, and it was gross of the spread: a design check of net P&L on 2013-2019 would have flagged the Asian legs.

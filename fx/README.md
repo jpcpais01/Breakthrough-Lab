@@ -25,6 +25,7 @@ and makes money out of sample, after costs. Lines were written in [`PREREG.md`](
 | Minute candles, NN + LightGBM (João's ask) | 1-min bid/ask, Jul 2022 to Nov 2026, untouched | 1 min: +0.046% [+0.016, +0.080] (validation was 0.198%) | 5 min: -0.02 [-0.13, +0.08]; 15 min: +0.20 [-0.14, +0.52] | skill shrinking, no money |
 | **Session rule: sell 09:00, buy 12:00 UTC** | 1-min bid/ask, Jul 2022 to Nov 2026, untouched | n/a | **+1.40 pips/day [+0.45, +2.43]**, Sharpe about 1.25 | **works at FX-broker costs** |
 | Same rule, backwards | 2003-2012, untouched | n/a | **+1.41 pips/day [+0.20, +2.63]** | **holds** |
+| Dollar clock: same idea on 7 more legs (4 pairs, Asian + European hours) | 1-min, Jul 2022 to Nov 2026, untouched | n/a | basket -0.38 bp/leg/day [-0.88, +0.14] | fails |
 
 Full tables: [`results/table.md`](results/table.md) (tick tracks), `results/m1_test.json`, `results/sealed.json`.
 
@@ -39,6 +40,11 @@ Full tables: [`results/table.md`](results/table.md) (tick tracks), `results/m1_t
 2021 +1.3 · 2022 +5.2 · 2023 +1.1 · 2024 +0.1 · 2025 +1.5 · 2026 +1.1 (to 19 Nov).
 Nearby windows are weaker (10-12 UTC +0.8, 09-13 +1.0, 08-11 -0.1), and the mirror half of the published pattern (buy in
 US hours) does not hold. Filters (overnight move, day of week) add nothing on 2003-2019, so the rule stays bare.
+
+**It does not generalise to a "dollar clock".** The same two windows (sell USD 01-04 UTC, buy USD 09-12 UTC) on GBP/USD,
+USD/CHF, USD/JPY and EUR/USD in Asian hours, preregistered as one basket, lost -0.38 bp per leg per day [-0.88, +0.14] on
+the untouched years: Asian-hour spreads eat those legs, and the other pairs' European legs are near zero. The EUR/USD
+morning leg is the only survivor, so treat it as one specific, twice-confirmed effect, not a law.
 
 ## What worked
 - Honest plumbing: 1-second grid from ticks, causal features, purge gaps, entry 1 s after the decision at the real bid/ask.
@@ -68,7 +74,7 @@ python fx/baselines.py [--test]; python fx/nn.py mlp_es --every 2 --epochs 2 [--
 python fx/cross_features.py ...; python fx/cross.py [--test]; python fx/nn.py xmlp --cross ...
 python fx/sealed.py; python fx/latency.py /data/raw
 python fx/m1_features.py /data/m1; python fx/m1_models.py [--test]
-python fx/session.py /data/m1; python fx/session_robust.py
+python fx/session.py /data/m1; python fx/session_robust.py; python fx/dollar_clock.py
 ```
 
 ## Next, if wanted
