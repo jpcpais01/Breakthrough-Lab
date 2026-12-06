@@ -85,3 +85,10 @@ before this note was written; the choices below follow the validation numbers an
   under the original rule the NN alone is not kept.
 - Track A chosen model: LightGBM with cross features at 10 s (blend no better), blend with the NN (`xmlp`, 1.96 epochs) at 60 and 300 s.
 - Trading threshold k per horizon: the k with the best C1 mean on validation for that model.
+
+## Addendum D (2026-12-06 05:45 UTC): how fast would you need to be? (diagnostic)
+Seen before writing this: all sealed results (W1 and WA1 pass, W2/W3/WA2 fail) and one diagnostic with **zero** latency on
+the test sets, which turned the track-A blend positive at k = 2 and 3 (10 s: +0.14 and +0.29 pips; 60 s: +0.13 and +0.49).
+Because the test sets have now been seen at 0 s and 1 s, nothing here can pass a win line. It measures the latency curve:
+entry at the first EUR/USD tick at or after t + L, L in {0, 0.1, 0.25, 0.5, 1} s, exit at the quote h s after entry,
+k picked on validation separately for each L, C1 costs plus 0.035 pip per side commission (Dukascopy-like ECN).
