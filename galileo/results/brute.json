@@ -61,7 +61,8 @@
     false
    ],
    "tier": "near",
-   "solve": 0.98
+   "solve": 0.98,
+   "fingerprint50": "588440b9e1e6"
   },
   "link.newton_second": {
    "n": 50,
@@ -122,7 +123,8 @@
     true
    ],
    "tier": "near",
-   "solve": 1.0
+   "solve": 1.0,
+   "fingerprint50": "cbb9a74acb74"
   },
   "link.field": {
    "n": 50,
@@ -183,7 +185,8 @@
     true
    ],
    "tier": "near",
-   "solve": 0.98
+   "solve": 0.98,
+   "fingerprint50": "1a8e75bbe311"
   },
   "link.charge_density": {
    "n": 50,
@@ -244,7 +247,8 @@
     true
    ],
    "tier": "near",
-   "solve": 0.96
+   "solve": 0.96,
+   "fingerprint50": "607c8cda37d3"
   },
   "link.kinetic_energy": {
    "n": 50,
@@ -305,7 +309,8 @@
     true
    ],
    "tier": "far",
-   "solve": 0.98
+   "solve": 0.98,
+   "fingerprint50": "b284f3fd5083"
   },
   "link.lorentz_factor": {
    "n": 50,
@@ -366,7 +371,8 @@
     true
    ],
    "tier": "far",
-   "solve": 0.92
+   "solve": 0.92,
+   "fingerprint50": "1db052e730aa"
   },
   "link.schrodinger": {
    "n": 50,
@@ -427,7 +433,8 @@
     true
    ],
    "tier": "far",
-   "solve": 0.98
+   "solve": 0.98,
+   "fingerprint50": "7e1ced4b2bf1"
   },
   "link.riccati": {
    "n": 50,
@@ -488,7 +495,8 @@
     true
    ],
    "tier": "far",
-   "solve": 0.98
+   "solve": 0.98,
+   "fingerprint50": "e1e29951390a"
   },
   "link.log_derivative": {
    "n": 50,
@@ -549,7 +557,8 @@
     true
    ],
    "tier": "far",
-   "solve": 0.98
+   "solve": 0.98,
+   "fingerprint50": "aabe9314100c"
   },
   "link.oscillator_force": {
    "n": 50,
@@ -610,7 +619,8 @@
     true
    ],
    "tier": "far",
-   "solve": 0.98
+   "solve": 0.98,
+   "fingerprint50": "4566e1ac7f24"
   },
   "link.rel_momentum": {
    "n": 50,
@@ -671,7 +681,8 @@
     false
    ],
    "tier": "long",
-   "solve": 0.06
+   "solve": 0.06,
+   "fingerprint50": "b98f5406d23c"
   },
   "link.rel_kinetic": {
    "n": 50,
@@ -732,7 +743,8 @@
     false
    ],
    "tier": "long",
-   "solve": 0.0
+   "solve": 0.0,
+   "fingerprint50": "2e2c0b69dc88"
   },
   "link.rel_force": {
    "n": 50,
@@ -793,7 +805,8 @@
     false
    ],
    "tier": "long",
-   "solve": 0.02
+   "solve": 0.02,
+   "fingerprint50": "021183a86315"
   },
   "link.damped_force": {
    "n": 50,
@@ -854,7 +867,8 @@
     false
    ],
    "tier": "long",
-   "solve": 0.08
+   "solve": 0.08,
+   "fingerprint50": "e7b04391b86f"
   },
   "link.oscillator_energy": {
    "n": 50,
@@ -915,7 +929,9 @@
     false
    ],
    "tier": "long",
-   "solve": 0.08
+   "solve": 0.08,
+   "fingerprint50": "522fdbb055bd"
   }
- }
+ },
+ "made_with": "sympy 1.14.0, python 3.13, cloud CPU 2026-12-06"
 }

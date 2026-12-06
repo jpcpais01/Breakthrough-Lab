@@ -18,7 +18,7 @@ import time
 import numpy as np
 import sympy as sp
 from .lang import PARAM_SET
-from .gen import HELD_LINKS, cpus, test_set
+from .gen import HELD_LINKS, cpus, test_set, fingerprint
 from .check import check
 from .links import tier
 
@@ -170,10 +170,11 @@ def main():
     ap.add_argument('--procs', type=int, default=cpus())
     ap.add_argument('--names', nargs='*', default=list(HELD_LINKS))
     a = ap.parse_args()
-    jobs = []
+    jobs, prints = [], {}
     for name in a.names:
-        for i, p in enumerate(test_set(name, 200)[:a.n]):          # the same problems the model gets
-            jobs.append((name, i, p, a.budget))
+        probs = test_set(name, 200)[:a.n]                          # the same problems the model gets
+        prints[name] = fingerprint(probs)
+        jobs += [(name, i, p, a.budget) for i, p in enumerate(probs)]
     res = {n: {'n': 0, 'solved': 0, 'tried': 0, 'seconds': 0.0, 'example': None,
                'per_problem': [None] * a.n} for n in a.names}
     with mp.get_context('spawn').Pool(a.procs) as pool:
@@ -186,7 +187,7 @@ def main():
             r['seconds'] += secs
             r['example'] = r['example'] or law
     for name, r in res.items():
-        r.update(tier=tier(name), solve=r['solved'] / max(r['n'], 1),
+        r.update(tier=tier(name), fingerprint50=prints[name], solve=r['solved'] / max(r['n'], 1),
                  tried=r['tried'] // max(r['n'], 1), seconds=round(r['seconds'] / max(r['n'], 1), 2))
         print('%-24s %-5s solved %3d/%3d  %8d tried  %5.2f s each  %s'
               % (name, r['tier'], r['solved'], r['n'], r['tried'], r['seconds'], r['example']), flush=True)

@@ -9,7 +9,7 @@ LOG=galileo/runs/queue.log
 say() { echo "$(date -u '+%H:%M:%S') $*" >> "$LOG"; }
 
 say "setup"
-python -c "import sympy" 2>/dev/null || pip install -q sympy >> "$LOG" 2>&1
+pip install -q sympy==1.14.0 >> "$LOG" 2>&1     # the version the test sets and brute force were made with
 python -c "import torch; assert torch.cuda.is_available()" 2>/dev/null || pip install -q torch >> "$LOG" 2>&1
 python -c "import torch; print('gpu', torch.cuda.get_device_name(0), 'torch', torch.__version__)" >> "$LOG" 2>&1 \
   || { say "NO GPU, stopping"; exit 1; }

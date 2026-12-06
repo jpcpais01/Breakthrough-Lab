@@ -120,6 +120,10 @@ def verdict():
             ranks = sc['full'].get(n, {}).get('first_valid_rank')
             b = brute.get(n, {}).get('per_problem')
             m50 = None if ranks is None else _mean([r >= 0 for r in ranks[:50]])
+            fp_m = sc['full'].get(n, {}).get('fingerprint50')
+            fp_b = brute.get(n, {}).get('fingerprint50')
+            if fp_m and fp_b and fp_m != fp_b:
+                out.append('WARNING %s: model and brute force saw different problems' % n)
             b50 = None if not b else _mean([bool(x) for x in b])
             tiers[tier][0].append(m50)
             tiers[tier][1].append(b50)

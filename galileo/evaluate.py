@@ -9,7 +9,7 @@ import os
 import time
 import torch
 from .lang import encode, decode, PAD
-from .gen import HELD_LAWS, HELD_LINKS, test_set
+from .gen import HELD_LAWS, HELD_LINKS, test_set, fingerprint
 from .check import check_tokens
 from .model import Seq2Seq
 
@@ -82,6 +82,7 @@ def score(model, device, tests, k=10, pool=None, seed=0):
             res = {
                 'n': n,
                 'first_valid_rank': [f for f, _ in verdicts],
+                'fingerprint50': fingerprint(probs[:50]),
                 'solve@1': sum(f == 0 for f, _ in verdicts) / n,
                 'solve@%d' % k: sum(f >= 0 for f, _ in verdicts) / n,
                 'exact@1': sum(c[0] == r for c, r in zip(cands, ref)) / n,

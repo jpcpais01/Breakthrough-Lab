@@ -87,3 +87,9 @@ def cpus():
         except (OSError, ValueError):
             pass
     return n
+
+
+def fingerprint(probs):
+    """A short hash of the problems' token sequences (to confirm two runs saw the same ones)."""
+    import hashlib
+    return hashlib.sha1('\n'.join(' '.join(p.src()) for p in probs).encode()).hexdigest()[:12]
