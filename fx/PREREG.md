@@ -47,3 +47,11 @@ A neural net is only kept if it beats B1 and B2 on validation.
 ## What this cannot test
 - Hyperliquid's own book, its oracle lag, or its funding: no Hyperliquid history is reachable for free from here.
 - Passive (maker) execution: there is no trade or queue data to simulate fills honestly.
+
+## Addendum A (2026-12-06 04:02 UTC, before any cross-pair model ran): other currency pairs
+The mirror has USD/JPY, GBP/USD, USD/CHF, EUR/GBP, EUR/JPY and gold ticks only up to 2018, so this track has its own splits:
+train 2013-2016, validation 2017, **sealed test 2018**. Same decision points, targets, costs and trading rule as above.
+- Baseline: LightGBM with the EUR/USD-only features, fitted on the same splits.
+- **WA1**: adding the other pairs' recent moves and books raises test R² at h = 10 s or 60 s, with a 95% day-bootstrap interval of the gain above 0.
+- **WA2**: W2 (net P&L per trade at C1 above 0 with its interval above 0, at least 500 trades) on the 2018 test.
+Seen so far when this was written: only the EUR/USD-only ridge and LightGBM results on 2020-2021 validation.
