@@ -9,8 +9,8 @@ import sympy as sp
 import torch
 from galileo.lang import SYM, fn, to_prefix, from_prefix, encode, decode, LangError
 from galileo.laws import LAWS
-from galileo.links import KNOWN, HELD_SHAPES, shape
-from galileo.gen import make, arm, HELD_LAWS, HELD_LINKS, TRAIN_LAWS
+from galileo.links import KNOWN, HELD_SHAPES, DEV_SHAPES, shape
+from galileo.gen import make, arm, HELD_LAWS, HELD_LINKS, TRAIN_LAWS, DEV_LAWS, DEV_LINKS
 from galileo.check import check, check_tokens, is_zero
 from galileo.problem import Problem
 from galileo.data import collate
@@ -42,7 +42,7 @@ def test_language():
 
 def test_generators(n=25):
     rng = random.Random(1)
-    names = list(LAWS) + ['random.law', 'link.random', 'link.all'] + list(HELD_LINKS)
+    names = list(LAWS) + ['random.law', 'link.random', 'link.all', 'link.random_dev'] + list(HELD_LINKS) + list(DEV_LINKS)
     for name in names:
         for i in range(n):
             p = make(name, rng)
@@ -75,14 +75,18 @@ def test_checker_refuses():
 
 
 def test_held_out():
-    assert len(HELD_LAWS) == 4 and len(HELD_LINKS) == 15 and len(TRAIN_LAWS) == 43
+    assert len(HELD_LAWS) == 4 and len(HELD_LINKS) == 15 and len(TRAIN_LAWS) == 46
     for a in ('full', 'solve', 'random', 'single:mechanics', 'single:waves',
               'single:relativity', 'single:quantum'):
         assert not {n for n, _ in arm(a)} & (set(HELD_LAWS) | set(HELD_LINKS)), a
         assert abs(sum(wt for _, wt in arm(a)) - 1) < 1e-9
+    for a in ('dev', 'dev+random30'):
+        names = {n for n, _ in arm(a)}
+        assert not names & (set(HELD_LAWS) | set(HELD_LINKS) | set(DEV_LAWS) | set(DEV_LINKS)), a
     rng = random.Random(3)
     for _ in range(1500):
         assert shape(make('link.random', rng).tgt()) not in HELD_SHAPES
+        assert shape(make('link.random_dev', rng).tgt()) not in HELD_SHAPES | DEV_SHAPES
     for name in KNOWN:
         assert shape(make('link.' + name, rng).tgt()) in HELD_SHAPES
     print('held-out ok: no held-out law or link shape reaches the training arms')

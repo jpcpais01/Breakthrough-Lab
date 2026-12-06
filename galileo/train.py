@@ -9,7 +9,7 @@ import multiprocessing as mp
 import os
 import time
 import torch
-from .gen import arm, cpus, HELD_LAWS, HELD_LINKS
+from .gen import arm, cpus, HELD_LAWS, HELD_LINKS, DEV_LAWS, DEV_LINKS
 from .data import Feeder
 from .model import Seq2Seq, n_params
 from .evaluate import build_tests, score
@@ -31,7 +31,11 @@ def main():
     ap.add_argument('--n-law', type=int, default=300)
     ap.add_argument('--n-link', type=int, default=200)
     ap.add_argument('--beam', type=int, default=10)
+    ap.add_argument('--threads', type=int, default=0, help='torch CPU threads (0: default)')
+    ap.add_argument('--init', help='start from this checkpoint')
     a = ap.parse_args()
+    if a.threads:
+        torch.set_num_threads(a.threads)
 
     os.makedirs(a.out, exist_ok=True)
     done = os.path.join(a.out, 'result.json')
@@ -52,17 +56,21 @@ def main():
     pool = mp.get_context('spawn').Pool(max(1, a.workers))
     try:
         # Test sets: held-out laws for every arm; held-out links only where bridges are trained.
-        links = a.arm in ('full', 'ceiling')
-        names = list(HELD_LAWS) + (list(HELD_LINKS) if links else [])
+        dev = a.arm.startswith('dev')            # development arms never see the test sets
+        laws, links_ = (DEV_LAWS, DEV_LINKS) if dev else (HELD_LAWS, HELD_LINKS)
+        links = dev or a.arm in ('full', 'ceiling')
+        names = list(laws) + (list(links_) if links else [])
         mix = [n for n, _ in arm(a.arm) if n not in names]        # what this arm trains on
         seen = mix[::max(1, len(mix) // 6)][:6]                   # a spread of it, as a sanity check
         if mix[-1] not in seen:
             seen.append(mix[-1])
         say('arm', a.arm, '| building test sets for', len(names) + len(seen), 'generators')
         tests = build_tests(names + seen, a.n_law, a.n_link, a.workers)
-        quick = {n: tests[n][:40] for n in list(HELD_LAWS) + seen}
+        quick = {n: tests[n][:40] for n in list(laws) + seen}
 
         model = Seq2Seq(a.width, a.layers, a.heads).to(device)
+        if a.init:
+            model.load_state_dict(torch.load(a.init, map_location=device)['model'])
         opt = torch.optim.AdamW(model.parameters(), lr=a.lr, betas=(0.9, 0.98), weight_decay=0.01)
         say('model %.1fM weights | device %s | workers %d | batch %d | %.1f minutes'
             % (n_params(model) / 1e6, device, a.workers, a.batch, a.minutes))

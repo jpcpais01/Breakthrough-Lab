@@ -95,10 +95,14 @@ class Feeder:
         self.rng.shuffle(cuts)
         self.ready.extend(cuts)
 
-    def next(self, device):
+    def next_items(self):
+        """The next batch as a list of (src ids, tgt ids) arrays."""
         if not self.ready:
             self._refill()
-        return collate(self.ready.popleft(), device)
+        return self.ready.popleft()
+
+    def next(self, device):
+        return collate(self.next_items(), device)
 
     def close(self):
         for p in self.procs:

@@ -3,7 +3,7 @@ import os
 import random
 from .lang import LangError
 from .laws import LAWS, build
-from .links import KNOWN, build_link
+from .links import KNOWN, DEV_KNOWN, build_link
 from .check import time_limit, Timeout, check
 
 # ------------------------------------------------------ what is held out
@@ -16,6 +16,18 @@ HELD_LAWS = {                       # held-out law -> its tier
 }
 HELD_LINKS = {'link.' + k: v[2] for k, v in KNOWN.items()}
 TRAIN_LAWS = [n for n in LAWS if n not in HELD_LAWS]
+
+# Development split (2026-12-06, 04:10 UTC): every tuning decision is made on
+# these, with the test laws and links above never scored. They stay in
+# training for the test arms; the dev arms leave them out.
+DEV_LAWS = {
+    'waves.telegraph': 'near',                 # wave operator plus damping
+    'heat.fisher': 'near',                     # diffusion plus a nonlinear reaction
+    'fluids.burgers': 'far',                   # nonlinear advection u u_x: no training law has it
+    'statmech.partition_from_energy': 'far',   # d(ln Z)/d(beta): find Z
+}
+DEV_LINKS = {'link.dev_' + k: v[2] for k, v in DEV_KNOWN.items()}
+DEV_TRAIN_LAWS = [n for n in TRAIN_LAWS if n not in DEV_LAWS]
 DOMAINS = sorted({n.split('.')[0] for n in LAWS})
 
 
@@ -35,6 +47,11 @@ def arm(name):
         return [(n, 1.0 / len(own)) for n in own]
     if name == 'solve':             # ablation: physics laws only, no bridges
         return [(n, 1.0 / len(TRAIN_LAWS)) for n in TRAIN_LAWS]
+    if name == 'dev':               # development: like full, with the dev laws and links out
+        return [(n, 0.6 / len(DEV_TRAIN_LAWS)) for n in DEV_TRAIN_LAWS] + [('link.random_dev', 0.4)]
+    if name.startswith('dev+random'):   # dev plus random operators, e.g. dev+random30
+        share = int(name[len('dev+random'):] or 30) / 100
+        return [(n, w * (1 - share)) for n, w in arm('dev')] + [('random.law', share)]
     raise ValueError('unknown arm %s' % name)
 
 

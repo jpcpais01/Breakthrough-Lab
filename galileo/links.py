@@ -21,7 +21,7 @@ out of training by shape, so the test asks for laws the model never saw.
 import sympy as sp
 from .lang import SYM, COORDS, PARAMS, INTS, DIGITS, fn, to_prefix, LangError
 from .problem import Problem
-from .sample import rand_expr, grow, ok
+from .sample import rand_expr, grow, ok, expand
 from .check import plug
 from .laws import D, x, t, be, b, k, m, E, MAX_SRC
 
@@ -82,14 +82,33 @@ def _law_tokens(g, v):
 
 
 def tier(name):
-    """'near' or 'far' for a held-out link such as 'link.momentum'."""
-    return KNOWN[name.split('.', 1)[1]][2]
+    """'near', 'far' or 'long' for a held-out link such as 'link.momentum'."""
+    key = name.split('.', 1)[1]
+    return DEV_KNOWN[key[4:]][2] if key.startswith('dev_') else KNOWN[key][2]
 
 
-HELD_SHAPES = set()
-for _name, (_v, _g, _tier) in KNOWN.items():
-    _t = _law_tokens(_g, _v)
-    HELD_SHAPES |= {shape(_t), shape(_flip(_t))}
+# Development links: tuning is done on these, never on the test links above.
+DEV_KNOWN = {
+    'spring_energy':  (x, lambda f: k * f**2 / 2, 'near'),                         # U = k x^2 / 2
+    'power':          (t, lambda f: m * D(f, t) * D(f, t, 2), 'far'),              # P = m v a
+    'arc_length':     (x, lambda f: sp.sqrt(1 + D(f, x)**2), 'far'),               # ds/dx
+    'wronskian':      (t, lambda f: f * D(f, t, 2) - D(f, t)**2, 'far'),
+    'curvature':      (x, lambda f: D(f, x, 2) / (1 + D(f, x)**2)**sp.Rational(3, 2), 'long'),
+    'tanh_velocity':  (t, lambda f: D(f, t) / sp.sqrt(1 + D(f, t)**2), 'long'),
+}
+
+
+def _shapes(table):
+    out = set()
+    for _v, _g, _tier in table.values():
+        toks = _law_tokens(_g, _v)
+        out |= {shape(toks), shape(_flip(toks))}
+    return out
+
+
+HELD_SHAPES = _shapes(KNOWN)
+DEV_SHAPES = _shapes(DEV_KNOWN)
+assert not HELD_SHAPES & DEV_SHAPES
 
 
 # ------------------------------------------------------------- generators
@@ -102,7 +121,7 @@ def _problem(name, v, a_expr, rel, flip):
     f0, f1 = fn(0, v), fn(1, v)
     b_expr = plug(rel, [f0], [a_expr])
     if not rel.atoms(sp.Derivative):              # a purely algebraic law would be
-        b_expr = sp.expand(b_expr)                # readable off B: multiply it out
+        b_expr = expand(b_expr)                # readable off B: multiply it out
     if not ok(b_expr, 120) or not ok(a_expr, 40):
         raise LangError('object outside the language')
     if not b_expr.has(v) or b_expr == a_expr:
@@ -117,7 +136,7 @@ def _problem(name, v, a_expr, rel, flip):
     return p
 
 
-def random_link(rng, allow_held=False):
+def random_link(rng, allow_held=False, exclude=frozenset()):
     """A random law B = g(A, A', A'', constants) and a random A."""
     v = SYM[rng.choice(_LINK_COORDS)]
     params = [SYM[p] for p in rng.sample(_REL_PARAMS, 2)]
@@ -143,15 +162,15 @@ def random_link(rng, allow_held=False):
         if not isinstance(rel, sp.Basic) or not rel.has(f0) or rel == f0 or not ok(rel, 30):
             continue
         p = _problem('link.random', v, rand_expr(rng, [v]), rel, rng.random() < 0.3)
-        if not allow_held and shape(p.tgt()) in HELD_SHAPES:
+        if (not allow_held and shape(p.tgt()) in HELD_SHAPES) or shape(p.tgt()) in exclude:
             continue
         return p
     raise LangError('no link found')
 
 
 def known_link(name, rng):
-    """A textbook link applied to a random object: the held-out test."""
-    v, g, _tier = KNOWN[name]
+    """A textbook link applied to a random object: the held-out test (or dev) sets."""
+    v, g, _tier = DEV_KNOWN[name[4:]] if name.startswith('dev_') else KNOWN[name]
     return _problem('link.' + name, v, rand_expr(rng, [v]), g(fn(0, v)), rng.random() < 0.3)
 
 
@@ -195,4 +214,6 @@ def build_link(name, rng):
         return identity_link(rng) if rng.random() < 0.12 else random_link(rng)
     if name == 'link.all':                        # ceiling arm: nothing held out
         return identity_link(rng) if rng.random() < 0.12 else random_link(rng, True)
+    if name == 'link.random_dev':                 # development arms: dev shapes out too
+        return identity_link(rng) if rng.random() < 0.12 else random_link(rng, exclude=DEV_SHAPES)
     return known_link(name.split('.', 1)[1], rng)

@@ -16,7 +16,7 @@ that is conventional), with named parameters such as m, w, c kept symbolic.
 import sympy as sp
 from .lang import SYM, COORDS, PARAMS, fn, cn, LangError
 from .problem import Problem
-from .sample import rand_expr, rand_const, ok, tidy
+from .sample import rand_expr, rand_const, ok, tidy, expand
 from .check import plug
 
 x, y, z, t, r, T, V, be = (SYM[n] for n in COORDS)
@@ -338,7 +338,7 @@ def ground_state(S):
     energy = rand_const(S.rng, ['E', 'w', 'k'])
     psi = S.unknown(x, truth=sp.exp(w0 - W))
     e0 = S.constant(energy)
-    S.eq(-D(psi, x, 2) / 2 + sp.expand(energy + shape) * psi, e0 * psi)
+    S.eq(-D(psi, x, 2) / 2 + expand(energy + shape) * psi, e0 * psi)
     S.eq(sp.Subs(psi, x, 0), sp.Integer(1))
 
 
@@ -354,7 +354,7 @@ def superpotential(S):
 def hamilton_jacobi(S):
     """The classical action behind a wave: (S')^2 = 2(E - V)."""
     act = S.unknown(x, ops=(1, 4))
-    S.back(D(act, x)**2, tidy=sp.expand)
+    S.back(D(act, x)**2, tidy=expand)
 
 
 # ----------------------------------------------------------- thermodynamics
@@ -471,7 +471,7 @@ def index_from_eikonal(S):
 def proper_time(S):
     """Proper time of a moving clock: (d tau/dt)^2 + v(t)^2 = 1 (c = 1)."""
     tau = S.unknown(t, ops=(1, 4))
-    S.eq(D(tau, t)**2 + sp.expand(1 - sp.diff(S.truth[0], t)**2), sp.Integer(1))
+    S.eq(D(tau, t)**2 + expand(1 - sp.diff(S.truth[0], t)**2), sp.Integer(1))
 
 
 @law('relativity')
@@ -498,6 +498,38 @@ def expansion(S):
     sc = S.unknown(t, truth=sp.exp(grow - g0))
     S.eq(D(sc, t), sp.diff(grow, t) * sc)
     S.eq(sp.Subs(sc, t, 0), sp.Integer(1))
+
+
+# ------------------------------------------------- unknown constants (C0)
+# Added 2026-12-06 before any test run: without these, the token C0 and an
+# answer that is a constant appear in no training law at all, only in the
+# held-out quantum.ground_state, which would then test the format, not physics.
+def _coefficient(S, coords, term, rest):
+    """Given an object X, find the constant C0 in  C0 * term(X) + rest(X) = source."""
+    X = S.expr(*coords)
+    if term(X).doit() == 0:
+        raise LangError('the constant would not be determined')
+    kappa = rand_const(S.rng, ['k', 'm', 'c', 'a'])
+    c0 = S.constant(kappa)
+    S.eq(c0 * term(X) + rest(X), expand((kappa * term(X) + rest(X)).doit()))
+
+
+@law('mechanics')
+def spring_constant(S):
+    """m x'' + C0 x = F(t) for a given motion: find the spring constant."""
+    _coefficient(S, [t], lambda X: X, lambda X: m * D(X, t, 2))
+
+
+@law('heat')
+def diffusivity(S):
+    """u_t - C0 u_xx = s for a given temperature field: find the diffusivity."""
+    _coefficient(S, [x, t], lambda X: -D(X, x, 2), lambda X: D(X, t))
+
+
+@law('waves')
+def wave_speed(S):
+    """u_tt - C0 u_xx = s for a given wave: find the squared speed."""
+    _coefficient(S, [x, t], lambda X: -D(X, x, 2), lambda X: D(X, t, 2))
 
 
 # ----------------------------------------------- random laws (sceptic's arm)

@@ -75,9 +75,15 @@ def ok(e, max_tokens=None):
     return True
 
 
+def expand(e):
+    """Multiply out, but never split logs or powers: that can change the branch
+    at the complex points the checker uses (log(t*(t-5)) is not log(t)+log(t-5))."""
+    return sp.expand(e, log=False, power_base=False, power_exp=False, multinomial=True)
+
+
 def tidy(e):
     """The shorter of an expression and its expanded form."""
-    ex = sp.expand(e)
+    ex = expand(e)
     try:
         return ex if len(to_prefix(ex)) < len(to_prefix(e)) else e
     except LangError:
