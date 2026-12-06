@@ -13,6 +13,8 @@ import argparse
 import json
 import multiprocessing as mp
 import os
+import signal
+import sys
 import random
 import time
 import numpy as np
@@ -36,10 +38,12 @@ def _verify(job):
 
 
 def _pose(job):
-    """Fresh problems for a law; only the statement is kept."""
-    name, n, seed = job
+    """Fresh problems for a law. With `easy`, three times as many are drawn and
+    the shortest statements kept (the answer is never looked at)."""
+    name, n, seed, easy = job
     rng = random.Random(seed)
-    return [make(name, rng) for _ in range(n)]
+    probs = [make(name, rng) for _ in range(3 * n if easy else n)]
+    return sorted(probs, key=lambda p: len(p.src()))[:n] if easy else probs
 
 
 def propose(model, device, probs, beam, samples, temperature, batch=32):
@@ -80,8 +84,10 @@ def main():
     ap.add_argument('--lr', type=float, default=2e-4)
     ap.add_argument('--n-test', type=int, default=150)
     ap.add_argument('--threads', type=int, default=0)
-    ap.add_argument('--workers', type=int, default=max(1, min(24, cpus() - 1)))
+    ap.add_argument('--workers', type=int, default=max(1, min(24, cpus() - 1)), help='checker processes')
+    ap.add_argument('--feed-workers', type=int, default=1, help='processes making replay problems')
     ap.add_argument('--seed', type=int, default=1)
+    ap.add_argument('--easy', type=int, default=0, help='rounds that pose only the shortest problems')
     a = ap.parse_args()
     if a.threads:
         torch.set_num_threads(a.threads)
@@ -94,11 +100,14 @@ def main():
         log.write(line + '\n')
         log.flush()
 
+    # A stop signal must still run the clean-up below, or the data workers outlive the run.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-    feeder = Feeder(arm(a.replay), a.seed + 7, 1, a.batch - int(a.batch * a.share))
+    feeder = Feeder(arm(a.replay), a.seed + 7, a.feed_workers, a.batch - int(a.batch * a.share))
     pool = mp.get_context('spawn').Pool(max(1, a.workers))
     try:
         tests = {n: test_set(n, a.n_test) for n in a.laws}
+        test_src = {' '.join(p.src()) for ps in tests.values() for p in ps}   # never trained on
         model, _ = load(a.ckpt, device)
         opt = torch.optim.AdamW(model.parameters(), lr=a.lr, betas=(0.9, 0.98), weight_decay=0.01)
         rng = random.Random(a.seed)
@@ -109,14 +118,17 @@ def main():
         history.append({'round': 0, 'bank': 0, 'scores': {n: v['solve@10'] for n, v in r0.items()}})
         for rnd in range(1, a.rounds + 1):
             t0 = time.time()
-            jobs = [(n, a.pose, rng.randrange(10**9)) for n in a.laws]
+            jobs = [(n, a.pose, rng.randrange(10**9), rnd <= a.easy) for n in a.laws]
             posed = [p for ps in pool.map(_pose, jobs) for p in ps]
             cands = propose(model, device, posed, a.beam, a.samples, a.temperature)
             found = pool.map(_verify, [(p, c, i) for i, (p, c) in enumerate(zip(posed, cands))], chunksize=4)
-            new = 0
+            new = clash = 0
             for p, f in zip(posed, found):
+                key = ' '.join(p.src())
+                if key in test_src:                 # a posed problem that is also a test problem
+                    clash += 1
+                    continue
                 if f is not None:
-                    key = ' '.join(p.src())
                     new += key not in bank
                     bank[key] = (np.array(encode(p.src()), np.int16), np.array(encode(f), np.int16))
             by_law = {n: sum(f is not None for p, f in zip(posed, found) if p.law == n) / a.pose for n in a.laws}
@@ -125,8 +137,9 @@ def main():
             items = list(bank.values())
             k_bank = int(a.batch * a.share)
             t1, steps = time.time(), 0
-            while items and time.time() - t1 < a.minutes * 60:
-                mine = [items[i] for i in np.random.randint(len(items), size=k_bank)]
+            while (items or not k_bank) and time.time() - t1 < a.minutes * 60:
+                # --share 0 is the control: the same minutes of ordinary training, no verified answers
+                mine = [items[i] for i in np.random.randint(len(items), size=k_bank)] if k_bank else []
                 src, tgt = collate(mine + feeder.next_items(), device)
                 with torch.autocast(device.type, dtype=torch.bfloat16, enabled=device.type == 'cuda'):
                     loss = model(src, tgt)
@@ -136,11 +149,11 @@ def main():
                 opt.step()
                 steps += 1
             res = score(model, device, tests, 10, pool)
-            say('round %d | posed %d, solved by itself %s | bank %d (+%d) | %d steps | %.1f min |'
-                % (rnd, len(posed), ' '.join('%s %.0f%%' % (n.split('.')[1], 100 * v) for n, v in by_law.items()),
+            say('round %d | posed %d (%d also in the test set, skipped), solved by itself %s | bank %d (+%d) | %d steps | %.1f min |'
+                % (rnd, len(posed), clash, ' '.join('%s %.0f%%' % (n.split('.')[1], 100 * v) for n, v in by_law.items()),
                    len(bank), new, steps, (time.time() - t0) / 60),
                 ' '.join('%s %.1f%%' % (n.split('.')[1], 100 * v['solve@10']) for n, v in res.items()))
-            history.append({'round': rnd, 'bank': len(bank), 'self_solved': by_law, 'steps': steps,
+            history.append({'round': rnd, 'bank': len(bank), 'self_solved': by_law, 'steps': steps, 'clash': clash,
                             'scores': {n: v['solve@10'] for n, v in res.items()},
                             'solve@1': {n: v['solve@1'] for n, v in res.items()}})
             json.dump({'args': vars(a), 'history': history}, open(os.path.join(a.out, 'result.json'), 'w'), indent=1)

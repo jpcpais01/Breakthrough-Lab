@@ -7,6 +7,8 @@ import json
 import math
 import multiprocessing as mp
 import os
+import signal
+import sys
 import time
 import torch
 from .gen import arm, cpus, HELD_LAWS, HELD_LINKS, DEV_LAWS, DEV_LINKS
@@ -51,6 +53,8 @@ def main():
         log.flush()
 
     torch.manual_seed(a.seed)
+    # A stop signal must still run the clean-up below, or the data workers outlive the run.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     feeder = Feeder(arm(a.arm), a.seed, a.workers, a.batch)      # start workers before CUDA
     pool = mp.get_context('spawn').Pool(max(1, a.workers))

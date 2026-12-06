@@ -25,6 +25,7 @@ from .gen import HELD_LAWS, DEV_LAWS, cpus, test_set, fingerprint
 from .check import check
 
 N_MAIN, N_COND = 5, 3
+MAX_LEVEL = 300_000          # candidates kept per size
 
 
 # ----------------------------------------------------------------- jets
@@ -271,7 +272,8 @@ def solve(prob, budget=10.0, seed=0, max_size=12):
                 a0 = np.broadcast_to(f(*base, 0.0), J.val.shape)
                 a1 = np.broadcast_to(f(*base, 1.0), J.val.shape) - a0
                 est = -a0 / a1
-            spread = np.abs(est - est[:, :1]).max(1)
+            with np.errstate(all='ignore'):
+                spread = np.abs(est - est[:, :1]).max(1)
             for i in np.nonzero(np.isfinite(spread) & (spread < 1e-7))[0]:
                 e = est[i, 0]
                 c = consts.get(np.round(e.real, 7) + 1j * np.round(e.imag, 7))
@@ -346,9 +348,9 @@ def solve(prob, budget=10.0, seed=0, max_size=12):
                         parts_J.append(k), parts_R.extend(r)
                     found = confirm(h)
         if parts_J:
-            merged = [Jets(law.nv, {key: np.concatenate([p[s].d[key] for p in parts_J]) for key in law.keys})
-                      for s in range(len(sets))]
-            levels.append((merged, parts_R))
+            merged = [Jets(law.nv, {key: np.concatenate([p[s].d[key] for p in parts_J])[:MAX_LEVEL]
+                                    for key in law.keys}) for s in range(len(sets))]
+            levels.append((merged, parts_R[:MAX_LEVEL]))       # bounds memory and overshoot
         else:
             levels.append((None, []))
     return found is not None, (str(found) if found else None), tried, time.time() - t0

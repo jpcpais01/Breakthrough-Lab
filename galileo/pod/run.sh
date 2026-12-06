@@ -20,10 +20,31 @@ python -m galileo.train --arm full --minutes 0.3 --out galileo/runs/_smoke --wid
   --heads 2 --looks 1 --n-law 4 --n-link 4 > galileo/runs/_smoke.log 2>&1 \
   || { say "SMOKE FAILED, see galileo/runs/_smoke.log"; exit 1; }
 
-for ARM in full ceiling single:mechanics single:waves single:relativity single:quantum random; do
-  say "arm $ARM"
-  python -m galileo.train --arm "$ARM" --minutes "${MINUTES:-30}" --out "galileo/runs/${ARM/:/_}" \
-    > /dev/null 2>> "$LOG" || say "arm $ARM FAILED"
+arm() {
+  say "arm $1"
+  python -m galileo.train --arm "$1" --minutes "${MINUTES:-30}" --out "galileo/runs/${1/:/_}" \
+    > /dev/null 2>> "$LOG" || say "arm $1 FAILED"
+}
+
+arm full
+# Stage B: the full model teaches itself the held-out laws, graded only by the checker.
+if [ -f galileo/runs/full/model.pt ] && [ ! -f galileo/runs/stageB_full/model.pt ]; then
+  say "stage B on the held-out laws"
+  python -m galileo.selftrain --ckpt galileo/runs/full/model.pt --replay full --out galileo/runs/stageB_full \
+    --laws mechanics.damped_oscillator waves.klein_gordon relativity.relativistic_force quantum.ground_state \
+    --rounds 8 --pose 400 --beam 8 --samples 16 --minutes 1.5 --batch 256 --lr 1e-4 --n-test 300 \
+    --feed-workers 8 > /dev/null 2>> "$LOG" || say "stage B FAILED"
+fi
+# Its control: the same rounds and minutes of ordinary training, no self-taught answers.
+if [ -f galileo/runs/full/model.pt ] && [ ! -f galileo/runs/stageB_control/model.pt ]; then
+  say "stage B control"
+  python -m galileo.selftrain --ckpt galileo/runs/full/model.pt --replay full --out galileo/runs/stageB_control \
+    --laws mechanics.damped_oscillator waves.klein_gordon relativity.relativistic_force quantum.ground_state \
+    --rounds 8 --pose 400 --beam 8 --samples 16 --minutes 1.5 --batch 256 --lr 1e-4 --n-test 300 \
+    --feed-workers 8 --share 0 > /dev/null 2>> "$LOG" || say "stage B control FAILED"
+fi
+for ARM in ceiling single:mechanics single:waves single:relativity single:quantum random; do
+  arm "$ARM"
 done
 python -m galileo.report --md galileo/runs/RESULTS.md > /dev/null 2>> "$LOG"
 say "ALL DONE"

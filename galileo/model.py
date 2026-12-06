@@ -118,10 +118,10 @@ class Seq2Seq(nn.Module):
         return F.log_softmax(logits, -1)
 
     @staticmethod
-    def _reorder(caches, keep, sel):
+    def _reorder(caches, sel):
+        """Beams move only within their own source, so only the self-attention cache moves."""
         for cache in caches:
             cache[:] = [c[sel] for c in cache]
-        return keep[sel]
 
     @torch.no_grad()
     def beam(self, src, k=10, max_len=MAX_TGT_LEN - 2):
@@ -142,8 +142,7 @@ class Seq2Seq(nn.Module):
             tok = (idx % V).view(-1)
             seqs = torch.cat([seqs[sel], tok[:, None]], 1)
             done = done[sel] | (tok == EOS)
-            mem_kv = [(a[sel], b[sel]) for a, b in mem_kv]
-            keep = self._reorder(caches, keep, sel)
+            self._reorder(caches, sel)
             scores = top
             if done.all():
                 break

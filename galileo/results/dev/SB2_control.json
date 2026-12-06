@@ -1,0 +1,136 @@
+{
+ "args": {
+  "ckpt": "/tmp/dev/E1_dev/model.pt",
+  "laws": [
+   "waves.telegraph",
+   "heat.fisher",
+   "fluids.burgers",
+   "statmech.partition_from_energy"
+  ],
+  "replay": "dev",
+  "out": "/tmp/dev/SB2_control",
+  "rounds": 6,
+  "pose": 200,
+  "beam": 8,
+  "samples": 16,
+  "temperature": 1.0,
+  "minutes": 4.0,
+  "share": 0.0,
+  "batch": 64,
+  "lr": 0.0002,
+  "n_test": 150,
+  "threads": 3,
+  "workers": 3,
+  "feed_workers": 1,
+  "seed": 1,
+  "easy": 0
+ },
+ "history": [
+  {
+   "round": 0,
+   "bank": 0,
+   "scores": {
+    "waves.telegraph": 0.26666666666666666,
+    "heat.fisher": 0.09333333333333334,
+    "fluids.burgers": 0.16666666666666666,
+    "statmech.partition_from_energy": 0.02666666666666667
+   }
+  },
+  {
+   "round": 1,
+   "bank": 71,
+   "self_solved": {
+    "waves.telegraph": 0.225,
+    "heat.fisher": 0.05,
+    "fluids.burgers": 0.155,
+    "statmech.partition_from_energy": 0.035
+   },
+   "steps": 1145,
+   "clash": 56,
+   "scores": {
+    "waves.telegraph": 0.2,
+    "heat.fisher": 0.06,
+    "fluids.burgers": 0.19333333333333333,
+    "statmech.partition_from_energy": 0.02666666666666667
+   },
+   "solve@1": {
+    "waves.telegraph": 0.04666666666666667,
+    "heat.fisher": 0.02,
+    "fluids.burgers": 0.04,
+    "statmech.partition_from_energy": 0.006666666666666667
+   }
+  },
+  {
+   "round": 2,
+   "bank": 162,
+   "self_solved": {
+    "waves.telegraph": 0.24,
+    "heat.fisher": 0.09,
+    "fluids.burgers": 0.25,
+    "statmech.partition_from_energy": 0.035
+   },
+   "steps": 1129,
+   "clash": 89,
+   "scores": {
+    "waves.telegraph": 0.24,
+    "heat.fisher": 0.14666666666666667,
+    "fluids.burgers": 0.17333333333333334,
+    "statmech.partition_from_energy": 0.05333333333333334
+   },
+   "solve@1": {
+    "waves.telegraph": 0.06,
+    "heat.fisher": 0.03333333333333333,
+    "fluids.burgers": 0.06,
+    "statmech.partition_from_energy": 0.013333333333333334
+   }
+  },
+  {
+   "round": 3,
+   "bank": 273,
+   "self_solved": {
+    "waves.telegraph": 0.295,
+    "heat.fisher": 0.17,
+    "fluids.burgers": 0.18,
+    "statmech.partition_from_energy": 0.075
+   },
+   "steps": 1083,
+   "clash": 77,
+   "scores": {
+    "waves.telegraph": 0.23333333333333334,
+    "heat.fisher": 0.07333333333333333,
+    "fluids.burgers": 0.16,
+    "statmech.partition_from_energy": 0.02
+   },
+   "solve@1": {
+    "waves.telegraph": 0.08,
+    "heat.fisher": 0.006666666666666667,
+    "fluids.burgers": 0.06,
+    "statmech.partition_from_energy": 0.006666666666666667
+   }
+  },
+  {
+   "round": 4,
+   "bank": 349,
+   "self_solved": {
+    "waves.telegraph": 0.305,
+    "heat.fisher": 0.055,
+    "fluids.burgers": 0.14,
+    "statmech.partition_from_energy": 0.035
+   },
+   "steps": 1086,
+   "clash": 69,
+   "scores": {
+    "waves.telegraph": 0.25333333333333335,
+    "heat.fisher": 0.06666666666666667,
+    "fluids.burgers": 0.19333333333333333,
+    "statmech.partition_from_energy": 0.02
+   },
+   "solve@1": {
+    "waves.telegraph": 0.08,
+    "heat.fisher": 0.02,
+    "fluids.burgers": 0.04,
+    "statmech.partition_from_energy": 0.006666666666666667
+   }
+  }
+ ]
+}

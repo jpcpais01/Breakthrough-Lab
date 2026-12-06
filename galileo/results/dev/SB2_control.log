@@ -1,0 +1,5 @@
+round 0 | telegraph 26.7% fisher 9.3% burgers 16.7% partition_from_energy 2.7%
+round 1 | posed 800 (56 also in the test set, skipped), solved by itself telegraph 22% fisher 5% burgers 16% partition_from_energy 4% | bank 71 (+71) | 1145 steps | 5.6 min | telegraph 20.0% fisher 6.0% burgers 19.3% partition_from_energy 2.7%
+round 2 | posed 800 (89 also in the test set, skipped), solved by itself telegraph 24% fisher 9% burgers 25% partition_from_energy 4% | bank 162 (+91) | 1129 steps | 5.6 min | telegraph 24.0% fisher 14.7% burgers 17.3% partition_from_energy 5.3%
+round 3 | posed 800 (77 also in the test set, skipped), solved by itself telegraph 30% fisher 17% burgers 18% partition_from_energy 8% | bank 273 (+111) | 1083 steps | 5.4 min | telegraph 23.3% fisher 7.3% burgers 16.0% partition_from_energy 2.0%
+round 4 | posed 800 (69 also in the test set, skipped), solved by itself telegraph 30% fisher 6% burgers 14% partition_from_energy 4% | bank 349 (+76) | 1086 steps | 5.8 min | telegraph 25.3% fisher 6.7% burgers 19.3% partition_from_energy 2.0%

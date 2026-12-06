@@ -533,6 +533,26 @@ def wave_speed(S):
 
 
 # ----------------------------------------------- random laws (sceptic's arm)
+PROTECTED = set()      # operator signatures of held-out laws; gen.py fills it
+
+
+def signature(lhs, U):
+    """A law's operator as a set of terms in the unknown, with coefficients and
+    coordinate names stripped (the same under any renaming of coordinates)."""
+    import itertools
+    best = None
+    for perm in itertools.permutations(U.args):
+        ren = {v: sp.Symbol('v%d' % i) for i, v in enumerate(perm)}
+        out = set()
+        for term in sp.Add.make_args(expand(lhs)):
+            dep = [f for f in sp.Mul.make_args(term) if f.has(U)]
+            if dep:
+                out.add(str(sp.Mul(*dep).subs(ren)))
+        key = tuple(sorted(out))
+        best = key if best is None or key < best else best
+    return best
+
+
 def random_law(S):
     """A law drawn at random: no physics, only operators.
 
@@ -578,6 +598,8 @@ def random_law(S):
                for _ in range(rng.randint(1, 3))), sp.Integer(0))
     if not lhs.has(U):
         raise LangError('empty law')
+    if PROTECTED and signature(lhs, U) in PROTECTED:
+        raise LangError('same operator as a held-out law')
     S.back(lhs)
     if len(cs) == 1 and rng.random() < 0.3:
         S.start(U, v, rng.randint(1, 2))

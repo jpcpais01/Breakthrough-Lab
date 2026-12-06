@@ -28,30 +28,64 @@ DEV_LAWS = {
 }
 DEV_LINKS = {'link.dev_' + k: v[2] for k, v in DEV_KNOWN.items()}
 DEV_TRAIN_LAWS = [n for n in TRAIN_LAWS if n not in DEV_LAWS]
+
+
+def _protect():
+    """Random operators may never reproduce a held-out (test or dev) law's operator."""
+    from sympy.core.function import AppliedUndef
+    from .laws import Scene, signature, PROTECTED
+    rng = random.Random(0)
+    for name in list(HELD_LAWS) + list(DEV_LAWS):
+        for _ in range(100):
+            try:
+                S = Scene(rng)
+                LAWS[name](S)
+                break
+            except LangError:
+                continue
+        U = [u for u in S.unknowns if isinstance(u, AppliedUndef)][0]
+        PROTECTED.add(signature(S.eqs[0][0], U))
+
+
+_protect()
 DOMAINS = sorted({n.split('.')[0] for n in LAWS})
+
+
+RANDOM_SHARE = 0.3       # Amendment 1: random operators in every physics arm (dev: 14% -> 49%)
+
+
+def _with_random(mix, share=RANDOM_SHARE):
+    return [(n, w * (1 - share)) for n, w in mix] + [('random.law', share)]
 
 
 def arm(name):
     """Training mixture for an arm: list of (generator name, weight)."""
-    if name == 'full':              # the model under test: all physics + bridges, minus held-out
+    if name == 'full':              # the model under test: physics, bridges, random operators
+        return _with_random(arm('full-norandom'))
+    if name == 'full-norandom':     # the arm as first registered (ablation of the random operators)
         return [(n, 0.6 / len(TRAIN_LAWS)) for n in TRAIN_LAWS] + [('link.random', 0.4)]
-    if name == 'ceiling':           # same, with nothing held out: is the test learnable at all?
+    if name == 'ceiling':           # same as full, with nothing held out: is the test learnable?
         every = list(LAWS)
-        return [(n, 0.6 / len(every)) for n in every] + [('link.all', 0.4)]
+        return _with_random([(n, 0.6 / len(every)) for n in every] + [('link.all', 0.4)])
     if name == 'random':            # the sceptic's arm: random operators, no physics
         return [('random.law', 1.0)]
-    if name.startswith('single:'):  # one physics domain alone, minus its held-out law
+    if name.startswith('single:'):  # one physics domain (minus its held-out law) plus random operators
         own = [n for n in TRAIN_LAWS if n.split('.')[0] == name.split(':')[1]]
         if not own:
             raise ValueError('no such domain: %s' % name)
-        return [(n, 1.0 / len(own)) for n in own]
+        return _with_random([(n, 1.0 / len(own)) for n in own])
     if name == 'solve':             # ablation: physics laws only, no bridges
         return [(n, 1.0 / len(TRAIN_LAWS)) for n in TRAIN_LAWS]
     if name == 'dev':               # development: like full, with the dev laws and links out
         return [(n, 0.6 / len(DEV_TRAIN_LAWS)) for n in DEV_TRAIN_LAWS] + [('link.random_dev', 0.4)]
+    if name == 'dev-links6':        # development: bridges drawn with laws up to 6 operations
+        return [(n, 0.6 / len(DEV_TRAIN_LAWS)) for n in DEV_TRAIN_LAWS] + [('link.random_dev6', 0.4)]
     if name.startswith('dev+random'):   # dev plus random operators, e.g. dev+random30
         share = int(name[len('dev+random'):] or 30) / 100
-        return [(n, w * (1 - share)) for n, w in arm('dev')] + [('random.law', share)]
+        return _with_random(arm('dev'), share)
+    if name.startswith('dev6+random'):  # the same with bridges up to 6 operations
+        share = int(name[len('dev6+random'):] or 30) / 100
+        return _with_random(arm('dev-links6'), share)
     raise ValueError('unknown arm %s' % name)
 
 
@@ -83,9 +117,23 @@ def sampler(mixture, seed):
 
 
 def test_set(name, n, seed=20261206):
-    """A fixed, verified test set for one generator."""
+    """A fixed, verified test set for one generator, with no problem twice.
+
+    Small answers recur often (about 8% of fresh draws of a law repeat one of
+    150 test problems), so duplicates are dropped to keep each problem's weight
+    equal, and self-training skips any posed problem found here.
+    """
     rng = random.Random('%s/%d' % (name, seed))
-    return [make(name, rng, verified=True) for _ in range(n)]
+    out, seen = [], set()
+    for _ in range(20 * n):
+        p = make(name, rng, verified=True)
+        key = ' '.join(p.src())
+        if key not in seen:
+            seen.add(key)
+            out.append(p)
+            if len(out) == n:
+                break
+    return out
 
 
 def cpus():

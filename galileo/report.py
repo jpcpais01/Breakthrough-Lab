@@ -14,6 +14,9 @@ from .gen import HELD_LAWS, HELD_LINKS
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUNS = os.path.join(HERE, 'runs')
 BRUTE = os.path.join(HERE, 'results', 'brute.json')
+BRUTE_SOLVE = os.path.join(HERE, 'results', 'brute_solve.json')
+STAGE_B = os.path.join(RUNS, 'stageB_full', 'result.json')
+STAGE_B_CONTROL = os.path.join(RUNS, 'stageB_control', 'result.json')
 ARMS = ['full', 'ceiling', 'single:mechanics', 'single:waves', 'single:relativity',
         'single:quantum', 'random']
 SINGLE = {'mechanics.damped_oscillator': 'single:mechanics', 'waves.klein_gordon': 'single:waves',
@@ -92,6 +95,17 @@ def verdict():
             n, tier, _pct(get('full', n)), _pct(get('full', n, 'solve@1')),
             _pct(get('ceiling', n)), _pct(get('ceiling', n, 'solve@1')),
             _pct(get(SINGLE[n], n)), _pct(get(SINGLE[n], n, 'solve@1')), _pct(get('random', n))))
+    bs = json.load(open(BRUTE_SOLVE))['laws'] if os.path.exists(BRUTE_SOLVE) else {}
+    if bs:
+        out.append('same first 50 problems: model (10 tries) vs brute force (10 s each)')
+        for n in HELD_LAWS:
+            ranks = sc['full'].get(n, {}).get('first_valid_rank')
+            per = bs.get(n, {}).get('per_problem')
+            m50 = None if ranks is None else _mean([r >= 0 for r in ranks[:50]])
+            b50 = None if not per else _mean([bool(x) for x in per])
+            fp_m, fp_b = sc['full'].get(n, {}).get('fingerprint50'), bs.get(n, {}).get('fingerprint50')
+            warn = '  WARNING: different problems' if fp_m and fp_b and fp_m != fp_b else ''
+            out.append('  %-30s model %s  brute %s%s' % (n, _pct(m50), _pct(b50), warn))
     near = _mean([get('full', n) for n, t in HELD_LAWS.items() if t == 'near'])
     far = _mean([get('full', n) for n, t in HELD_LAWS.items() if t == 'far'])
     diffs = [get('full', n) - get(SINGLE[n], n) for n in HELD_LAWS
@@ -111,6 +125,25 @@ def verdict():
             _pct(rand4), _pct(full4), 'REDESIGN: physics content is not what generalises'
             if full4 - rand4 < 0.05 else 'physics content helps'))
 
+    if os.path.exists(STAGE_B):
+        hist = json.load(open(STAGE_B))['history']
+        out += ['', 'STAGE B  self-training on the held-out laws from the full model, checker only (10 tries)']
+        names = list(hist[0]['scores'])
+        out.append('round  bank  ' + '  '.join('%8s' % n.split('.')[1][:8] for n in names))
+        ctrl = json.load(open(STAGE_B_CONTROL))['history'] if os.path.exists(STAGE_B_CONTROL) else []
+        for i, h in enumerate(hist):
+            c = ctrl[i] if i < len(ctrl) else None
+            out.append('%5d %5d  ' % (h['round'], h['bank']) + '  '.join('%8s' % _pct(h['scores'][n]) for n in names)
+                       + ('   mean %s, control %s' % (_pct(_mean(h['scores'].values())),
+                                                    _pct(_mean(c['scores'].values())) if c else '  -  ')))
+        if len(hist) > 1:
+            gain = _mean(hist[-1]['scores'].values()) - _mean(hist[0]['scores'].values())
+            cgain = (_mean(ctrl[min(len(ctrl), len(hist)) - 1]['scores'].values()) - _mean(ctrl[0]['scores'].values())
+                     if len(ctrl) > 1 else None)
+            v = 'WIN' if gain >= 0.15 and (cgain is None or gain - cgain >= 0.10) else \
+                'KILL' if gain < 0.05 or (cgain is not None and gain - cgain < 0.05) else 'between'
+            out.append('stage B gain %+.0f pts (control %s) -> %s' % (
+                100 * gain, '%+.0f pts' % (100 * cgain) if cgain is not None else '-', v))
     brute = json.load(open(BRUTE))['links'] if os.path.exists(BRUTE) else {}
     if sc['full'] or brute:
         out += ['', 'TEST 2  unseen bridges: model (10 tries) vs brute force (10 s), same first 50 problems']

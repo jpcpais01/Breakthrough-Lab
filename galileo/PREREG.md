@@ -133,3 +133,52 @@ bridges; the model has to earn its place on the long ones.
   here: with the law in the prompt, an answer with wrong units cannot pass
   the plug-in check.
 - One seed per arm.
+
+## Amendment 1 (2026-12-06, night; written before any test run)
+
+João asked for the night to be used to make the pod run better. Every
+decision below was made on a **development split** (dev laws
+`waves.telegraph`, `heat.fisher`, `fluids.burgers`,
+`statmech.partition_from_energy` and six dev bridges), which the dev arms
+leave out and the test arms train on as before. No model has been scored on a
+test law or a test link. The lines above are unchanged; this adds to them.
+
+**Fixes to the generators**
+- Three training laws whose answer is a constant (`mechanics.spring_constant`,
+  `heat.diffusivity`, `waves.wave_speed`). Before them the token `C0` and a
+  constant answer appeared only in the held-out `quantum.ground_state`, which
+  would have tested the format rather than physics. Training laws: 43 → 46.
+- Multiplying out no longer splits logarithms or powers. It had produced
+  sources that disagree with the law at the checker's complex points (about
+  2% of one law's problems).
+- Test sets hold no repeated problem. About 8% of fresh draws of a law repeat
+  one of its 150 test problems, so the old sets over-weighted the most common
+  small answers. The held-out test sets are therefore new draws, and the
+  brute-force baselines were rerun on them (fingerprints in `results/`).
+
+**Test 3, stage B (new).** From the `full` checkpoint, 8 rounds of
+self-training on the 4 held-out laws: pose 400 fresh problems per law per
+round (their reference answers are thrown away; any posed problem that equals
+a test problem is skipped), propose 8 beam and 16 sampled answers each, keep
+what the checker accepts, train 1.5 minutes on those mixed half and half with
+the ordinary training stream. Control: the same rounds and minutes with
+ordinary training only (`--share 0`). Measured on the same 300 test problems
+per law, solve@10, mean over the 4 laws.
+
+| Quantity | Win | Kill |
+|---|---|---|
+| gain from round 0 to round 8 | +15 points or more, and at least +10 more than the control | under +5 points, or under +5 more than the control |
+
+Dev evidence that set these numbers (3.2M weights, CPU, `results/dev/`):
+6 rounds took the 4 dev laws from 14% to 39% (Burgers 17 → 53%, Fisher
+9 → 51%, telegraph 27 → 35%, partition 3 → 17%); the control stayed at 13%
+over 4 rounds. A first run (`SB1_selftrain_contaminated.log`, 15% → 46%) is
+kept but not counted: its bank could include test problems.
+
+**Brute force for SOLVE (new, reported with no line).** `brute_solve.py`
+enumerates answers smallest first with exact derivatives and confirms hits
+with the checker, 10 s per problem, on the first 50 test problems of each
+held-out law. The report shows it beside the model on the same problems.
+
+**Pod order:** smoke test, `full`, stage B, stage B control, `ceiling`, the
+four single-domain arms, `random`. About 5 hours.

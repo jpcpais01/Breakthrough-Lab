@@ -136,7 +136,7 @@ def _problem(name, v, a_expr, rel, flip):
     return p
 
 
-def random_link(rng, allow_held=False, exclude=frozenset()):
+def random_link(rng, allow_held=False, exclude=frozenset(), max_ops=4):
     """A random law B = g(A, A', A'', constants) and a random A."""
     v = SYM[rng.choice(_LINK_COORDS)]
     params = [SYM[p] for p in rng.sample(_REL_PARAMS, 2)]
@@ -156,7 +156,7 @@ def random_link(rng, allow_held=False, exclude=frozenset()):
 
     for _ in range(30):
         try:
-            rel = grow(rng, rng.randint(0, 4), leaves, 0.35, _REL_UNARY, _REL_BINARY)
+            rel = grow(rng, rng.randint(0, max_ops), leaves, 0.35, _REL_UNARY, _REL_BINARY)
         except (ZeroDivisionError, ValueError, TypeError):
             continue
         if not isinstance(rel, sp.Basic) or not rel.has(f0) or rel == f0 or not ok(rel, 30):
@@ -216,4 +216,6 @@ def build_link(name, rng):
         return identity_link(rng) if rng.random() < 0.12 else random_link(rng, True)
     if name == 'link.random_dev':                 # development arms: dev shapes out too
         return identity_link(rng) if rng.random() < 0.12 else random_link(rng, exclude=DEV_SHAPES)
+    if name == 'link.random_dev6':                # development: laws up to 6 operations
+        return identity_link(rng) if rng.random() < 0.12 else random_link(rng, exclude=DEV_SHAPES, max_ops=6)
     return known_link(name.split('.', 1)[1], rng)
