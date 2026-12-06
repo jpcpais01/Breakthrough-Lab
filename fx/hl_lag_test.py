@@ -96,3 +96,22 @@ for h in [3, 10, 30, 60]:
     win = len(p) >= 200 and ci[0] > 0
     print(f"h={h:2d}s: k={kbest} (first half {res[kbest][0]:+.2f} bp) -> second half n={len(p)} "
           f"mean {p.mean() if len(p) else float('nan'):+.2f} bp [{ci[0]:+.2f}, {ci[1]:+.2f}]  {'WIN' if win else 'no win'}")
+
+# Session rule on Hyperliquid itself: sell at the HL bid at 09:00 UTC, buy back at the HL ask at 12:00 UTC (weekdays).
+# Shows what the rule really costs there (HL spread at those minutes) next to the same trade on Binance's book.
+day0 = int(t[0] // 86400) * 86400
+rows = []
+for d in range(day0, int(t[-1]), 86400):
+    if ((d // 86400) + 3) % 7 >= 5:
+        continue
+    i9, i12 = d + 9 * 3600 - t[0], d + 12 * 3600 - t[0]
+    if 0 <= i9 < len(t) and 0 <= i12 < len(t) and np.all(np.isfinite(h_ba[[i9, i12]])):
+        hl_bp = (h_ba[i9, 0] - h_ba[i12, 1]) / h_ba[i9].mean() * 1e4
+        bn_bp = (b_ba[i9, 0] - b_ba[i12, 1]) / b_ba[i9].mean() * 1e4
+        rows.append((hl_bp, bn_bp, hspr[i9], hspr[i12]))
+if rows:
+    r = np.array(rows)
+    print(f"session rule on {len(r)} days: HL {r[:, 0].mean():+.2f} bp/day before fees ({r[:, 0].mean() - 2 * FEE:+.2f} after taker fees), "
+          f"Binance {r[:, 1].mean():+.2f}; HL spread at 09:00 {np.median(r[:, 2]):.2f} bp, at 12:00 {np.median(r[:, 3]):.2f} bp")
+else:
+    print("session rule: no weekday 09:00-12:00 UTC window recorded yet")
