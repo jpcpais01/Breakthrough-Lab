@@ -90,5 +90,5 @@ before this note was written; the choices below follow the validation numbers an
 Seen before writing this: all sealed results (W1 and WA1 pass, W2/W3/WA2 fail) and one diagnostic with **zero** latency on
 the test sets, which turned the track-A blend positive at k = 2 and 3 (10 s: +0.14 and +0.29 pips; 60 s: +0.13 and +0.49).
 Because the test sets have now been seen at 0 s and 1 s, nothing here can pass a win line. It measures the latency curve:
-entry at the first EUR/USD tick at or after t + L, L in {0, 0.1, 0.25, 0.5, 1} s, exit at the quote h s after entry,
+entry at the EUR/USD quote in force at t + L, L in {0, 0.1, 0.25, 0.5, 1} s, exit at the quote h s after entry,
 k picked on validation separately for each L, C1 costs plus 0.035 pip per side commission (Dukascopy-like ECN).
