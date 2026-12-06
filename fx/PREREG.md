@@ -148,3 +148,27 @@ EUR/CHF, EUR/AUD, EUR/CAD at 09-12 UTC (their tick grids were only used as model
 - **WH**: the daily equal-weight basket of the five crosses, over all available years (2003 or 2005 to Nov 2026),
   mean > 0 with the 95% week-bootstrap interval above 0. Per pair and per period (2003-12, 2013-21, 2022-07+) reported.
 - Read-out: WH pass and the dollar-side legs near zero (addendum G) = euro-side flow; WH fail = something specific to EUR/USD.
+**WH result: fail at C1** (-0.24 bp/day [-0.57, +0.12]): after the crosses' wider spreads nothing is left. **Not a win line,
+read after the fact:** at mid prices (no spread) the euro does fall against all five crosses at 09-12 UTC, +1.14 bp/day
+[+0.80, +1.50] over 2003-2026, in every period (2003-12 +1.17, 2013-21 +1.24, 2022-26 +0.57). So the mechanism looks like
+euro weakness in the European morning, and EUR/USD is the only pair cheap enough to trade it. The effect is shrinking.
+
+## Addendum I (2026-12-06 06:10 UTC): passive execution of the session rule, a cost study (no win line)
+The rule's direction is already known on every period, so this only measures costs. At 09:00 rest a sell limit at the ask;
+it fills when the bid trades through it by 0.1 pip within W minutes, else sell at the bid at 09:00+W. At 12:00 rest a buy
+limit at the bid; it fills when the ask trades through it by 0.1 pip within W minutes, else buy at the ask at 12:00+W.
+W in {5, 15}. Fees: Hyperliquid growth-mode maker 0.03 bp, taker 0.45 bp per side (secondary sources). Spread = Dukascopy's.
+**I result:** limit orders barely help. 2022-07..2026-11, Hyperliquid fees: taker +0.38 bp/day, limit orders +0.43 (se 0.48);
+2013-2021 +0.75 vs +0.80. Fills come with adverse moves that eat most of the saved spread. On Hyperliquid's fees the rule
+is about +0.4 bp/day, t = 0.8: not worth trading there. At an FX ECN (0.3 pip spread) it is about +1.2 bp/day.
+
+## Addendum J (2026-12-06 06:20 UTC): an hours-horizon model on 2003+ history
+Can a model beat the fixed session rule, learning the time-of-day pattern and anything else from the data?
+- Decisions every hour on the hour (UTC) on weekdays. Features from minute closes at or before the decision: hour and day
+  of week, EUR/USD moves over 1-72 h, realised volatility, spread, moves of GBP/USD, USD/JPY, USD/CHF, EUR/GBP, EUR/JPY over
+  1, 3, 24 h. Target: EUR/USD mid move over the next 3 h. Trade: |forecast| > k x spread, hold 3 h, no overlap, entry at the
+  next minute's open bid/ask; k from {1, 2, 3, 5} on validation.
+- Train 2003-2019, validation 2020-2021, test 2022-07-11 to 2026-11-19 (the model's own trades there are unseen; the
+  session rule's are known). Models: ridge, LightGBM, NN (5-seed average, early stopped), blend; one picked on validation.
+- **WJ1**: test mean net pips per trade at C1 > 0, 95% day-bootstrap interval above 0, at least 200 trades.
+- **WJ2**: the model's daily P&L minus the session rule's daily P&L on the test > 0, interval above 0.
