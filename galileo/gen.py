@@ -1,4 +1,5 @@
 """One door to every generator, and the training mixtures (arms) built on it."""
+import os
 import random
 from .lang import LangError
 from .laws import LAWS, build
@@ -68,3 +69,21 @@ def test_set(name, n, seed=20261206):
     """A fixed, verified test set for one generator."""
     rng = random.Random('%s/%d' % (name, seed))
     return [make(name, rng, verified=True) for _ in range(n)]
+
+
+def cpus():
+    """CPUs this process may really use (pods often show the host's count)."""
+    n = len(os.sched_getaffinity(0))
+    try:
+        quota, period = open('/sys/fs/cgroup/cpu.max').read().split()
+        if quota != 'max':
+            n = min(n, max(1, int(int(quota) / int(period))))
+    except (OSError, ValueError):
+        try:
+            quota = int(open('/sys/fs/cgroup/cpu/cpu.cfs_quota_us').read())
+            period = int(open('/sys/fs/cgroup/cpu/cpu.cfs_period_us').read())
+            if quota > 0:
+                n = min(n, max(1, quota // period))
+        except (OSError, ValueError):
+            pass
+    return n

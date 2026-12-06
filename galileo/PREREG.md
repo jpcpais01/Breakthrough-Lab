@@ -98,6 +98,13 @@ of one CPU core per problem, and every hit is confirmed by the checker.
 - The far tier is reported, with no line: brute force is expected to solve
   most of it, and the comparison there is cost.
 
+## Brute force, measured before any model (cloud CPU, 2026-12-06 03:47 UTC)
+
+First 50 problems of each held-out link, 10 s each (`results/brute.json`):
+near 98%, far 97%, long 5% (rel_momentum 6%, rel_kinetic 0%, rel_force 2%,
+damped_force 8%, oscillator_energy 8%). So brute force owns the near and far
+bridges; the model has to earn its place on the long ones.
+
 ## Rules
 
 - **Void, not kill:** if `ceiling` solves under 50% of the held-out law
@@ -105,7 +112,8 @@ of one CPU core per problem, and every hit is confirmed by the checker.
   even when trained on them. The test is void and is rerun once at 60
   minutes per arm.
 - **At the line:** a result within 5 points of a line is repeated with two
-  more seeds before a verdict.
+  more seeds before a verdict. For the 1% and 2% kill lines, "at the line"
+  means between half and twice the line.
 - Results are reported against cost (minutes and dollars on the card, fresh
   and repeated training examples), per João's rule of 2026-12-02.
 - Every arm's log and result file is committed, including failures.
