@@ -76,3 +76,12 @@ forecasts (k = 3) are slightly positive on both validation sets (LightGBM +0.19 
 Cost is fixed per trade while moves grow with time, so test **h = 900 s and 1800 s** with the same features, LightGBM
 settings, trading rule, costs and lines (W2 at C1, W3 at C2). k chosen on 2020-2021, then the sealed 2022 test once.
 Horizon targets come from `fx/add_horizons.py`, aligned with the existing decision rows (NaN when the market closes inside the hold).
+
+## Final choices (recorded 2026-12-06 05:11 UTC)
+Picked from validation only. Note: the ridge/LightGBM refit on 2013-2021 and its 2022 score ran at 05:07, a few minutes
+before this note was written; the choices below follow the validation numbers and no NN or blend had seen 2022.
+- Main track chosen model: **mean of LightGBM and the early-stopped NN** (`mlp_es`, 0.92 epochs): validation R² at
+  10/60/300 s 0.208/0.167/0.150% against LightGBM 0.147/0.144/0.149%. NN alone (0.140/0.106/0.076%) is below LightGBM, so
+  under the original rule the NN alone is not kept.
+- Track A chosen model: LightGBM with cross features at 10 s (blend no better), blend with the NN (`xmlp`, 1.96 epochs) at 60 and 300 s.
+- Trading threshold k per horizon: the k with the best C1 mean on validation for that model.
