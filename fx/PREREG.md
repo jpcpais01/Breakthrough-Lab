@@ -92,3 +92,27 @@ the test sets, which turned the track-A blend positive at k = 2 and 3 (10 s: +0.
 Because the test sets have now been seen at 0 s and 1 s, nothing here can pass a win line. It measures the latency curve:
 entry at the EUR/USD quote in force at t + L, L in {0, 0.1, 0.25, 0.5, 1} s, exit at the quote h s after entry,
 k picked on validation separately for each L, C1 costs plus 0.035 pip per side commission (Dukascopy-like ECN).
+
+## Addendum E (2026-12-06 05:55 UTC): minute bars and a fresh, untouched test (2022-07-11 to 2026-11)
+New data found: Dukascopy **1-minute bid and ask candles, 2003 to Nov 2026**, for EUR/USD and the six other pairs, as
+GitHub release files of `tradesensedev/dukascopy-data`. The 4.4 years after the tick mirror ends have never been looked at.
+Nothing below has been computed on them when this was written.
+
+**Track M (minute bars; the "minute candles" model João asked for)**
+- Decision at each minute close, when EUR/USD traded in that minute. Features from bars up to that minute only: EUR/USD
+  mid returns over 1-240 minutes, realised volatility, range, spread, tick volume, distance to recent highs and lows, round
+  numbers, time of day and week; the six other pairs' returns; the two triangle gaps.
+- Targets: mid move over the next H = 1, 5, 15 minutes. Trades: enter at the next minute's opening bid/ask, exit at the
+  opening bid/ask H minutes later. Same rule (|forecast| > k x spread, k from {1, 1.5, 2, 3} on validation), same costs C1 / C2.
+- Splits: train 2013-2019, validation 2020-2021, **sealed test 2022-07-11 to 2026-11-19**, run once.
+- Models: ridge (baseline), LightGBM, early-stopped NN, and their blend; the model per horizon is the best validation R².
+- **WM1**: test R² at H = 1 min of the chosen model > 0 and above ridge, intervals excluding 0.
+- **WM2**: mean net P&L per trade at C1 > 0, interval above 0, at least 500 trades, for some H. **WM3**: the same at C2.
+
+**Track S (session pattern, one fixed rule)**
+From the exploration of hourly mean moves (train 2013-2019: 09-12 UTC -0.95, -0.55, -1.00 pips, t = -3.3, -2.0, -3.6;
+validation 2020-2021: -0.53, -0.58, -0.31; 2022 H1 was also looked at, so it is not part of the test). This is the published
+"currencies weaken in their own trading hours" pattern (Breedon and Ranaldo 2013).
+- Rule: every weekday, **sell EUR/USD at 09:00 UTC (bid) and buy back at 12:00 UTC (ask)**. Nothing else.
+- **WS**: on 2022-07-11 to 2026-11-19, mean net pips per day > 0 with the 95% interval (bootstrap over weeks) above 0, at C1;
+  report C2 too. Over 1,000 days, so the sample line is met by construction.
