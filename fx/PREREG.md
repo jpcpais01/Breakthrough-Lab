@@ -122,3 +122,16 @@ Track M sealed: WM1 pass (R² at 1 min +0.046% [+0.016, +0.080], above ridge), W
 +1.40 pips/day [+0.45, +2.43] over 1,127 untouched days at C1 (C2 +0.41 [-0.57, +1.43], not significant).
 The same rule (sell 09:00 UTC at the bid, buy 12:00 UTC at the ask, weekdays) has never been computed on 2003-2012.
 - **WF**: on 2003-01-01 to 2012-12-31, mean net pips per day at C1 > 0 with the 95% week-bootstrap interval above 0.
+**WF result: pass**, +1.41 pips/day [+0.20, +2.63] on 2,520 days of 2003-2012.
+
+## Addendum G (2026-12-06 06:15 UTC): the dollar clock, one hypothesis on four pairs
+Design data looked at: 3-hour mid drift by UTC start hour on 2003-2019 for EUR/USD, GBP/USD, USD/CHF, USD/JPY, plus the
+earlier hourly EUR/USD tables (2013-2019, 2020-2021, 2022 H1). Pattern: the dollar weakens in Asian hours (01-04 UTC:
+EUR/USD +2.3 pips t = 7.8, GBP/USD +2.4, USD/CHF -1.0, USD/JPY -2.2) and strengthens in the European morning (09-12 UTC:
+EUR/USD -2.5, GBP/USD -1.1, USD/CHF +1.5, USD/JPY +1.1). Already seen on the untouched period: only the EUR/USD 09-12
+leg (passed) and EUR/USD US-hours buys (failed, dropped here).
+- Rule, every weekday, same two windows for every pair, no per-pair tuning: **sell the dollar at 01:00 and buy it back at
+  04:00 UTC; buy the dollar at 09:00 and sell it at 12:00 UTC.** Entry and exit at the bar-open bid/ask (C1).
+- Seven new legs: EUR/USD Asia; GBP/USD, USD/CHF, USD/JPY in both windows. P&L in basis points of price.
+- **WG** (primary): on 2022-07-11 to 2026-11-19, the daily equal-weight mean over the seven new legs at C1 > 0 with the 95%
+  week-bootstrap interval above 0. Per-leg results and C2 (+0.45 bp per side) are reported, not judged.
