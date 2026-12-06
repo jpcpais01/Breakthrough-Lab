@@ -116,3 +116,9 @@ validation 2020-2021: -0.53, -0.58, -0.31; 2022 H1 was also looked at, so it is 
 - Rule: every weekday, **sell EUR/USD at 09:00 UTC (bid) and buy back at 12:00 UTC (ask)**. Nothing else.
 - **WS**: on 2022-07-11 to 2026-11-19, mean net pips per day > 0 with the 95% interval (bootstrap over weeks) above 0, at C1;
   report C2 too. Over 1,000 days, so the sample line is met by construction.
+
+## Results so far and Addendum F (2026-12-06 05:55 UTC): the session rule on 2003-2012, never looked at
+Track M sealed: WM1 pass (R² at 1 min +0.046% [+0.016, +0.080], above ridge), WM2/WM3 fail. Track S sealed: **WS pass**,
++1.40 pips/day [+0.45, +2.43] over 1,127 untouched days at C1 (C2 +0.41 [-0.57, +1.43], not significant).
+The same rule (sell 09:00 UTC at the bid, buy 12:00 UTC at the ask, weekdays) has never been computed on 2003-2012.
+- **WF**: on 2003-01-01 to 2012-12-31, mean net pips per day at C1 > 0 with the 95% week-bootstrap interval above 0.
