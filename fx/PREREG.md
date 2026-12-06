@@ -55,3 +55,17 @@ train 2013-2016, validation 2017, **sealed test 2018**. Same decision points, ta
 - **WA1**: adding the other pairs' recent moves and books raises test R² at h = 10 s or 60 s, with a 95% day-bootstrap interval of the gain above 0.
 - **WA2**: W2 (net P&L per trade at C1 above 0 with its interval above 0, at least 500 trades) on the 2018 test.
 Seen so far when this was written: only the EUR/USD-only ridge and LightGBM results on 2020-2021 validation.
+
+## Addendum B (2026-12-06 04:55 UTC): passive entry, exploratory
+Seen before writing this: validation results of ridge, LightGBM, the first NN and track A, all failing W2 at C1 (gross edge
+per trade at 1 s latency is below the 0.3-pip spread; the edge decays within 1 to 3 seconds).
+Test whether *earning* the spread on entry changes that. Rule: when |forecast| > k x spread, rest a limit order at the
+near side of the book (buy at the bid seen 1 s after the decision, sell at the ask), for up to 10 s.
+**Fill only if the opposite quote trades through our price by at least 0.1 pip** (conservative: fills come exactly when
+the price moves against us). Exit as a taker h seconds after the fill (sell at the bid / buy at the ask).
+Baseline: the same rule with the forecast's sign replaced by a coin flip (what passive entry earns without a model).
+- **WB**: on the sealed test, mean net P&L per fill > 0 with the 95% day-bootstrap interval above 0, at least 500 fills,
+  and above the coin-flip baseline. Fee level for Hyperliquid: + 0.45 bp per side (maker fee assumed equal to the
+  growth-mode taker figure, which is pessimistic).
+This is an upper bound in one way (no queue: we fill whenever the price trades through) and a lower bound in another
+(we never fill when the price only touches our level). Label it exploratory in any report.

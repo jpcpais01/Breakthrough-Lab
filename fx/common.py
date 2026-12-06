@@ -4,14 +4,17 @@ import numba
 
 HORIZONS = [10, 60, 300]
 FEE_BP = 0.45            # trade.xyz growth-mode taker fee per side, basis points (cost level C2)
-SPLITS = {"train": (2013, 2019), "val": (2020, 2021), "test": (2022, 2022), "trainval": (2013, 2021)}
+SPLITS = {"train": (2013, 2019), "val": (2020, 2021), "test": (2022, 2022), "trainval": (2013, 2021),
+          # track A (other pairs exist only to mid-2018)
+          "xtrain": (2013, 2016), "xval": (2017, 2017), "xtrainval": (2013, 2017), "xtest": (2018, 2018)}
 FEAT_DIR = "/data/feat"
 GRID_DIR = "/data/grid"
 DAY = 86400
 
 
-def load(part, every=1, feat_dir=FEAT_DIR):
-    """Concatenate yearly feature files of a split. Drops the last day of the split (purge gap)."""
+def load(part, every=1, feat_dir=FEAT_DIR, cross=False):
+    """Concatenate yearly feature files of a split. Drops the last day of the split (purge gap).
+    cross=True appends the other-pair features and keeps only seconds where USD/JPY is live."""
     y0, y1 = SPLITS[part]
     keys = None
     out = {}
@@ -23,9 +26,16 @@ def load(part, every=1, feat_dir=FEAT_DIR):
         for k in keys:
             out.setdefault(k, []).append(d[k][::every])
         out.setdefault("year", []).append(np.full(len(d["t"][::every]), y, np.int16))
+        if cross:
+            x = np.load(f"{feat_dir}/featx_{y}.npz")
+            out["X"][-1] = np.concatenate([out["X"][-1], x["X"][::every]], 1)
+            xnames = list(x["names"])
     out = {k: np.concatenate(v) for k, v in out.items()}
     end = out["t"].max() - DAY
     keep = out["t"] <= end
+    if cross:
+        names = names + xnames
+        keep &= ~np.isnan(out["X"][:, len(names) - len(xnames)])
     out = {k: v[keep] for k, v in out.items()}
     out["names"] = names
     return out

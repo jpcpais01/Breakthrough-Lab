@@ -24,10 +24,13 @@ ap.add_argument("--width", type=int, default=32)
 ap.add_argument("--no-tape", action="store_true")
 ap.add_argument("--lr", type=float, default=2e-3)
 ap.add_argument("--seed", type=int, default=0)
+ap.add_argument("--cross", action="store_true", help="track A: add other pairs, 2013-2016 / 2017 (test 2018)")
 args = ap.parse_args()
 torch.manual_seed(args.seed); np.random.seed(args.seed)
 torch.set_num_threads(4)
 fit_part, eval_part = ("trainval", "test") if args.test else ("train", "val")
+if args.cross:
+    fit_part, eval_part = "x" + fit_part, "x" + eval_part
 
 
 OFFS = np.array([0, 1, 2, 3, 5, 8, 12, 18, 27, 40, 60, 90, 135, 200, 300, 450, 675, 1000, 1500, 2250, 3600])
@@ -76,12 +79,12 @@ class Net(nn.Module):
 
 def main():
     t0 = time.time()
-    tr, ev = load(fit_part, every=args.every), load(eval_part)
+    tr, ev = load(fit_part, every=args.every, cross=args.cross), load(eval_part, cross=args.cross)
     names = tr["names"]
     vol_i = names.index("rv_3600")
-    mu, sd = tr["X"].mean(0), tr["X"].std(0) + 1e-6
+    mu, sd = np.nanmean(tr["X"], 0), np.nanstd(tr["X"], 0) + 1e-6
     def prep(d):
-        c = ((d["X"] - mu) / sd).clip(-8, 8).astype(np.float32)
+        c = np.nan_to_num(((d["X"] - mu) / sd).clip(-8, 8)).astype(np.float32)
         scale = np.maximum(d["X"][:, vol_i], 0.2).astype(np.float32)     # pips per sqrt(minute)
         y = np.stack([d[f"y{h}"] / (scale * np.sqrt(h / 60)) for h in HORIZONS], 1).clip(-6, 6).astype(np.float32)
         w = None
@@ -135,11 +138,21 @@ def main():
         r = [1 - ((yev[hold][:, k] - ph[:, k]) ** 2).sum() / (yev[hold][:, k] ** 2).sum() for k in range(3)]
         print(f"  epoch {ep}: eval-sample R2 (vol units) " + " ".join(f"{h}s {x*100:+.3f}%" for h, x in zip(HORIZONS, r)), flush=True)
 
+    # one slope per horizon, fitted on training rows, so forecasts are in honest pips (vol-unit training
+    # overstates moves in wild markets)
+    cal = np.random.default_rng(2).choice(len(ctr), min(len(ctr), 1_000_000), replace=False)
+    pc = predict(ctr[cal], wtr[cal] if tape else None)
+    beta = {}
+    for k, h in enumerate(HORIZONS):
+        fc = pc[:, k] * str_[cal] * np.sqrt(h / 60)
+        yc = tr[f"y{h}"][cal]
+        beta[h] = float(np.sum(fc * yc) / np.sum(fc * fc))
+    print("  calibration slopes " + " ".join(f"{h}s {b:.3f}" for h, b in beta.items()), flush=True)
     pz = predict(cev, wev)
     price = price_level(ev)
     preds, results = {}, {}
     for k, h in enumerate(HORIZONS):
-        f = pz[:, k] * sev * np.sqrt(h / 60)
+        f = beta[h] * pz[:, k] * sev * np.sqrt(h / 60)
         preds[f"nn{h}"] = f
         sk = skill(ev, f, h)
         row = {"skill": {a: (b.tolist() if hasattr(b, "tolist") else b) for a, b in sk.items()}, "trade": {}}
@@ -155,7 +168,7 @@ def main():
         print(f"  h={h:3d} R2={sk['r2']*100:+.3f}% CI={np.round(np.array(sk['r2_ci'])*100,3)} corr={sk['corr']:+.4f} | C1 " + "  ".join(line), flush=True)
     tag = "test" if args.test else "val"
     os.makedirs(RES, exist_ok=True)
-    json.dump({"args": vars(args), "results": results}, open(f"{RES}/nn_{args.name}_{tag}.json", "w"), indent=1)
+    json.dump({"args": vars(args), "beta": beta, "results": results}, open(f"{RES}/nn_{args.name}_{tag}.json", "w"), indent=1)
     np.savez(f"/data/preds_nn_{args.name}_{tag}.npz", **preds)
     torch.save(net.state_dict(), f"/data/nn_{args.name}_{tag}.pt")
     print(f"[{args.name}] done {time.time()-t0:.0f}s", flush=True)
