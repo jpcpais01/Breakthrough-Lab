@@ -1,0 +1,15 @@
+link.momentum            near  solved  49/ 50     35216 tried   0.24 s each  F1(t) = m*Derivative(F0(t), t)
+link.newton_second       near  solved  50/ 50       358 tried   0.07 s each  F0(t) = m*Derivative(F1(t), (t, 2))
+link.field               near  solved  49/ 50     31415 tried   0.23 s each  F1(x) = -Derivative(F0(x), x)
+link.charge_density      near  solved  48/ 50     68495 tried   0.47 s each  F1(x) = -Derivative(F0(x), (x, 2))
+link.kinetic_energy      far   solved  49/ 50    115471 tried   0.82 s each  F1(t) = m*Derivative(F0(t), t)**2/2
+link.lorentz_factor      far   solved  46/ 50    205087 tried   1.46 s each  F1(t) = sqrt(1/(1 - Derivative(F0(t), t)**2))
+link.schrodinger         far   solved  49/ 50    532184 tried   3.67 s each  F1(x) = E + Derivative(F0(x), (x, 2))/(2*F0(x))
+link.riccati             far   solved  49/ 50     82839 tried   0.61 s each  F1(x) = Derivative(F0(x), x)/2
+link.log_derivative      far   solved  49/ 50     35853 tried   0.30 s each  F0(be) = -Derivative(F1(be), be)/F1(be)
+link.oscillator_force    far   solved  49/ 50    833116 tried   5.68 s each  F1(t) = (-2*m + F0(t))/k
+link.rel_momentum        long  solved   3/ 50   1396474 tried  10.52 s each  F1(t) = m/sqrt(-1 + Derivative(F0(t), t)**(-2))
+link.rel_kinetic         long  solved   0/ 50   1439898 tried  10.77 s each  None
+link.rel_force           long  solved   1/ 50   1401144 tried  10.47 s each  F0(t) = m/Derivative(F1(t), (t, 2))**2
+link.damped_force        long  solved   4/ 50   1392135 tried   9.63 s each  F1(t) = 2*b + k*F0(t)
+link.oscillator_energy   long  solved   4/ 50   1423467 tried   9.66 s each  F0(t) = sqrt(Derivative(F1(t), t))/sqrt(k + m)

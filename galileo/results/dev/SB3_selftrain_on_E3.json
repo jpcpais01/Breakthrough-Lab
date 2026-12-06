@@ -1,0 +1,184 @@
+{
+ "args": {
+  "ckpt": "/tmp/dev/E3_dev6rand/model.pt",
+  "laws": [
+   "waves.telegraph",
+   "heat.fisher",
+   "fluids.burgers",
+   "statmech.partition_from_energy"
+  ],
+  "replay": "dev6+random30",
+  "out": "/tmp/dev/SB3",
+  "rounds": 6,
+  "pose": 200,
+  "beam": 8,
+  "samples": 16,
+  "temperature": 1.0,
+  "minutes": 4.0,
+  "share": 0.5,
+  "batch": 64,
+  "lr": 0.0002,
+  "n_test": 150,
+  "threads": 3,
+  "workers": 3,
+  "feed_workers": 1,
+  "seed": 1,
+  "easy": 0
+ },
+ "history": [
+  {
+   "round": 0,
+   "bank": 0,
+   "scores": {
+    "waves.telegraph": 0.5533333333333333,
+    "heat.fisher": 0.5866666666666667,
+    "fluids.burgers": 0.6466666666666666,
+    "statmech.partition_from_energy": 0.10666666666666667
+   }
+  },
+  {
+   "round": 1,
+   "bank": 323,
+   "self_solved": {
+    "waves.telegraph": 0.515,
+    "heat.fisher": 0.6,
+    "fluids.burgers": 0.625,
+    "statmech.partition_from_energy": 0.105
+   },
+   "steps": 592,
+   "clash": 56,
+   "scores": {
+    "waves.telegraph": 0.5,
+    "heat.fisher": 0.6133333333333333,
+    "fluids.burgers": 0.58,
+    "statmech.partition_from_energy": 0.22
+   },
+   "solve@1": {
+    "waves.telegraph": 0.2,
+    "heat.fisher": 0.3,
+    "fluids.burgers": 0.2866666666666667,
+    "statmech.partition_from_energy": 0.06666666666666667
+   }
+  },
+  {
+   "round": 2,
+   "bank": 622,
+   "self_solved": {
+    "waves.telegraph": 0.49,
+    "heat.fisher": 0.66,
+    "fluids.burgers": 0.645,
+    "statmech.partition_from_energy": 0.24
+   },
+   "steps": 553,
+   "clash": 89,
+   "scores": {
+    "waves.telegraph": 0.46,
+    "heat.fisher": 0.6866666666666666,
+    "fluids.burgers": 0.6466666666666666,
+    "statmech.partition_from_energy": 0.32666666666666666
+   },
+   "solve@1": {
+    "waves.telegraph": 0.24666666666666667,
+    "heat.fisher": 0.37333333333333335,
+    "fluids.burgers": 0.3,
+    "statmech.partition_from_energy": 0.21333333333333335
+   }
+  },
+  {
+   "round": 3,
+   "bank": 948,
+   "self_solved": {
+    "waves.telegraph": 0.575,
+    "heat.fisher": 0.655,
+    "fluids.burgers": 0.665,
+    "statmech.partition_from_energy": 0.43
+   },
+   "steps": 576,
+   "clash": 77,
+   "scores": {
+    "waves.telegraph": 0.5066666666666667,
+    "heat.fisher": 0.7733333333333333,
+    "fluids.burgers": 0.6333333333333333,
+    "statmech.partition_from_energy": 0.4533333333333333
+   },
+   "solve@1": {
+    "waves.telegraph": 0.2733333333333333,
+    "heat.fisher": 0.43333333333333335,
+    "fluids.burgers": 0.30666666666666664,
+    "statmech.partition_from_energy": 0.2733333333333333
+   }
+  },
+  {
+   "round": 4,
+   "bank": 1322,
+   "self_solved": {
+    "waves.telegraph": 0.58,
+    "heat.fisher": 0.73,
+    "fluids.burgers": 0.69,
+    "statmech.partition_from_energy": 0.515
+   },
+   "steps": 556,
+   "clash": 69,
+   "scores": {
+    "waves.telegraph": 0.52,
+    "heat.fisher": 0.7733333333333333,
+    "fluids.burgers": 0.68,
+    "statmech.partition_from_energy": 0.5666666666666667
+   },
+   "solve@1": {
+    "waves.telegraph": 0.24666666666666667,
+    "heat.fisher": 0.4533333333333333,
+    "fluids.burgers": 0.32666666666666666,
+    "statmech.partition_from_energy": 0.3466666666666667
+   }
+  },
+  {
+   "round": 5,
+   "bank": 1692,
+   "self_solved": {
+    "waves.telegraph": 0.595,
+    "heat.fisher": 0.755,
+    "fluids.burgers": 0.66,
+    "statmech.partition_from_energy": 0.57
+   },
+   "steps": 560,
+   "clash": 64,
+   "scores": {
+    "waves.telegraph": 0.5266666666666666,
+    "heat.fisher": 0.84,
+    "fluids.burgers": 0.7333333333333333,
+    "statmech.partition_from_energy": 0.58
+   },
+   "solve@1": {
+    "waves.telegraph": 0.26,
+    "heat.fisher": 0.54,
+    "fluids.burgers": 0.37333333333333335,
+    "statmech.partition_from_energy": 0.37333333333333335
+   }
+  },
+  {
+   "round": 6,
+   "bank": 2073,
+   "self_solved": {
+    "waves.telegraph": 0.54,
+    "heat.fisher": 0.785,
+    "fluids.burgers": 0.75,
+    "statmech.partition_from_energy": 0.625
+   },
+   "steps": 580,
+   "clash": 57,
+   "scores": {
+    "waves.telegraph": 0.4866666666666667,
+    "heat.fisher": 0.8066666666666666,
+    "fluids.burgers": 0.7533333333333333,
+    "statmech.partition_from_energy": 0.6133333333333333
+   },
+   "solve@1": {
+    "waves.telegraph": 0.22,
+    "heat.fisher": 0.5066666666666667,
+    "fluids.burgers": 0.30666666666666664,
+    "statmech.partition_from_energy": 0.38
+   }
+  }
+ ]
+}

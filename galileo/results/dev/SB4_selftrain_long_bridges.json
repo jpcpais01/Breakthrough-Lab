@@ -1,0 +1,73 @@
+{
+ "args": {
+  "ckpt": "/tmp/dev/E3_dev6rand/model.pt",
+  "laws": [
+   "link.dev_curvature",
+   "link.dev_tanh_velocity"
+  ],
+  "replay": "dev6+random30",
+  "out": "/tmp/dev/SB4",
+  "rounds": 6,
+  "pose": 200,
+  "beam": 8,
+  "samples": 16,
+  "temperature": 1.0,
+  "minutes": 4.0,
+  "share": 0.5,
+  "batch": 64,
+  "lr": 0.0002,
+  "n_test": 150,
+  "n_test_link": 100,
+  "threads": 3,
+  "workers": 3,
+  "feed_workers": 1,
+  "seed": 1,
+  "easy": 0
+ },
+ "history": [
+  {
+   "round": 0,
+   "bank": 0,
+   "scores": {
+    "link.dev_curvature": 0.0,
+    "link.dev_tanh_velocity": 0.13
+   }
+  },
+  {
+   "round": 1,
+   "bank": 25,
+   "self_solved": {
+    "link.dev_curvature": 0.02,
+    "link.dev_tanh_velocity": 0.115
+   },
+   "steps": 668,
+   "clash": 8,
+   "scores": {
+    "link.dev_curvature": 0.3,
+    "link.dev_tanh_velocity": 0.97
+   },
+   "solve@1": {
+    "link.dev_curvature": 0.19,
+    "link.dev_tanh_velocity": 0.77
+   }
+  },
+  {
+   "round": 2,
+   "bank": 275,
+   "self_solved": {
+    "link.dev_curvature": 0.35,
+    "link.dev_tanh_velocity": 0.94
+   },
+   "steps": 697,
+   "clash": 7,
+   "scores": {
+    "link.dev_curvature": 0.98,
+    "link.dev_tanh_velocity": 1.0
+   },
+   "solve@1": {
+    "link.dev_curvature": 0.88,
+    "link.dev_tanh_velocity": 1.0
+   }
+  }
+ ]
+}
