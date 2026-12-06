@@ -84,6 +84,8 @@ python fx/session.py /data/m1; python fx/session_robust.py; python fx/session_ji
 ## Next, if wanted
 1. **Hyperliquid lag test** (the one place a fast-ish edge could exist): on a PC with open internet,
    `pip install websockets requests && python fx/hl_recorder.py hl_data`, leave it 3+ trading days, then
-   `python fx/hl_lag_test.py hl_data`. Win line is in the script. It also measures the EUR perp's real spread.
-2. **Session rule, paper first**: one month of paper trades on the venue you would use, checking the real spread at
-   09:00 and 12:00 UTC. On Hyperliquid it only pays with maker (limit) orders or a lower fee tier.
+   `python fx/hl_lag_test.py hl_data`. Win line is in the script. It also measures the EUR perp's real spread and prices
+   the session rule on Hyperliquid's own book at 09:00 and 12:00 UTC.
+2. **Session rule, paper first**: one month of paper trades on the venue you would use. Secondary sources (not the official
+   docs) put trade.xyz growth-mode fees at roughly 0.45-0.9 bp taker and far less for makers: as a taker the rule's
+   +1.2 bp/day shrinks to about +0.3 before Hyperliquid's own spread, so on Hyperliquid it needs limit (maker) orders.
