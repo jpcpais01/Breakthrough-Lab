@@ -5,8 +5,8 @@
   "link.momentum": {
    "n": 50,
    "solved": 49,
-   "tried": 35216,
-   "seconds": 0.24,
+   "tried": 36822,
+   "seconds": 0.28,
    "example": "F1(t) = m*Derivative(F0(t), t)",
    "per_problem": [
     true,
@@ -61,14 +61,14 @@
     false
    ],
    "tier": "near",
-   "solve": 0.98,
-   "fingerprint50": "588440b9e1e6"
+   "fingerprint50": "588440b9e1e6",
+   "solve": 0.98
   },
   "link.newton_second": {
    "n": 50,
    "solved": 50,
    "tried": 358,
-   "seconds": 0.07,
+   "seconds": 0.08,
    "example": "F0(t) = m*Derivative(F1(t), (t, 2))",
    "per_problem": [
     true,
@@ -123,13 +123,13 @@
     true
    ],
    "tier": "near",
-   "solve": 1.0,
-   "fingerprint50": "cbb9a74acb74"
+   "fingerprint50": "cbb9a74acb74",
+   "solve": 1.0
   },
   "link.field": {
    "n": 50,
    "solved": 49,
-   "tried": 31415,
+   "tried": 29362,
    "seconds": 0.23,
    "example": "F1(x) = -Derivative(F0(x), x)",
    "per_problem": [
@@ -185,14 +185,14 @@
     true
    ],
    "tier": "near",
-   "solve": 0.98,
-   "fingerprint50": "1a8e75bbe311"
+   "fingerprint50": "1a8e75bbe311",
+   "solve": 0.98
   },
   "link.charge_density": {
    "n": 50,
    "solved": 48,
-   "tried": 68495,
-   "seconds": 0.47,
+   "tried": 65946,
+   "seconds": 0.48,
    "example": "F1(x) = -Derivative(F0(x), (x, 2))",
    "per_problem": [
     true,
@@ -247,14 +247,14 @@
     true
    ],
    "tier": "near",
-   "solve": 0.96,
-   "fingerprint50": "607c8cda37d3"
+   "fingerprint50": "607c8cda37d3",
+   "solve": 0.96
   },
   "link.kinetic_energy": {
    "n": 50,
    "solved": 49,
-   "tried": 115471,
-   "seconds": 0.82,
+   "tried": 112379,
+   "seconds": 0.83,
    "example": "F1(t) = m*Derivative(F0(t), t)**2/2",
    "per_problem": [
     true,
@@ -309,14 +309,14 @@
     true
    ],
    "tier": "far",
-   "solve": 0.98,
-   "fingerprint50": "b284f3fd5083"
+   "fingerprint50": "95003fa7cd90",
+   "solve": 0.98
   },
   "link.lorentz_factor": {
    "n": 50,
-   "solved": 46,
-   "tried": 205087,
-   "seconds": 1.46,
+   "solved": 45,
+   "tried": 236650,
+   "seconds": 1.67,
    "example": "F1(t) = sqrt(1/(1 - Derivative(F0(t), t)**2))",
    "per_problem": [
     true,
@@ -368,17 +368,17 @@
     true,
     true,
     true,
-    true
+    false
    ],
    "tier": "far",
-   "solve": 0.92,
-   "fingerprint50": "1db052e730aa"
+   "fingerprint50": "6f4f587c45fe",
+   "solve": 0.9
   },
   "link.schrodinger": {
    "n": 50,
    "solved": 49,
    "tried": 532184,
-   "seconds": 3.67,
+   "seconds": 3.7,
    "example": "F1(x) = E + Derivative(F0(x), (x, 2))/(2*F0(x))",
    "per_problem": [
     true,
@@ -433,14 +433,14 @@
     true
    ],
    "tier": "far",
-   "solve": 0.98,
-   "fingerprint50": "7e1ced4b2bf1"
+   "fingerprint50": "7e1ced4b2bf1",
+   "solve": 0.98
   },
   "link.riccati": {
    "n": 50,
    "solved": 49,
    "tried": 82839,
-   "seconds": 0.61,
+   "seconds": 0.6,
    "example": "F1(x) = Derivative(F0(x), x)/2",
    "per_problem": [
     true,
@@ -495,14 +495,14 @@
     true
    ],
    "tier": "far",
-   "solve": 0.98,
-   "fingerprint50": "e1e29951390a"
+   "fingerprint50": "e1e29951390a",
+   "solve": 0.98
   },
   "link.log_derivative": {
    "n": 50,
    "solved": 49,
    "tried": 35853,
-   "seconds": 0.3,
+   "seconds": 0.29,
    "example": "F0(be) = -Derivative(F1(be), be)/F1(be)",
    "per_problem": [
     true,
@@ -557,14 +557,14 @@
     true
    ],
    "tier": "far",
-   "solve": 0.98,
-   "fingerprint50": "aabe9314100c"
+   "fingerprint50": "aabe9314100c",
+   "solve": 0.98
   },
   "link.oscillator_force": {
    "n": 50,
-   "solved": 49,
-   "tried": 833116,
-   "seconds": 5.68,
+   "solved": 48,
+   "tried": 813912,
+   "seconds": 5.65,
    "example": "F1(t) = (-2*m + F0(t))/k",
    "per_problem": [
     true,
@@ -597,7 +597,7 @@
     true,
     true,
     true,
-    true,
+    false,
     true,
     true,
     true,
@@ -619,14 +619,14 @@
     true
    ],
    "tier": "far",
-   "solve": 0.98,
-   "fingerprint50": "4566e1ac7f24"
+   "fingerprint50": "a9e2f78e0a63",
+   "solve": 0.96
   },
   "link.rel_momentum": {
    "n": 50,
-   "solved": 3,
-   "tried": 1396474,
-   "seconds": 10.52,
+   "solved": 2,
+   "tried": 1384108,
+   "seconds": 10.73,
    "example": "F1(t) = m/sqrt(-1 + Derivative(F0(t), t)**(-2))",
    "per_problem": [
     false,
@@ -636,7 +636,7 @@
     false,
     false,
     false,
-    true,
+    false,
     false,
     false,
     false,
@@ -681,14 +681,14 @@
     false
    ],
    "tier": "long",
-   "solve": 0.06,
-   "fingerprint50": "b98f5406d23c"
+   "fingerprint50": "b98f5406d23c",
+   "solve": 0.04
   },
   "link.rel_kinetic": {
    "n": 50,
    "solved": 0,
-   "tried": 1439898,
-   "seconds": 10.77,
+   "tried": 1424016,
+   "seconds": 10.68,
    "example": null,
    "per_problem": [
     false,
@@ -743,17 +743,16 @@
     false
    ],
    "tier": "long",
-   "solve": 0.0,
-   "fingerprint50": "2e2c0b69dc88"
+   "fingerprint50": "2e2c0b69dc88",
+   "solve": 0.0
   },
   "link.rel_force": {
    "n": 50,
    "solved": 1,
-   "tried": 1401144,
-   "seconds": 10.47,
+   "tried": 1401127,
+   "seconds": 10.51,
    "example": "F0(t) = m/Derivative(F1(t), (t, 2))**2",
    "per_problem": [
-    false,
     false,
     false,
     false,
@@ -802,17 +801,18 @@
     false,
     false,
     false,
+    false,
     false
    ],
    "tier": "long",
-   "solve": 0.02,
-   "fingerprint50": "021183a86315"
+   "fingerprint50": "ab21b2deba0e",
+   "solve": 0.02
   },
   "link.damped_force": {
    "n": 50,
    "solved": 4,
-   "tried": 1392135,
-   "seconds": 9.63,
+   "tried": 1375827,
+   "seconds": 9.64,
    "example": "F1(t) = 2*b + k*F0(t)",
    "per_problem": [
     true,
@@ -860,21 +860,21 @@
     false,
     false,
     false,
-    false,
     true,
+    false,
     false,
     false,
     false
    ],
    "tier": "long",
-   "solve": 0.08,
-   "fingerprint50": "e7b04391b86f"
+   "fingerprint50": "d3462df30a9f",
+   "solve": 0.08
   },
   "link.oscillator_energy": {
    "n": 50,
    "solved": 4,
-   "tried": 1423467,
-   "seconds": 9.66,
+   "tried": 1396535,
+   "seconds": 9.56,
    "example": "F0(t) = sqrt(Derivative(F1(t), t))/sqrt(k + m)",
    "per_problem": [
     false,
@@ -922,16 +922,15 @@
     false,
     false,
     false,
-    false,
     true,
+    false,
     false,
     false,
     false
    ],
    "tier": "long",
-   "solve": 0.08,
-   "fingerprint50": "522fdbb055bd"
+   "fingerprint50": "70fecc6ca77f",
+   "solve": 0.08
   }
- },
- "made_with": "sympy 1.14.0, python 3.13, cloud CPU 2026-12-06"
+ }
 }

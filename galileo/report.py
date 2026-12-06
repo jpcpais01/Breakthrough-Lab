@@ -17,8 +17,9 @@ BRUTE = os.path.join(HERE, 'results', 'brute.json')
 BRUTE_SOLVE = os.path.join(HERE, 'results', 'brute_solve.json')
 STAGE_B = os.path.join(RUNS, 'stageB_full', 'result.json')
 STAGE_B_CONTROL = os.path.join(RUNS, 'stageB_control', 'result.json')
+REUSE = os.path.join(RUNS, 'reuse_long.json')
 ARMS = ['full', 'ceiling', 'single:mechanics', 'single:waves', 'single:relativity',
-        'single:quantum', 'random']
+        'single:quantum', 'random', 'full-norandom']
 SINGLE = {'mechanics.damped_oscillator': 'single:mechanics', 'waves.klein_gordon': 'single:waves',
           'relativity.relativistic_force': 'single:relativity', 'quantum.ground_state': 'single:quantum'}
 K = 'solve@10'
@@ -62,6 +63,32 @@ def _line(value, win, kill, higher=True):
     return verdict
 
 
+def _stage_b(path, title, label, names):
+    """Round-by-round table and the Test 3 / Test 4 line: gain over 8 rounds against the control."""
+    if not os.path.exists(path):
+        return []
+    hist = json.load(open(path))['history']
+    ctrl = json.load(open(STAGE_B_CONTROL))['history'] if os.path.exists(STAGE_B_CONTROL) else []
+    names = [n for n in names if n in hist[0]['scores']]
+    ctrl_ok = bool(ctrl) and all(n in ctrl[0]['scores'] for n in names)
+    out = ['', title, 'round  bank  ' + '  '.join('%8s' % n.split('.')[1][:8] for n in names)]
+    mean = lambda h: _mean([h['scores'][n] for n in names])
+    for i, h in enumerate(hist):
+        c = ctrl[i] if ctrl_ok and i < len(ctrl) else None
+        out.append('%5d %5d  ' % (h['round'], h['bank']) + '  '.join('%8s' % _pct(h['scores'][n]) for n in names)
+                   + '   mean %s, control %s' % (_pct(mean(h)), _pct(mean(c)) if c else '  -  '))
+    if len(hist) > 1:
+        gain = mean(hist[-1]) - mean(hist[0])
+        cgain = mean(ctrl[min(len(ctrl), len(hist)) - 1]) - mean(ctrl[0]) if ctrl_ok and len(ctrl) > 1 else None
+        v = 'WIN' if gain >= 0.15 and (cgain is None or gain - cgain >= 0.10) else \
+            'KILL' if gain < 0.05 or (cgain is not None and gain - cgain < 0.05) else 'between'
+        if cgain is None:
+            v += ' (control not finished)'
+        out.append('%s gain %+.0f pts (control %s) -> %s' % (
+            label, 100 * gain, '%+.0f pts' % (100 * cgain) if cgain is not None else '-', v))
+    return out
+
+
 def status():
     out = []
     for a in ARMS:
@@ -89,12 +116,14 @@ def verdict():
         return sc[a].get(n, {}).get(k)
 
     out = ['', 'TEST 1  unseen laws, solved in 10 tries (1 try)']
-    out.append('%-30s %-5s %11s %11s %11s %7s' % ('law', 'tier', 'full', 'ceiling', 'one domain', 'random'))
+    out.append('%-30s %-5s %11s %11s %11s %7s %9s' % ('law', 'tier', 'full', 'ceiling', 'one domain', 'random',
+                                                      'no random'))
     for n, tier in HELD_LAWS.items():
-        out.append('%-30s %-5s %s (%s) %s (%s) %s (%s) %s' % (
+        out.append('%-30s %-5s %s (%s) %s (%s) %s (%s) %s %9s' % (
             n, tier, _pct(get('full', n)), _pct(get('full', n, 'solve@1')),
             _pct(get('ceiling', n)), _pct(get('ceiling', n, 'solve@1')),
-            _pct(get(SINGLE[n], n)), _pct(get(SINGLE[n], n, 'solve@1')), _pct(get('random', n))))
+            _pct(get(SINGLE[n], n)), _pct(get(SINGLE[n], n, 'solve@1')), _pct(get('random', n)),
+            _pct(get('full-norandom', n))))
     bs = json.load(open(BRUTE_SOLVE))['laws'] if os.path.exists(BRUTE_SOLVE) else {}
     if bs:
         out.append('same first 50 problems: model (10 tries) vs brute force (10 s each)')
@@ -125,25 +154,8 @@ def verdict():
             _pct(rand4), _pct(full4), 'REDESIGN: physics content is not what generalises'
             if full4 - rand4 < 0.05 else 'physics content helps'))
 
-    if os.path.exists(STAGE_B):
-        hist = json.load(open(STAGE_B))['history']
-        out += ['', 'STAGE B  self-training on the held-out laws from the full model, checker only (10 tries)']
-        names = list(hist[0]['scores'])
-        out.append('round  bank  ' + '  '.join('%8s' % n.split('.')[1][:8] for n in names))
-        ctrl = json.load(open(STAGE_B_CONTROL))['history'] if os.path.exists(STAGE_B_CONTROL) else []
-        for i, h in enumerate(hist):
-            c = ctrl[i] if i < len(ctrl) else None
-            out.append('%5d %5d  ' % (h['round'], h['bank']) + '  '.join('%8s' % _pct(h['scores'][n]) for n in names)
-                       + ('   mean %s, control %s' % (_pct(_mean(h['scores'].values())),
-                                                    _pct(_mean(c['scores'].values())) if c else '  -  ')))
-        if len(hist) > 1:
-            gain = _mean(hist[-1]['scores'].values()) - _mean(hist[0]['scores'].values())
-            cgain = (_mean(ctrl[min(len(ctrl), len(hist)) - 1]['scores'].values()) - _mean(ctrl[0]['scores'].values())
-                     if len(ctrl) > 1 else None)
-            v = 'WIN' if gain >= 0.15 and (cgain is None or gain - cgain >= 0.10) else \
-                'KILL' if gain < 0.05 or (cgain is not None and gain - cgain < 0.05) else 'between'
-            out.append('stage B gain %+.0f pts (control %s) -> %s' % (
-                100 * gain, '%+.0f pts' % (100 * cgain) if cgain is not None else '-', v))
+    out += _stage_b(STAGE_B, 'STAGE B  self-training on the held-out laws from the full model, checker only (10 tries)',
+                    'stage B', list(HELD_LAWS))
     brute = json.load(open(BRUTE))['links'] if os.path.exists(BRUTE) else {}
     if sc['full'] or brute:
         out += ['', 'TEST 2  unseen bridges: model (10 tries) vs brute force (10 s), same first 50 problems']
@@ -177,6 +189,31 @@ def verdict():
             else:
                 v = 'no line (cost comparison)'
             out.append('%-5s tier  model %s  brute %s  -> %s' % (tier, _pct(mm), _pct(bb), v))
+    out += _families()
+    return out
+
+
+def _families():
+    """Test 4: long families cracked (kept laws solve half the test pairs or more), model against brute force."""
+    if not os.path.exists(REUSE):
+        return []
+    fam = json.load(open(REUSE))['families']
+    out = ['', 'TEST 4  cracking a long law from 50 fresh pairs, then reusing it on the 200 test pairs',
+           '%-24s %22s %22s' % ('link', 'brute force (10 s)', 'model (24 tries)'),
+           '%-24s %11s %10s %11s %10s' % ('', 'pairs', 'test', 'pairs', 'test')]
+    cracked = {'brute': set(), 'model': set()}
+    for n, row in fam.items():
+        cells = []
+        for who in ('brute', 'model'):
+            r = row.get(who)
+            cells += [_pct(r and r['cracked']), _pct(r and r['reuse_solve'])]
+            if r and r['reuse_solve'] >= 0.5:
+                cracked[who].add(n)
+        out.append('%-24s %11s %10s %11s %10s' % (n[5:], *cells))
+    only_model = cracked['model'] - cracked['brute']
+    v = 'WIN' if len(only_model) >= 2 else 'KILL' if not only_model else 'between'
+    out.append('families cracked: brute force %d, model %d, model only %d -> %s'
+               % (len(cracked['brute']), len(cracked['model']), len(only_model), v))
     return out
 
 

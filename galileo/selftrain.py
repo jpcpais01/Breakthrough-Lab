@@ -82,7 +82,8 @@ def main():
     ap.add_argument('--share', type=float, default=0.5, help='share of each batch from verified answers')
     ap.add_argument('--batch', type=int, default=64)
     ap.add_argument('--lr', type=float, default=2e-4)
-    ap.add_argument('--n-test', type=int, default=150)
+    ap.add_argument('--n-test', type=int, default=150, help='test problems per law')
+    ap.add_argument('--n-test-link', type=int, default=100, help='test problems per link')
     ap.add_argument('--threads', type=int, default=0)
     ap.add_argument('--workers', type=int, default=max(1, min(24, cpus() - 1)), help='checker processes')
     ap.add_argument('--feed-workers', type=int, default=1, help='processes making replay problems')
@@ -106,7 +107,7 @@ def main():
     feeder = Feeder(arm(a.replay), a.seed + 7, a.feed_workers, a.batch - int(a.batch * a.share))
     pool = mp.get_context('spawn').Pool(max(1, a.workers))
     try:
-        tests = {n: test_set(n, a.n_test) for n in a.laws}
+        tests = {n: test_set(n, a.n_test_link if n.startswith('link.') else a.n_test) for n in a.laws}
         test_src = {' '.join(p.src()) for ps in tests.values() for p in ps}   # never trained on
         model, _ = load(a.ckpt, device)
         opt = torch.optim.AdamW(model.parameters(), lr=a.lr, betas=(0.9, 0.98), weight_decay=0.01)

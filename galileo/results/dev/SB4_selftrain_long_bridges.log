@@ -1,0 +1,3 @@
+round 0 | dev_curvature 0.0% dev_tanh_velocity 13.0%
+round 1 | posed 400 (8 also in the test set, skipped), solved by itself dev_curvature 2% dev_tanh_velocity 12% | bank 25 (+25) | 668 steps | 4.8 min | dev_curvature 30.0% dev_tanh_velocity 97.0%
+round 2 | posed 400 (7 also in the test set, skipped), solved by itself dev_curvature 35% dev_tanh_velocity 94% | bank 275 (+250) | 697 steps | 4.7 min | dev_curvature 98.0% dev_tanh_velocity 100.0%

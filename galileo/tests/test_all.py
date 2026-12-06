@@ -9,7 +9,8 @@ import sympy as sp
 import torch
 from galileo.lang import SYM, fn, to_prefix, from_prefix, encode, decode, LangError
 from galileo.laws import LAWS
-from galileo.links import KNOWN, HELD_SHAPES, DEV_SHAPES, shape
+from galileo.links import KNOWN, HELD_SHAPES, DEV_SHAPES, HELD_SKELETONS, DEV_SKELETONS, shape, skeleton
+from galileo.laws import PROTECTED, signature
 from galileo.gen import make, arm, HELD_LAWS, HELD_LINKS, TRAIN_LAWS, DEV_LAWS, DEV_LINKS
 from galileo.check import check, check_tokens, is_zero
 from galileo.problem import Problem
@@ -76,20 +77,39 @@ def test_checker_refuses():
 
 def test_held_out():
     assert len(HELD_LAWS) == 4 and len(HELD_LINKS) == 15 and len(TRAIN_LAWS) == 46
-    for a in ('full', 'solve', 'random', 'single:mechanics', 'single:waves',
+    for a in ('full', 'full-norandom', 'solve', 'random', 'single:mechanics', 'single:waves',
               'single:relativity', 'single:quantum'):
         assert not {n for n, _ in arm(a)} & (set(HELD_LAWS) | set(HELD_LINKS)), a
         assert abs(sum(wt for _, wt in arm(a)) - 1) < 1e-9
-    for a in ('dev', 'dev+random30'):
+    for a in ('dev', 'dev+random30', 'dev6+random30'):
         names = {n for n, _ in arm(a)}
         assert not names & (set(HELD_LAWS) | set(HELD_LINKS) | set(DEV_LAWS) | set(DEV_LINKS)), a
     rng = random.Random(3)
     for _ in range(1500):
-        assert shape(make('link.random', rng).tgt()) not in HELD_SHAPES
-        assert shape(make('link.random_dev', rng).tgt()) not in HELD_SHAPES | DEV_SHAPES
+        p, q = make('link.random', rng).tgt(), make('link.random_dev6', rng).tgt()
+        assert shape(p) not in HELD_SHAPES and skeleton(p) not in HELD_SKELETONS
+        assert shape(q) not in HELD_SHAPES | DEV_SHAPES and skeleton(q) not in HELD_SKELETONS | DEV_SKELETONS
     for name in KNOWN:
         assert shape(make('link.' + name, rng).tgt()) in HELD_SHAPES
-    print('held-out ok: no held-out law or link shape reaches the training arms')
+    for name in list(HELD_LAWS) + list(DEV_LAWS):       # the leak guard covers every held-out law
+        p = make(name, rng)
+        assert signature(p.eqs[0][0], p.unknowns[0]) in PROTECTED, name
+    for _ in range(800):                                 # and random operators never hit one
+        p = make('random.law', rng)
+        assert signature(p.eqs[0][0], p.unknowns[0]) not in PROTECTED
+    print('held-out ok: no held-out law, link shape or operator reaches the training arms')
+
+
+def test_bridge_tool():
+    from galileo.bridge import read, find
+    try:
+        read('cos(omega*t)')
+        raise AssertionError('an unknown name was accepted')
+    except LangError:
+        pass
+    _, laws = find('cos(w*t)', '-m*w*sin(w*t)', ckpt=None, brute_seconds=5)
+    assert laws and laws[0][0] in ("B = A'*m", "A' = B/m"), laws
+    print('bridge tool ok: %s' % laws[0][0])
 
 
 def test_model_learns():
@@ -117,6 +137,7 @@ if __name__ == '__main__':
     test_language()
     test_checker_refuses()
     test_held_out()
+    test_bridge_tool()
     test_model_learns()
     test_generators()
     print('ALL TESTS PASSED')

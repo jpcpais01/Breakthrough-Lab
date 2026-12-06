@@ -49,6 +49,12 @@ def shape(toks):
     return ' '.join(out)
 
 
+def skeleton(toks):
+    """A law's shape with signs, parameters and numbers dropped: B = -k A'/sqrt(1 + A'^2)
+    and B = 2 A'/sqrt(1 - A'^2) share one skeleton."""
+    return ' '.join('add' if tk == 'sub' else tk for tk in shape(toks).split() if tk not in ('P', 'I', 'neg'))
+
+
 def _flip(toks):
     return [{'F0': 'F1', 'F1': 'F0'}.get(tk, tk) for tk in toks]
 
@@ -106,8 +112,23 @@ def _shapes(table):
     return out
 
 
+def _skeletons(table):
+    """Far and long links are also held out by skeleton (Amendment 1): with
+    bridges of up to 6 operations, a training law could otherwise differ from
+    one only by a sign or a constant. Near links stay held out by shape: their
+    skeletons are B = A' and B = A'', which every arm needs."""
+    out = set()
+    for _v, _g, _tier in table.values():
+        if _tier != 'near':
+            toks = _law_tokens(_g, _v)
+            out |= {skeleton(toks), skeleton(_flip(toks))}
+    return out
+
+
 HELD_SHAPES = _shapes(KNOWN)
 DEV_SHAPES = _shapes(DEV_KNOWN)
+HELD_SKELETONS = _skeletons(KNOWN)
+DEV_SKELETONS = _skeletons(DEV_KNOWN)
 assert not HELD_SHAPES & DEV_SHAPES
 
 
@@ -136,7 +157,10 @@ def _problem(name, v, a_expr, rel, flip):
     return p
 
 
-def random_link(rng, allow_held=False, exclude=frozenset(), max_ops=4):
+MAX_OPS = 6          # Amendment 1: training bridges of up to 6 operations (dev: long bridges 1% -> 7%)
+
+
+def random_link(rng, allow_held=False, dev=False, max_ops=MAX_OPS):
     """A random law B = g(A, A', A'', constants) and a random A."""
     v = SYM[rng.choice(_LINK_COORDS)]
     params = [SYM[p] for p in rng.sample(_REL_PARAMS, 2)]
@@ -162,7 +186,10 @@ def random_link(rng, allow_held=False, exclude=frozenset(), max_ops=4):
         if not isinstance(rel, sp.Basic) or not rel.has(f0) or rel == f0 or not ok(rel, 30):
             continue
         p = _problem('link.random', v, rand_expr(rng, [v]), rel, rng.random() < 0.3)
-        if (not allow_held and shape(p.tgt()) in HELD_SHAPES) or shape(p.tgt()) in exclude:
+        sh, sk = shape(p.tgt()), skeleton(p.tgt())
+        if not allow_held and (sh in HELD_SHAPES or sk in HELD_SKELETONS):
+            continue
+        if dev and (sh in DEV_SHAPES or sk in DEV_SKELETONS):
             continue
         return p
     raise LangError('no link found')
@@ -214,8 +241,8 @@ def build_link(name, rng):
         return identity_link(rng) if rng.random() < 0.12 else random_link(rng)
     if name == 'link.all':                        # ceiling arm: nothing held out
         return identity_link(rng) if rng.random() < 0.12 else random_link(rng, True)
-    if name == 'link.random_dev':                 # development arms: dev shapes out too
-        return identity_link(rng) if rng.random() < 0.12 else random_link(rng, exclude=DEV_SHAPES)
-    if name == 'link.random_dev6':                # development: laws up to 6 operations
-        return identity_link(rng) if rng.random() < 0.12 else random_link(rng, exclude=DEV_SHAPES, max_ops=6)
+    if name == 'link.random_dev':                 # development arms: dev shapes out too (E1, E2: up to 4 operations)
+        return identity_link(rng) if rng.random() < 0.12 else random_link(rng, dev=True, max_ops=4)
+    if name == 'link.random_dev6':                # development: laws up to 6 operations (E3)
+        return identity_link(rng) if rng.random() < 0.12 else random_link(rng, dev=True, max_ops=6)
     return known_link(name.split('.', 1)[1], rng)

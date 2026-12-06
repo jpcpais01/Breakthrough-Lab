@@ -1,0 +1,6 @@
+link.dev_curvature         brute cracked   0% of 50 pairs,   0 distinct laws, solves   0% of 100 test pairs  []
+link.dev_curvature         model cracked   2% of 50 pairs,   1 distinct laws, solves 100% of 100 test pairs  ['F1(x) = Derivative(F0(x), (x, 2))/(Derivative(F0(x), x)**2 + 1)**(3/2)']
+link.dev_tanh_velocity     brute cracked  90% of 50 pairs,   4 distinct laws, solves 100% of 100 test pairs  ['F1(t) = Derivative(F0(t), t)/sqrt(Derivative(F0(t), t)**2 + 1)']
+link.dev_tanh_velocity     model cracked  14% of 50 pairs,   1 distinct laws, solves 100% of 100 test pairs  ['F1(t) = Derivative(F0(t), t)/sqrt(Derivative(F0(t), t)**2 + 1)']
+link.dev_wronskian         brute cracked  96% of 50 pairs,  12 distinct laws, solves 100% of 100 test pairs  ['F1(t) = F0(t)*Derivative(F0(t), (t, 2)) - Derivative(F0(t), t)**2']
+link.dev_wronskian         model cracked  22% of 50 pairs,   2 distinct laws, solves 100% of 100 test pairs  ['F1(t) = F0(t)*Derivative(F0(t), (t, 2)) - Derivative(F0(t), t)**2']

@@ -128,7 +128,7 @@ class Search:
 
 
 def solve(prob, budget=10.0, seed=0):
-    """Search both directions; return (solved, law, expressions tried, seconds)."""
+    """Search both directions; return (solved, law as (lhs, rhs), expressions tried, seconds)."""
     rng = random.Random(seed)
     t0 = time.time()
     f0, f1 = prob.unknowns
@@ -150,7 +150,7 @@ def solve(prob, budget=10.0, seed=0):
                 law = (dst, search.expr(recipe))
                 if check(prob, [law], seed=seed):
                     tried = sum(s.tried for s, _ in searches)
-                    return True, '%s = %s' % law, tried, time.time() - t0
+                    return True, law, tried, time.time() - t0
         if all(len(s.levels) > 12 for s, _ in searches):
             break
     return False, None, sum(s.tried for s, _ in searches), time.time() - t0
@@ -159,7 +159,7 @@ def solve(prob, budget=10.0, seed=0):
 def _job(job):
     name, i, prob, budget = job
     ok, law, tried, secs = solve(prob, budget, seed=i)
-    return name, i, ok, law, tried, secs
+    return name, i, ok, law and '%s = %s' % law, tried, secs
 
 
 def main():

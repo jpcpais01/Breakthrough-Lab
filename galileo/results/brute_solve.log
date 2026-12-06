@@ -1,0 +1,8 @@
+mechanics.damped_oscillator      solved  28/ 50 (applicable  50)   1575556 tried   5.44 s each  [t*(t + 3)]
+waves.klein_gordon               solved  18/ 50 (applicable  50)   2402684 tried   7.44 s each  [exp(t + x + 3)]
+relativity.relativistic_force    solved  40/ 50 (applicable  50)   1351868 tried   4.14 s each  [sin(t/2)]
+quantum.ground_state             solved  18/ 50 (applicable  50)   2473327 tried   7.25 s each  [exp(-4*x**4), 2]
+waves.telegraph                  solved  21/ 50 (applicable  50)   2197773 tried   6.47 s each  [t**3*x**3]
+heat.fisher                      solved  28/ 50 (applicable  50)   2163854 tried   6.08 s each  [cos(t + x**4)]
+fluids.burgers                   solved  30/ 50 (applicable  50)   1667161 tried   4.98 s each  [t*log(x)]
+statmech.partition_from_energy   solved  27/ 50 (applicable  50)   2238890 tried   5.47 s each  [1/be]

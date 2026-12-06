@@ -43,8 +43,21 @@ if [ -f galileo/runs/full/model.pt ] && [ ! -f galileo/runs/stageB_control/model
     --rounds 8 --pose 400 --beam 8 --samples 16 --minutes 1.5 --batch 256 --lr 1e-4 --n-test 300 \
     --feed-workers 8 --share 0 > /dev/null 2>> "$LOG" || say "stage B control FAILED"
 fi
-for ARM in ceiling single:mechanics single:waves single:relativity single:quantum random; do
+# Test 4: can the full model crack the long held-out laws from 50 fresh pairs where brute force cannot?
+if [ -f galileo/runs/full/model.pt ] && [ ! -f galileo/runs/reuse_long.json ]; then
+  say "test 4: long law families, model against brute force"
+  python -m galileo.reuse --ckpt galileo/runs/full/model.pt --out galileo/runs/reuse_long.json \
+    --names link.rel_momentum link.rel_kinetic link.rel_force link.damped_force link.oscillator_energy \
+    --pairs 50 --budget 10 --n-test 200 > galileo/runs/reuse_long.log 2>> "$LOG" || say "test 4 FAILED"
+fi
+# full-norandom is the ablation of Amendment 1 (the full arm as first registered), no line.
+for ARM in ceiling single:mechanics single:waves single:relativity single:quantum random full-norandom; do
   arm "$ARM"
+done
+# The bridge finder as a tool, on textbook pairs: the full model never saw these laws, ceiling did.
+for M in full ceiling; do
+  [ -f galileo/runs/$M/model.pt ] && python -m galileo.bridge --demo --ckpt galileo/runs/$M/model.pt \
+    > galileo/runs/BRIDGES_$M.txt 2>> "$LOG"
 done
 python -m galileo.report --md galileo/runs/RESULTS.md > /dev/null 2>> "$LOG"
 say "ALL DONE"
