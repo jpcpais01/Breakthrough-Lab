@@ -69,3 +69,10 @@ Baseline: the same rule with the forecast's sign replaced by a coin flip (what p
   growth-mode taker figure, which is pessimistic).
 This is an upper bound in one way (no queue: we fill whenever the price trades through) and a lower bound in another
 (we never fill when the price only touches our level). Label it exploratory in any report.
+
+## Addendum C (2026-12-06 05:25 UTC): longer holds, exploratory
+Seen before writing this: every validation result so far. All lose at C1 for h = 10 s and 60 s; at h = 300 s the strongest
+forecasts (k = 3) are slightly positive on both validation sets (LightGBM +0.19 pips, interval includes 0).
+Cost is fixed per trade while moves grow with time, so test **h = 900 s and 1800 s** with the same features, LightGBM
+settings, trading rule, costs and lines (W2 at C1, W3 at C2). k chosen on 2020-2021, then the sealed 2022 test once.
+Horizon targets come from `fx/add_horizons.py`, aligned with the existing decision rows (NaN when the market closes inside the hold).

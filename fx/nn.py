@@ -19,11 +19,13 @@ ap = argparse.ArgumentParser()
 ap.add_argument("name")
 ap.add_argument("--test", action="store_true")
 ap.add_argument("--every", type=int, default=3)
-ap.add_argument("--epochs", type=int, default=3)
+ap.add_argument("--epochs", type=float, default=2)
 ap.add_argument("--width", type=int, default=32)
 ap.add_argument("--no-tape", action="store_true")
-ap.add_argument("--lr", type=float, default=2e-3)
+ap.add_argument("--lr", type=float, default=1e-3)
+ap.add_argument("--wd", type=float, default=1e-2)
 ap.add_argument("--seed", type=int, default=0)
+ap.add_argument("--raw", action="store_true", help="fit raw pip moves (the scoring scale) instead of volatility units")
 ap.add_argument("--cross", action="store_true", help="track A: add other pairs, 2013-2016 / 2017 (test 2018)")
 args = ap.parse_args()
 torch.manual_seed(args.seed); np.random.seed(args.seed)
@@ -66,7 +68,7 @@ class Net(nn.Module):
         self.tape = tape
         if tape:
             self.tapenet = nn.Sequential(nn.Linear((len(OFFS) - 1) * 4, 4 * C), nn.GELU(), nn.Linear(4 * C, 2 * C), nn.GELU())
-        self.ctx = nn.Sequential(nn.Linear(n_ctx, 64), nn.GELU())
+        self.ctx = nn.Sequential(nn.Linear(n_ctx, 64), nn.GELU(), nn.Dropout(0.1))
         self.head = nn.Sequential(nn.Linear(64 + (2 * C if tape else 0), 128), nn.GELU(),
                                   nn.Linear(128, 64), nn.GELU(), nn.Linear(64, len(HORIZONS)))
 
@@ -86,6 +88,8 @@ def main():
     def prep(d):
         c = np.nan_to_num(((d["X"] - mu) / sd).clip(-8, 8)).astype(np.float32)
         scale = np.maximum(d["X"][:, vol_i], 0.2).astype(np.float32)     # pips per sqrt(minute)
+        if args.raw:
+            scale = np.full(len(scale), 0.9, np.float32)                  # one fixed scale: loss on the scoring scale
         y = np.stack([d[f"y{h}"] / (scale * np.sqrt(h / 60)) for h in HORIZONS], 1).clip(-6, 6).astype(np.float32)
         w = None
         if not args.no_tape:
@@ -105,9 +109,9 @@ def main():
     print(f"[{args.name}] fit {len(ctr):,} eval {len(cev):,} load {time.time()-t0:.0f}s", flush=True)
 
     net = Net(ctr.shape[1], args.width, tape)
-    opt = torch.optim.AdamW(net.parameters(), lr=args.lr, weight_decay=1e-4)
+    opt = torch.optim.AdamW(net.parameters(), lr=args.lr, weight_decay=args.wd)
     B = 1024
-    steps = args.epochs * (len(ctr) // B)
+    steps = max(1, int(args.epochs * (len(ctr) // B)))
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=args.lr, total_steps=steps, pct_start=0.05)
     hold = np.random.default_rng(1).choice(len(cev), 200_000, replace=False)   # quick monitor on eval part
 
@@ -120,8 +124,19 @@ def main():
         net.train()
         return np.concatenate(out)
 
-    step = 0
-    for ep in range(args.epochs):
+    def hold_score():
+        """Validation-sample R² on the scoring scale (raw pips), summed over horizons: drives early stopping."""
+        ph = predict(cev[hold], wev[hold] if tape else None)
+        tot = []
+        for k, h in enumerate(HORIZONS):
+            f = ph[:, k] * sev[hold] * np.sqrt(h / 60)
+            y = yev[hold][:, k] * sev[hold] * np.sqrt(h / 60)
+            b = np.sum(f * y) / np.sum(f * f)          # scale-free: judge direction and ranking, not size
+            tot.append(1 - np.sum((y - b * f) ** 2) / np.sum(y ** 2))
+        return float(np.sum(tot)), tot
+
+    step, best, best_state, best_step = 0, -1e9, None, 0
+    for ep in range(int(np.ceil(args.epochs))):
         perm = np.random.permutation(len(ctr))
         tl, te = 0.0, time.time()
         for bi in range(len(ctr) // B):
@@ -131,12 +146,18 @@ def main():
             loss = ((p - torch.from_numpy(ytr[b])) ** 2).mean()
             opt.zero_grad(); loss.backward(); opt.step(); sched.step(); step += 1
             tl += loss.item()
-            if (bi + 1) % 1000 == 0:
-                print(f"  ep{ep} {bi+1}/{len(ctr)//B} loss {tl/1000:.5f} {1000*B/(time.time()-te):.0f}/s", flush=True)
+            if step >= steps:
+                break
+            if (bi + 1) % 1000 == 0 and not args.test:
+                sc, parts = hold_score()
+                if sc > best:
+                    best, best_state, best_step = sc, {k: v.clone() for k, v in net.state_dict().items()}, step
+                print(f"  ep{ep} {bi+1}/{len(ctr)//B} loss {tl/1000:.5f} {1000*B/(time.time()-te):.0f}/s "
+                      f"hold R2 " + " ".join(f"{x*100:+.3f}%" for x in parts) + (" *" if sc == best else ""), flush=True)
                 tl, te = 0.0, time.time()
-        ph = predict(cev[hold], wev[hold] if tape else None)
-        r = [1 - ((yev[hold][:, k] - ph[:, k]) ** 2).sum() / (yev[hold][:, k] ** 2).sum() for k in range(3)]
-        print(f"  epoch {ep}: eval-sample R2 (vol units) " + " ".join(f"{h}s {x*100:+.3f}%" for h, x in zip(HORIZONS, r)), flush=True)
+    if best_state is not None:
+        net.load_state_dict(best_state)
+        print(f"  best at step {best_step} = {best_step / (len(ctr) // B):.2f} epochs (use as --epochs for --test)", flush=True)
 
     # one slope per horizon, fitted on training rows, so forecasts are in honest pips (vol-unit training
     # overstates moves in wild markets)
@@ -168,7 +189,7 @@ def main():
         print(f"  h={h:3d} R2={sk['r2']*100:+.3f}% CI={np.round(np.array(sk['r2_ci'])*100,3)} corr={sk['corr']:+.4f} | C1 " + "  ".join(line), flush=True)
     tag = "test" if args.test else "val"
     os.makedirs(RES, exist_ok=True)
-    json.dump({"args": vars(args), "beta": beta, "results": results}, open(f"{RES}/nn_{args.name}_{tag}.json", "w"), indent=1)
+    json.dump({"args": vars(args), "beta": beta, "best_epochs": best_step / (len(ctr) // B), "results": results}, open(f"{RES}/nn_{args.name}_{tag}.json", "w"), indent=1)
     np.savez(f"/data/preds_nn_{args.name}_{tag}.npz", **preds)
     torch.save(net.state_dict(), f"/data/nn_{args.name}_{tag}.pt")
     print(f"[{args.name}] done {time.time()-t0:.0f}s", flush=True)
