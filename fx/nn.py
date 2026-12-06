@@ -6,7 +6,7 @@ Input at decision second t:
   context the 41 hand-made features, standardised
 Output: the next 10 s, 60 s, 300 s mid change, in units of that volatility (multiplied back for scoring).
 
-Usage: python fx/nn.py <name> [--test] [--every N] [--epochs E] [--width C] [--window W] [--no-tape]
+Usage: python fx/nn.py <name> [--test] [--every N] [--epochs E] [--width C] [--no-tape]
 """
 import os, sys, json, time, argparse
 import numpy as np
@@ -21,42 +21,40 @@ ap.add_argument("--test", action="store_true")
 ap.add_argument("--every", type=int, default=3)
 ap.add_argument("--epochs", type=int, default=3)
 ap.add_argument("--width", type=int, default=32)
-ap.add_argument("--window", type=int, default=256)
 ap.add_argument("--no-tape", action="store_true")
 ap.add_argument("--lr", type=float, default=2e-3)
 ap.add_argument("--seed", type=int, default=0)
 args = ap.parse_args()
 torch.manual_seed(args.seed); np.random.seed(args.seed)
 torch.set_num_threads(4)
-W = args.window
 fit_part, eval_part = ("trainval", "test") if args.test else ("train", "val")
 
 
-class Tape:
-    """Per-second channels of several years in one array; rows addressed by (year offset + grid index)."""
-    def __init__(self, years):
-        chans, self.off, o = [], {}, 0
-        for y in years:
-            g = np.load(f"{GRID_DIR}/grid_{y}.npz")
-            mid = (g["bid"] + g["ask"]) / 2 * 1e4
-            d = np.diff(mid, prepend=mid[0]); d[np.diff(g["t"], prepend=g["t"][0]) != 1] = 0
-            spr = (g["ask"] - g["bid"]) * 1e4
-            bv, av = g["bv"].astype(np.float64), g["av"].astype(np.float64)
-            imb = (bv - av) / np.maximum(bv + av, 1e-9)
-            c = np.stack([d, spr - 0.3, imb, np.log1p(g["n"].astype(np.float64)) - 0.6,
-                          np.log1p(np.minimum(g["age"], 600)) - 1.0], 1).astype(np.float32)
-            chans.append(c); self.off[y] = o; o += len(c)
-        self.x = np.concatenate(chans)
-
-    def windows(self, rows, scale):
-        ix = rows[:, None] + np.arange(-W + 1, 1)[None, :]
-        w = self.x[ix]                                  # (B, W, 5)
-        w[:, :, 0] /= scale[:, None]
-        return w
+OFFS = np.array([0, 1, 2, 3, 5, 8, 12, 18, 27, 40, 60, 90, 135, 200, 300, 450, 675, 1000, 1500, 2250, 3600])
 
 
-def rows_of(d, tape):
-    return np.array([tape.off[y] for y in d["year"]], np.int64) + d["idx"]
+def log_tape(d):
+    """Multi-resolution tape: one block per interval [t-OFFS[k+1], t-OFFS[k]], fine near now, coarse far back.
+    Per block: mid change, mean spread, mean book imbalance, tick rate. Built from cumulative sums, so cheap."""
+    out = np.zeros((len(d["t"]), len(OFFS) - 1, 4), np.float32)
+    for y in np.unique(d["year"]):
+        m = np.nonzero(d["year"] == y)[0]
+        g = np.load(f"{GRID_DIR}/grid_{y}.npz")
+        t = g["t"]
+        mid = (g["bid"] + g["ask"]) / 2 * 1e4
+        spr = (g["ask"] - g["bid"]) * 1e4
+        bv, av = g["bv"].astype(np.float64), g["av"].astype(np.float64)
+        cs = [np.cumsum(spr), np.cumsum((bv - av) / np.maximum(bv + av, 1e-9)), np.cumsum(g["n"].astype(np.float64))]
+        tt = d["t"][m]
+        ix = [np.searchsorted(t, tt - o, side="right") - 1 for o in OFFS]
+        for k in range(len(OFFS) - 1):
+            a, b = ix[k + 1], ix[k]
+            L = np.maximum(b - a, 1)
+            out[m, k, 0] = mid[b] - mid[a]
+            for c in range(3):
+                out[m, k, c + 1] = (cs[c][b] - cs[c][a]) / L
+        del g
+    return out
 
 
 class Net(nn.Module):
@@ -64,27 +62,21 @@ class Net(nn.Module):
         super().__init__()
         self.tape = tape
         if tape:
-            layers, cin = [], 5
-            for dil in [1, 2, 4, 8, 16, 32, 64]:
-                layers += [nn.Conv1d(cin, C, 3, dilation=dil), nn.GELU()]
-                cin = C
-            self.conv = nn.Sequential(*layers)
+            self.tapenet = nn.Sequential(nn.Linear((len(OFFS) - 1) * 4, 4 * C), nn.GELU(), nn.Linear(4 * C, 2 * C), nn.GELU())
         self.ctx = nn.Sequential(nn.Linear(n_ctx, 64), nn.GELU())
-        self.head = nn.Sequential(nn.Linear(64 + (2 * C if tape else 0), 64), nn.GELU(), nn.Linear(64, len(HORIZONS)))
+        self.head = nn.Sequential(nn.Linear(64 + (2 * C if tape else 0), 128), nn.GELU(),
+                                  nn.Linear(128, 64), nn.GELU(), nn.Linear(64, len(HORIZONS)))
 
     def forward(self, w, c):
         z = [self.ctx(c)]
         if self.tape:
-            h = self.conv(w.transpose(1, 2))           # (B, C, W - receptive + 1), causal by construction
-            z += [h[:, :, -1], h.mean(2)]               # last state and an average over the window
+            z.append(self.tapenet(w.flatten(1)))
         return self.head(torch.cat(z, 1))
 
 
 def main():
     t0 = time.time()
     tr, ev = load(fit_part, every=args.every), load(eval_part)
-    y0, y1 = SPLITS[fit_part]; e0, e1 = SPLITS[eval_part]
-    tape = None if args.no_tape else Tape(sorted(set(range(y0, y1 + 1)) | set(range(e0, e1 + 1))))
     names = tr["names"]
     vol_i = names.index("rv_3600")
     mu, sd = tr["X"].mean(0), tr["X"].std(0) + 1e-6
@@ -92,25 +84,36 @@ def main():
         c = ((d["X"] - mu) / sd).clip(-8, 8).astype(np.float32)
         scale = np.maximum(d["X"][:, vol_i], 0.2).astype(np.float32)     # pips per sqrt(minute)
         y = np.stack([d[f"y{h}"] / (scale * np.sqrt(h / 60)) for h in HORIZONS], 1).clip(-6, 6).astype(np.float32)
-        return c, scale, y
-    ctr, str_, ytr = prep(tr); cev, sev, yev = prep(ev)
-    rtr = rows_of(tr, tape) if tape else None
-    rev = rows_of(ev, tape) if tape else None
+        w = None
+        if not args.no_tape:
+            w = log_tape(d)
+            w[:, :, 0] /= scale[:, None]
+            w[:, :, 3] = np.log1p(w[:, :, 3])
+        return c, scale, y, w
+    ctr, str_, ytr, wtr = prep(tr); cev, sev, yev, wev = prep(ev)
+    tape = wtr is not None
+    if tape:
+        wm, ws = wtr.mean(0), wtr.std(0) + 1e-6
+        for w in (wtr, wev):                      # in place: these arrays are the largest in memory
+            w -= wm; w /= ws; np.clip(w, -8, 8, out=w)
+        wtr, wev = wtr.reshape(len(wtr), -1), wev.reshape(len(wev), -1)
+    for d in (tr, ev):
+        d.pop("X")
     print(f"[{args.name}] fit {len(ctr):,} eval {len(cev):,} load {time.time()-t0:.0f}s", flush=True)
 
-    net = Net(ctr.shape[1], args.width, tape is not None)
+    net = Net(ctr.shape[1], args.width, tape)
     opt = torch.optim.AdamW(net.parameters(), lr=args.lr, weight_decay=1e-4)
     B = 1024
     steps = args.epochs * (len(ctr) // B)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=args.lr, total_steps=steps, pct_start=0.05)
-    hold = np.random.default_rng(1).choice(len(cev), 100_000, replace=False)   # quick monitor on eval part
+    hold = np.random.default_rng(1).choice(len(cev), 200_000, replace=False)   # quick monitor on eval part
 
-    def predict(c, s, rows):
+    def predict(c, w):
         net.eval(); out = []
         with torch.no_grad():
-            for i in range(0, len(c), 8192):
-                w = torch.from_numpy(tape.windows(rows[i:i+8192], s[i:i+8192])) if tape else None
-                out.append(net(w, torch.from_numpy(c[i:i+8192])).numpy())
+            for i in range(0, len(c), 16384):
+                out.append(net(torch.from_numpy(w[i:i+16384]) if tape else None,
+                               torch.from_numpy(c[i:i+16384])).numpy())
         net.train()
         return np.concatenate(out)
 
@@ -120,7 +123,7 @@ def main():
         tl, te = 0.0, time.time()
         for bi in range(len(ctr) // B):
             b = perm[bi * B:(bi + 1) * B]
-            w = torch.from_numpy(tape.windows(rtr[b], str_[b])) if tape else None
+            w = torch.from_numpy(wtr[b]) if tape else None
             p = net(w, torch.from_numpy(ctr[b]))
             loss = ((p - torch.from_numpy(ytr[b])) ** 2).mean()
             opt.zero_grad(); loss.backward(); opt.step(); sched.step(); step += 1
@@ -128,11 +131,11 @@ def main():
             if (bi + 1) % 1000 == 0:
                 print(f"  ep{ep} {bi+1}/{len(ctr)//B} loss {tl/1000:.5f} {1000*B/(time.time()-te):.0f}/s", flush=True)
                 tl, te = 0.0, time.time()
-        ph = predict(cev[hold], sev[hold], rev[hold] if tape else None)
+        ph = predict(cev[hold], wev[hold] if tape else None)
         r = [1 - ((yev[hold][:, k] - ph[:, k]) ** 2).sum() / (yev[hold][:, k] ** 2).sum() for k in range(3)]
         print(f"  epoch {ep}: eval-sample R2 (vol units) " + " ".join(f"{h}s {x*100:+.3f}%" for h, x in zip(HORIZONS, r)), flush=True)
 
-    pz = predict(cev, sev, rev)
+    pz = predict(cev, wev)
     price = price_level(ev)
     preds, results = {}, {}
     for k, h in enumerate(HORIZONS):

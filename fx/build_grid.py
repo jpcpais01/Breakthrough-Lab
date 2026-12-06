@@ -8,15 +8,16 @@ One file per year: fx_data/grid_<year>.npz with, for every second where the mark
   age     float32 seconds since the last tick (staleness)
 Seconds more than 10 minutes after the last tick (weekends, holidays) are dropped.
 
-Usage: python fx/build_grid.py <raw_root> <out_dir> <year> [<year> ...]
+Usage: python fx/build_grid.py <raw_root> <out_dir> [<PAIR>] <year> [<year> ...]   (pair defaults to EURUSD)
 """
 import sys, os, glob, time
 import numpy as np
 import polars as pl
 
 
-def read_year(raw_root, year):
-    files = sorted(glob.glob(f"{raw_root}/fxds{year}/EURUSD/{year}/*/*_ticks.csv"))
+def read_year(raw_root, year, pair="EURUSD"):
+    files = sorted(glob.glob(f"{raw_root}/fxds{year}/EURUSD/{year}/*/*_ticks.csv")) if pair == "EURUSD" else \
+        sorted(glob.glob(f"{raw_root}/{pair}{year}/{pair}/{year}/*/*_ticks.csv"))
     if not files:
         raise SystemExit(f"no files for {year}")
     frames = []
@@ -34,9 +35,9 @@ def read_year(raw_root, year):
     return df
 
 
-def build(raw_root, out_dir, year):
+def build(raw_root, out_dir, year, pair="EURUSD"):
     t0 = time.time()
-    df = read_year(raw_root, year)
+    df = read_year(raw_root, year, pair)
     ms = df["dt"].cast(pl.Int64).to_numpy()            # epoch milliseconds
     bid, ask = df["bid"].to_numpy(), df["ask"].to_numpy()
     lo, hi = np.minimum(bid, ask), np.maximum(bid, ask)  # guard against column order
@@ -53,14 +54,19 @@ def build(raw_root, out_dir, year):
     keep = age <= 600
     t_all, last, n, age = t_all[keep], last[keep], n[keep], age[keep]
     os.makedirs(out_dir, exist_ok=True)
-    np.savez(f"{out_dir}/grid_{year}.npz", t=t_all, bid=lo[last], ask=hi[last],
+    name = f"grid_{year}" if pair == "EURUSD" else f"grid_{pair}_{year}"
+    np.savez(f"{out_dir}/{name}.npz", t=t_all, bid=lo[last], ask=hi[last],
              bv=bv[last].astype(np.float32), av=av[last].astype(np.float32),
              n=np.minimum(n, 32000).astype(np.int16), age=age.astype(np.float32))
-    print(f"{year}: {len(ms):,} ticks -> {len(t_all):,} open seconds, "
+    print(f"{pair} {year}: {len(ms):,} ticks -> {len(t_all):,} open seconds, "
           f"median spread {np.median(hi - lo) * 1e4:.3f} pips, {time.time() - t0:.0f}s", flush=True)
 
 
 if __name__ == "__main__":
     raw, out = sys.argv[1], sys.argv[2]
-    for y in sys.argv[3:]:
-        build(raw, out, int(y))
+    pair = "EURUSD"
+    for a in sys.argv[3:]:
+        if a.isdigit():
+            build(raw, out, int(a), pair)
+        else:
+            pair = a
