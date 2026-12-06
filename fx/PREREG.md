@@ -139,3 +139,12 @@ leg (passed) and EUR/USD US-hours buys (failed, dropped here).
 Asian-hour legs lose after the wider Asian spreads (USD/CHF -1.42, GBP/USD -0.89); European legs of the other pairs are near 0.
 Only the EUR/USD 09-12 leg (+1.28 bp, tested alone in addendum E) holds. The 2003-2019 drift table was dominated by the
 older years, and it was gross of the spread: a design check of net P&L on 2013-2019 would have flagged the Asian legs.
+
+## Addendum H (2026-12-06 06:00 UTC): mechanism test, euro weakness or dollar strength?
+If the 09-12 UTC move is the euro weakening in its own morning, the euro should also fall against other currencies then.
+If it is the dollar strengthening, EUR crosses should not move. Never computed before for any period: EUR/GBP, EUR/JPY,
+EUR/CHF, EUR/AUD, EUR/CAD at 09-12 UTC (their tick grids were only used as model features, 2013-2018, at second horizons).
+- Rule per pair: sell at 09:00 UTC bid, buy back at 12:00 UTC ask, weekdays. P&L in bp of price at C1.
+- **WH**: the daily equal-weight basket of the five crosses, over all available years (2003 or 2005 to Nov 2026),
+  mean > 0 with the 95% week-bootstrap interval above 0. Per pair and per period (2003-12, 2013-21, 2022-07+) reported.
+- Read-out: WH pass and the dollar-side legs near zero (addendum G) = euro-side flow; WH fail = something specific to EUR/USD.
