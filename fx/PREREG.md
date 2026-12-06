@@ -1,0 +1,49 @@
+# EUR/USD short-horizon model: preregistration
+
+Written 2026-12-06 ~03:55 UTC, before any model was fitted. These lines do not move.
+
+## Data
+- Dukascopy EUR/USD ticks (bid, ask, top-of-book sizes), mirrored on GitHub by `FX-Data/FX-Data-EURUSD-DS`.
+  Hyperliquid, Dukascopy and HistData are blocked from the cloud container, so this is the only free tick source we can reach.
+- `fx/build_grid.py` turns ticks into a 1-second grid (last quote at or before each second).
+- Years 2010-2012 are left out (median spread 0.8-1.0 pip, a different price feed regime).
+
+## Splits (walk-forward, no shuffling)
+| part | period | use |
+|---|---|---|
+| train | 2013-01-01 to 2019-12-31 | fit |
+| validation | 2020-01-01 to 2021-12-31 | every choice: features, model, threshold |
+| **sealed test** | 2022-01-01 to 2022-07-08 (end of the mirror) | run **once** at the end, after retraining on 2013-2021 |
+
+A one-day gap separates the parts so no label crosses a boundary.
+
+## Task
+- Decision points every 10 s when the last tick is at most 60 s old.
+- Features use only quotes at or before the decision second `t`.
+- Targets: mid-price change over the next h seconds, h in {10, 60, 300}, in pips.
+
+## Baselines
+- **B0 random walk**: forecast 0 (never trades). R² is measured against this.
+- **B1 ridge** on the same hand-made features as everything else.
+- **B2 LightGBM** on the same features.
+A neural net is only kept if it beats B1 and B2 on validation.
+
+## Metrics
+- Skill: out-of-sample R² = 1 - SSE / sum(y²) (zero forecast = 0), and the correlation of forecast with outcome. 95% intervals by bootstrap over days.
+- Trading: at each decision point, if |forecast| > k x (cost of a round trip), open a position for h seconds; no new trade for that horizon while one is open.
+  **Entry at the quote 1 s after the decision (latency), exit at the quote h s later**: buy at the ask, sell at the bid.
+  k is chosen on validation from {1, 1.5, 2, 3}.
+- Cost levels:
+  - **C0**: no cost, trade at mid (pure skill, not tradeable).
+  - **C1**: cross the real Dukascopy bid/ask, no commission (what an ECN taker pays, slightly generous).
+  - **C2 (Hyperliquid)**: C1 + 0.45 bp fee per side (trade.xyz growth-mode taker, the cheapest figure found).
+
+## Win lines (fixed)
+- **W1 skill**: on the sealed test, the chosen model's R² at h = 60 s is above 0 and above ridge's, both with 95% intervals that exclude 0.
+- **W2 tradeable**: at cost C1, mean net P&L per trade > 0 with the 95% day-bootstrap interval above 0, on at least 500 test trades, for at least one horizon.
+- **W3 Hyperliquid**: the same at C2.
+- **Kill**: if W2 fails, there is no taker edge on 10 s to 5 min EUR/USD from price and top-of-book data, and that is the result.
+
+## What this cannot test
+- Hyperliquid's own book, its oracle lag, or its funding: no Hyperliquid history is reachable for free from here.
+- Passive (maker) execution: there is no trade or queue data to simulate fills honestly.
