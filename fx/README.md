@@ -41,6 +41,10 @@ Full tables: [`results/table.md`](results/table.md) (tick tracks), `results/m1_t
 Nearby windows are weaker (10-12 UTC +0.8, 09-13 +1.0, 08-11 -0.1), and the mirror half of the published pattern (buy in
 US hours) does not hold. Filters (overnight move, day of week) add nothing on 2003-2019, so the rule stays bare.
 
+On the untouched period: max drawdown -318 pips, 68% of 53 months positive (worst -107, best +219), win rate 55%.
+Shifting entry or exit by up to 10 minutes keeps it between +0.85 and +1.53 pips/day, so it is not one lucky minute.
+Oddly it is tied to UTC, not London clock time (09-12 London with daylight saving: +0.40), so the mechanism is not pinned down.
+
 **It does not generalise to a "dollar clock".** The same two windows (sell USD 01-04 UTC, buy USD 09-12 UTC) on GBP/USD,
 USD/CHF, USD/JPY and EUR/USD in Asian hours, preregistered as one basket, lost -0.38 bp per leg per day [-0.88, +0.14] on
 the untouched years: Asian-hour spreads eat those legs, and the other pairs' European legs are near zero. The EUR/USD
@@ -74,7 +78,7 @@ python fx/baselines.py [--test]; python fx/nn.py mlp_es --every 2 --epochs 2 [--
 python fx/cross_features.py ...; python fx/cross.py [--test]; python fx/nn.py xmlp --cross ...
 python fx/sealed.py; python fx/latency.py /data/raw
 python fx/m1_features.py /data/m1; python fx/m1_models.py [--test]
-python fx/session.py /data/m1; python fx/session_robust.py; python fx/dollar_clock.py
+python fx/session.py /data/m1; python fx/session_robust.py; python fx/session_jitter.py; python fx/dollar_clock.py
 ```
 
 ## Next, if wanted
