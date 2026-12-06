@@ -191,7 +191,9 @@ shares shrink to fit. On dev this was the largest gain found. Same model, 60
 CPU minutes, unseen dev laws solved in 10 tries: 14% with no random
 operators (E1), 47% with 30% (E3: telegraph 55%, Fisher 57%, Burgers 65%,
 partition 11%) and 59% with 50% (E4: telegraph 62%, Fisher 88%, Burgers 69%,
-partition 16%). The dev bridges barely moved. A 30% run made before
+partition 16%). At 70% (E5) the laws reached 61%, no better within noise,
+while the dev bridges fell (power 79 → 28%), so 50% it is. Between 30% and
+50% the dev bridges barely moved. A 30% run made before
 the leak guard below (E2) gave 49%, so the gain did not come from the leak.
 - Leak guard: a random operator can be a held-out law by chance (1.5% of
   random draws had the operator of the damped oscillator). The operator
