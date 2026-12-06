@@ -172,3 +172,6 @@ Can a model beat the fixed session rule, learning the time-of-day pattern and an
   session rule's are known). Models: ridge, LightGBM, NN (5-seed average, early stopped), blend; one picked on validation.
 - **WJ1**: test mean net pips per trade at C1 > 0, 95% day-bootstrap interval above 0, at least 200 trades.
 - **WJ2**: the model's daily P&L minus the session rule's daily P&L on the test > 0, interval above 0.
+**J result: WJ1 fail, WJ2 fail.** LightGBM (picked on validation, k = 3): test R² -0.006%, 1,707 trades, -0.08 pips/trade
+[-0.85, +0.66]; -0.12 pips/day against the session rule's +1.39 (difference -1.51 [-2.95, -0.16]). Ridge, NN and blend
+were worse. With 23 years of hourly data, the learned models do not even recover the one fixed rule.
